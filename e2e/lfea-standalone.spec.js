@@ -86,8 +86,16 @@ test.describe('LFEA standalone governed browser journey', () => {
 
     await page.locator('button[data-view-id="review"]').click();
     await expect(page.locator(view('review'))).toBeVisible();
+    // Findings are grouped by issue under a three-way triage, not listed once per element.
+    const errorCheck = page.locator('[data-role="lfea-common-error-check-panel"]');
+    await expect(errorCheck.getByRole('heading', { name: 'Engineering Error Check' })).toBeVisible();
+    await expect(errorCheck.locator('[data-role="lfea-common-error-check-triage-card"]')).toHaveCount(3);
     await page.locator('button[data-view-id="model"]').click();
     await expect(page.locator(view('model'))).toBeVisible();
+    // The Model tab draws the imported piping geometry.
+    const geometry = page.locator(`${view('model')} [data-role="lfea-model-review-root"] svg`);
+    await expect(geometry).toBeVisible();
+    await expect(geometry.locator('.lfea-geometry-review__segment').first()).toBeAttached();
 
     await runNative(page);
     const results = page.locator(view('results'));

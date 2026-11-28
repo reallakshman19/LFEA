@@ -4,6 +4,13 @@
   background: #020711;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  /* Theme for the Error Check and Model Review panels brought from AA3. */
+  --workspace-text: #e8eef8;
+  --workspace-muted: #9fb0c8;
+  --workspace-border: rgba(131, 158, 197, 0.2);
+  --workspace-panel: rgba(7, 16, 31, 0.7);
+  --workspace-panel-strong: rgba(3, 10, 22, 0.9);
+  --workspace-accent: #6399e1;
 }
 
 * {
@@ -263,4 +270,11 @@ button.lfea-standalone-nav-item:focus-visible {
   .lfea-journey-table th {
     width: 42%;
   }
+}
+
+/* The AA3 Error Check and Model Review panels were drawn at a 13px base. */
+.lfea-common-error-check,
+.lfea-model-review {
+  font-size: 13px;
+  color: var(--workspace-text);
 }

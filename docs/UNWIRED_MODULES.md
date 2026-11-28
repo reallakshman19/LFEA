@@ -2,6 +2,7 @@
 
 Generated from the import graph on 2026-11-25. Regenerate this file after wiring or pruning anything.
 Hand-edited 2026-11-27: `src/workspace/linear-piping-accdb-intake.js` is now reached (ACCDB import on the Source tab, through `src/workspace/lfea-accdb-source.js`), so it is removed below; the counts are as generated.
+Hand-edited 2026-11-28: the Error Check panel (Review tab) and the Model Review panel with the geometry SVG (Model tab) are now reached through `src/lfea/model-review-views.js`, so their four files are removed below.
 
 | Group | Files |
 |---|---|
@@ -15,11 +16,7 @@ These are mostly the LFEA pipeline screens from AA3's combined workbench (pipeli
 
 - `src/core/linear-piping-analysis-consumer/generic-inputxml-solve.js`
 - `src/master-data/bundled-master-data.js`
-- `src/workspace/lfea-diagnostics/lfea-error-check-panel.js`
-- `src/workspace/lfea-diagnostics/lfea-error-check.css`
 - `src/workspace/lfea-global-settings-popover.js`
-- `src/workspace/lfea-model-review/lfea-model-review-panel.js`
-- `src/workspace/lfea-model-review/lfea-model-review.css`
 - `src/workspace/lfea-pipeline-analysis-surface.js`
 - `src/workspace/lfea-pipeline-continuity-presentation.js`
 - `src/workspace/lfea-pipeline-export-panel.js`

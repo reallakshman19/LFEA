@@ -9,6 +9,7 @@ import { createLfeaNativeExecutionAuthority } from './native-execution-authority
 import { downloadLfeaNativeResultsCsv } from './native-export.js';
 import { mountLfeaNativeHistoryView } from './native-history-view.js';
 import { mountLfeaNativeLoadCaseView } from './native-load-case-view.js';
+import { mountLfeaStandaloneModelReviewViews } from './model-review-views.js';
 import { createLfeaNativePublicationReadiness } from './native-publication-readiness.js';
 import { createLfeaNativeResultsAuthority } from './native-results-authority.js';
 import { mountLfeaNativeResultsCompositeView } from './native-results-composite-view.js';
@@ -76,15 +77,12 @@ class LfeaStandaloneRuntime {
       (snapshot, preFlight) => this.refreshJourney(snapshot, preFlight),
     );
     this.workbenchController = new LfeaWorkbenchController(this.layout.workbenchRoot, workbenchOptions);
+    this.modelReviewViews = mountLfeaStandaloneModelReviewViews(this.layout, () => this.sourceController.getPreFlight());
   }
   #initialize() {
-    this.governedJourney = createLfeaGovernedJourneyProjection({
-      executionState: this.executionAuthority.getState(),
-    });
+    this.governedJourney = createLfeaGovernedJourneyProjection({ executionState: this.executionAuthority.getState() });
     this.historySnapshot = this.runHistory.getSnapshot();
-    this.publicationReadiness = createLfeaNativePublicationReadiness({
-      resultsState: this.resultsAuthority.getState(),
-    });
+    this.publicationReadiness = createLfeaNativePublicationReadiness({ resultsState: this.resultsAuthority.getState() });
     this.journeyView.update(this.governedJourney);
     this.#updateResultsView();
     this.historyView.update(this.historySnapshot);
@@ -117,6 +115,7 @@ class LfeaStandaloneRuntime {
     this.journeyView.update(this.governedJourney);
     this.#updateResultsView();
     this.loadCaseView.update(preFlight);
+    this.modelReviewViews?.refresh();
     this.b31AuthoringView.update(preFlight, this.b31PublicationAuthority.getState());
     this.historySnapshot = this.#currentHistorySnapshot(sourceSnapshot, preFlight);
     this.historyView.update(this.historySnapshot);
@@ -292,6 +291,7 @@ class LfeaStandaloneRuntime {
     this.b31AuthoringView.destroy();
     this.loadCaseView.destroy();
     this.journeyView.destroy();
+    this.modelReviewViews.destroy();
     this.workbenchController.destroy();
     clearLfeaStandaloneLayout(this.rootElement);
   }

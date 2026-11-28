@@ -174,6 +174,10 @@ function executionBoundary(doc, analysis) {
 function appendFindings(doc, section, findings) {
   const heading = doc.createElement('h3'); heading.textContent = 'Retained engineering findings'; section.append(heading);
   if (!Array.isArray(findings) || findings.length === 0) { section.append(message(doc, 'No retained findings.')); return; }
+  // One row per element: collapsed, because the Error Check above groups them by issue.
+  const detail = doc.createElement('details'); detail.dataset.role = 'lfea-journey-findings-detail';
+  const summary = doc.createElement('summary'); summary.textContent = `All ${findings.length} findings, one row each`;
+  detail.append(summary); section.append(detail);
   const table = doc.createElement('table'); table.className = 'lfea-journey-table lfea-journey-findings';
   const head = doc.createElement('tr');
   for (const label of ['Disposition', 'Code', 'Category', 'Finding', 'Remediation', 'Cases / entities']) {
@@ -190,7 +194,7 @@ function appendFindings(doc, section, findings) {
     }
     table.append(tr);
   }
-  section.append(table);
+  detail.append(table);
 }
 
 function panel(doc, titleText, status, explanation) {
