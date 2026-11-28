@@ -638,23 +638,34 @@ function renderReviewFindings(doc, root, controller) {
   if (controller.preFlight) {
     const findings = controller.preFlight.preparation.findings
       .filter((row) => row.disposition !== 'PASS');
-    const heading = doc.createElement('strong');
-    heading.textContent = `Review findings — ${findings.length}`;
+    // A real model repeats each finding once per element, so the flat list
+    // runs to hundreds of rows. It stays available, collapsed; the Review
+    // tab shows the same findings grouped by issue.
+    const blocking = findings.filter((row) => row.disposition === 'BLOCK').length;
+    const heading = doc.createElement('p');
+    heading.dataset.role = 'linear-piping-inputxml-findings-summary';
+    heading.textContent = findings.length === 0
+      ? 'No BLOCK or CONDITIONAL findings are retained.'
+      : `Review findings — ${findings.length}, ${blocking === 0 ? 'none' : blocking} blocking. `
+        + 'The Review tab groups every finding by issue.';
     root.append(heading);
-    if (findings.length === 0) {
-      const none = doc.createElement('p');
-      none.textContent = 'No BLOCK or CONDITIONAL findings are retained.';
-      root.append(none);
-    } else {
+    const detail = doc.createElement('details');
+    detail.dataset.role = 'linear-piping-inputxml-findings-detail';
+    detail.open = blocking > 0;
+    const summary = doc.createElement('summary');
+    summary.textContent = 'Every finding, one row each, and the full governed diagnostics';
+    detail.append(summary);
+    if (findings.length > 0) {
       const list = doc.createElement('ul');
       for (const finding of findings) {
         const item = doc.createElement('li');
         item.textContent = `${finding.disposition} · ${finding.code} · ${finding.message}`;
         list.append(item);
       }
-      root.append(list);
+      detail.append(list);
     }
-    renderLinearPipingInputXmlDiagnostics(doc, root, controller.preFlight);
+    renderLinearPipingInputXmlDiagnostics(doc, detail, controller.preFlight);
+    root.append(detail);
   }
 
   const execution = doc.createElement('p');

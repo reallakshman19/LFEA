@@ -80,12 +80,25 @@ export function renderLfeaStandaloneLayout(rootElement, identity = {}, options =
     viewRoots.set(item.id, view);
   }
 
+  // Review and Model each lead with a picture of the model: the grouped
+  // Error Check (what stops the run, what needs sign-off, what is noted)
+  // and the piping geometry SVG. Their own roots keep them out of the
+  // journey views, which replace their children on every refresh.
+  const reviewSectionRoot = viewRoots.get('review');
+  const errorCheckRoot = documentRef.createElement('div');
+  errorCheckRoot.dataset.role = 'lfea-error-check-root';
+  const reviewJourneyRoot = documentRef.createElement('div');
+  reviewJourneyRoot.dataset.role = 'lfea-review-journey-root';
+  reviewSectionRoot.append(errorCheckRoot, reviewJourneyRoot);
+
   const modelSectionRoot = viewRoots.get('model');
+  const modelReviewRoot = documentRef.createElement('div');
+  modelReviewRoot.dataset.role = 'lfea-model-review-root';
   const modelJourneyRoot = documentRef.createElement('div');
   modelJourneyRoot.dataset.role = 'lfea-model-journey-root';
   const loadCaseRoot = documentRef.createElement('div');
   loadCaseRoot.dataset.role = 'lfea-load-case-root';
-  modelSectionRoot.append(modelJourneyRoot, loadCaseRoot);
+  modelSectionRoot.append(modelReviewRoot, loadCaseRoot, modelJourneyRoot);
 
   const verificationRoot = viewRoots.get('verification');
   const nativeVerificationRoot = documentRef.createElement('div');
@@ -131,8 +144,10 @@ export function renderLfeaStandaloneLayout(rootElement, identity = {}, options =
   return Object.freeze({
     statusRoot,
     sourceRoot: viewRoots.get('source'),
-    reviewRoot: viewRoots.get('review'),
+    reviewRoot: reviewJourneyRoot,
+    errorCheckRoot,
     modelRoot: modelJourneyRoot,
+    modelReviewRoot,
     loadCaseRoot,
     analysisRoot: viewRoots.get('analysis'),
     resultsRoot: viewRoots.get('results'),
