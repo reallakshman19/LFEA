@@ -109,6 +109,15 @@ test.describe('LFEA standalone governed browser journey', () => {
       .toContainText('LFEA_UNILATERAL_ACTIVE_SET_ITERATION');
     await createDossier(page);
 
+    // Code checks: the Run button stays on the tab and opens with a summary.
+    await page.locator('button[data-view-id="code"]').click();
+    await page.locator('[data-role="lfea-b31-sc-input"]').fill('138');
+    await page.locator('[data-role="lfea-b31-sh-input"]').fill('138');
+    await page.locator('[data-role="lfea-b31-quick-run-button"]').click();
+    await expect(page.locator(view('code'))).toBeVisible();
+    await expect(page.locator('[data-role="lfea-b31-summary-verdict"]')).toContainText(/checks? (are|is) (within|over)/u);
+    await expect(page.locator('[data-role="lfea-b31-summary-card"]').first()).toBeVisible();
+
     let runs = await historyRunIds(page);
     expect(runs.length).toBe(1);
     const firstRun = runs[0];

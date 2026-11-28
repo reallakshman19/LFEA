@@ -1,5 +1,5 @@
 import { publishLfeaDerivedSupportActions } from './derived-support-authority.js';
-import { rerunLfeaPracticalB31Check, runLfeaPracticalB31Check } from './practical-b31-check.js';
+import { rerunLfeaPracticalB31Check, runLfeaPracticalB31Check as runPracticalB31Check } from './practical-b31-check.js';
 
 /**
  * Practical-run publications that follow every archived Run
@@ -12,4 +12,13 @@ export function publishLfeaPracticalExtras(runtime) {
   rerunLfeaPracticalB31Check(runtime);
 }
 
-export { runLfeaPracticalB31Check };
+/**
+ * The Code checks tab's Run button. Publishing moves the app to Results; the
+ * user asked from Code checks, and the summary of the check is shown there,
+ * so come back to it.
+ */
+export function runLfeaPracticalB31Check(runtime, allowables) {
+  const status = runPracticalB31Check(runtime, allowables);
+  runtime.layout?.activate('code');
+  return status;
+}
