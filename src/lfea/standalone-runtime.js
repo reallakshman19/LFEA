@@ -134,7 +134,7 @@ class LfeaStandaloneRuntime {
   #updateResultsView() {
     this.resultsView.update(
       this.executionAuthority.getState(), this.resultsAuthority.getState(), this.publicationReadiness,
-      this.supportPublicationAuthority.getState(), this.b31PublicationAuthority.getState(),
+      this.supportPublicationAuthority.getState(), this.b31PublicationAuthority.getState(), this.sourceController?.getPreFlight(),
     );
   }
   #persistRecentSource(snapshot) {

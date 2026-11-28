@@ -1,19 +1,24 @@
-import {
-  LINEAR_FEA_UNITS,
-  TRANSLATIONAL_DOFS,
-} from '../core/linear-fea-contract/index.js';
+import { LINEAR_FEA_UNITS } from '../core/linear-fea-contract/index.js';
+import { lfeaNodeLabeler, lfeaResultsReportPicker, nodeLabel } from './native-results-report.js';
 import { lfeaUnilateralActiveSetLabel } from './unilateral-active-set.js';
 
-const ACTION_FIELDS = Object.freeze(['fx', 'fy', 'fz', 'mx', 'my', 'mz']);
+const AUTHORITY = Object.freeze({
+  displacement: 'RAW_B3.3_DISPLACEMENT',
+  reaction: 'RAW_B3.3_REACTION',
+  elementAction: 'RECOVERED_B3.4_ELEMENT_ACTION',
+});
 
 export function mountLfeaNativeResultsView(root) {
   if (!root?.ownerDocument) throw new TypeError('Native Results root is required.');
   let current = null;
+  // The chosen load case and report survive re-renders (e.g. after a code check).
+  let selection = null;
   function update(
     executionState,
     resultsState,
     publicationReadiness = null,
     supportPublicationState = null,
+    preFlight = null,
   ) {
     current = {
       executionState,
@@ -21,13 +26,9 @@ export function mountLfeaNativeResultsView(root) {
       publicationReadiness,
       supportPublicationState,
     };
-    render(
-      root,
-      executionState,
-      resultsState,
-      publicationReadiness,
-      supportPublicationState,
-    );
+    render(root, executionState, resultsState, publicationReadiness, supportPublicationState, {
+      preFlight, selection, onSelect: (next) => { selection = next; },
+    });
     return current;
   }
   function destroy() {
@@ -43,17 +44,16 @@ function render(
   resultsState,
   publicationReadiness,
   supportPublicationState,
+  { preFlight, selection, onSelect },
 ) {
   const doc = root.ownerDocument;
   const section = doc.createElement('section');
   section.className = 'lfea-results-panel';
   section.dataset.currentness = resultsState?.currentness ?? 'NONE';
   section.append(header(doc, resultsState));
-  if (publicationReadiness) {
-    section.append(publicationReadinessPanel(doc, publicationReadiness));
-  }
 
   if (resultsState?.currentness !== 'CURRENT' || !resultsState.results) {
+    if (publicationReadiness) section.append(publicationReadinessPanel(doc, publicationReadiness));
     section.append(nonCurrentMessage(doc, executionState, resultsState));
     root.replaceChildren(section);
     return;
@@ -61,11 +61,36 @@ function render(
 
   const batch = resultsState.results;
   const activeSet = executionState?.execution?.unilateralActiveSet ?? null;
+  const cases = batch.caseRecoveries.map((caseResult) => ({
+    caseId: caseResult.caseId,
+    caseRole: caseResult.caseRole,
+    recovery: caseResult.recovery,
+    execution: executionState.execution.caseExecutions
+      .find((candidate) => candidate.caseId === caseResult.caseId)?.execution ?? { displacement: [], reactions: [] },
+  }));
+  const labelNode = lfeaNodeLabeler(preFlight);
+  section.append(lfeaResultsReportPicker(doc, {
+    cases,
+    nodeLabel: labelNode,
+    nodeAt: elementEndNode(preFlight, labelNode),
+    authority: AUTHORITY,
+    renderSupportActions: (caseId) => supportActionsReport(doc, supportPublicationState, activeSet, caseId),
+  }, selection, onSelect));
+
+  // Everything that identifies and qualifies the run, folded: it is evidence
+  // for review, not what a reader looks at first.
+  const evidence = doc.createElement('details');
+  evidence.className = 'lfea-results-evidence';
+  evidence.dataset.role = 'lfea-results-evidence';
+  const evidenceTitle = doc.createElement('summary');
+  evidenceTitle.textContent = 'Run evidence: support basis, publication readiness and identities';
+  evidence.append(evidenceTitle);
   const basisTable = factTable(doc, [['One-way and gapped support basis', lfeaUnilateralActiveSetLabel(activeSet)]]);
   basisTable.dataset.role = 'lfea-results-unilateral-basis';
   basisTable.dataset.status = activeSet?.status ?? 'NONE';
-  section.append(basisTable);
-  section.append(factTable(doc, [
+  evidence.append(basisTable);
+  if (publicationReadiness) evidence.append(publicationReadinessPanel(doc, publicationReadiness));
+  evidence.append(factTable(doc, [
     ['Recovery batch', batch.recoveryBatchId],
     ['Recovery status', batch.status],
     ['Raw execution batch', batch.rawExecutionBatchId],
@@ -77,16 +102,21 @@ function render(
     ['Stiffness identity', batch.stiffnessStateHash],
     ['Load identity', batch.loadStateHash],
   ]));
-
-  for (const caseResult of batch.caseRecoveries) {
-    const rawCase = executionState.execution.caseExecutions
-      .find((candidate) => candidate.caseId === caseResult.caseId);
-    section.append(casePanel(doc, rawCase, caseResult));
-  }
-  if (supportPublicationState) {
-    section.append(supportPublicationPanel(doc, supportPublicationState, activeSet));
-  }
+  for (const caseResult of batch.caseRecoveries) evidence.append(caseIdentities(doc, caseResult));
+  if (supportPublicationState) evidence.append(supportAuthorityFacts(doc, supportPublicationState, activeSet));
+  section.append(evidence);
   root.replaceChildren(section);
+}
+
+/** CAESAR node at an element end, from the prepared segment bindings. */
+function elementEndNode(preFlight, labelNode) {
+  const bindings = new Map((preFlight?.preparation?.structuralPreparation?.segmentBindings ?? [])
+    .map((row) => [row.elementId, row]));
+  return (elementId, end) => {
+    const binding = bindings.get(elementId);
+    if (!binding) return null;
+    return labelNode(end === 'J' ? binding.endNodeId : binding.startNodeId);
+  };
 }
 
 function header(doc, resultsState) {
@@ -129,7 +159,7 @@ function publicationStage(doc, label, stage) {
   return block;
 }
 
-function supportPublicationPanel(doc, state, activeSet) {
+function supportAuthorityFacts(doc, state, activeSet) {
   const section = doc.createElement('section');
   section.className = 'lfea-results-support-publication';
   section.dataset.currentness = state.publicationCurrentness ?? 'NONE';
@@ -140,16 +170,31 @@ function supportPublicationPanel(doc, state, activeSet) {
     ['Support authority identity', state.authority?.semanticHash ?? null],
     ['Support basis', supportBasisLabel(state, activeSet)],
   ]));
-  if (state.publicationCurrentness !== 'CURRENT' || !state.publications) {
-    if (state.publicationStaleReasonCodes?.length) {
-      section.append(codeList(doc, 'Publication stale reasons', state.publicationStaleReasonCodes));
-    }
-    return section;
-  }
-  for (const row of state.publications) {
-    section.append(supportCaseTable(doc, row.publication));
+  if (state.publicationCurrentness !== 'CURRENT' && state.publicationStaleReasonCodes?.length) {
+    section.append(codeList(doc, 'Publication stale reasons', state.publicationStaleReasonCodes));
   }
   return section;
+}
+
+/** The Support actions report for one case: its basis, then Fa / Fl / Fv per support. */
+function supportActionsReport(doc, state, activeSet, caseId) {
+  if (!state) return null;
+  const block = doc.createElement('div');
+  block.className = 'lfea-results-support-publication';
+  block.dataset.currentness = state.publicationCurrentness ?? 'NONE';
+  const basis = supportBasisLabel(state, activeSet);
+  if (basis) block.append(text(doc, `Support basis: ${basis}`));
+  if (state.publicationCurrentness !== 'CURRENT' || !state.publications) {
+    block.append(text(doc, `Support actions are ${state.publicationCurrentness ?? 'not published'} for the current run.`));
+    if (state.publicationStaleReasonCodes?.length) {
+      block.append(codeList(doc, 'Publication stale reasons', state.publicationStaleReasonCodes));
+    }
+    return block;
+  }
+  const row = state.publications.find((entry) => entry.publication.loadCaseId === caseId);
+  if (!row) return null;
+  block.append(supportCaseTable(doc, row.publication));
+  return block;
 }
 
 function supportBasisLabel(state, activeSet) {
@@ -167,32 +212,22 @@ function supportBasisLabel(state, activeSet) {
 }
 
 function supportCaseTable(doc, publication) {
-  const heading = doc.createElement('h5');
-  heading.textContent = `Support actions · ${publication.loadCaseId}`;
+  const unit = publication.units?.force ?? LINEAR_FEA_UNITS.force;
   const table = tableWithHead(doc, [
-    'Entity', 'Node', 'Interface', 'Sign convention',
-    `Fa [${publication.units.force}]`,
-    `Fl [${publication.units.force}]`,
-    `Fv [${publication.units.force}]`,
-    'Triad status', 'Triad reason', 'Recovery identity',
+    'Node', `Fa [${unit}]`, `Fl [${unit}]`, `Fv [${unit}]`, 'Triad status', 'Triad reason', 'Sign convention',
   ]);
   for (const action of publication.actions) {
     table.append(tableRow(doc, [
-      action.entityId,
-      action.nodeId,
-      action.interfaceId,
-      action.reportingSignConvention,
-      action.fAxial,
-      action.fLateral,
-      action.fVertical,
+      nodeLabel(action.nodeId),
+      force(action.fAxial),
+      force(action.fLateral),
+      force(action.fVertical),
       action.triadStatus,
       action.triadReason,
-      action.recoverySemanticHash,
+      action.reportingSignConvention,
     ]));
   }
-  const block = doc.createElement('div');
-  block.append(heading, scrollWrap(doc, table));
-  return block;
+  return scrollWrap(doc, table);
 }
 
 function nonCurrentMessage(doc, executionState, resultsState) {
@@ -214,10 +249,10 @@ function nonCurrentMessage(doc, executionState, resultsState) {
   return block;
 }
 
-function casePanel(doc, rawCase, caseResult) {
+function caseIdentities(doc, caseResult) {
   const section = doc.createElement('section');
   section.className = 'lfea-results-case';
-  const title = doc.createElement('h3');
+  const title = doc.createElement('h4');
   title.textContent = `${caseResult.caseId} · ${caseResult.caseRole}`;
   section.append(title, factTable(doc, [
     ['Raw execution status', caseResult.executionStatus],
@@ -226,68 +261,14 @@ function casePanel(doc, rawCase, caseResult) {
     ['Recovery identity', caseResult.recoveryHash],
     ['Recovery evidence identity', caseResult.recoveryEvidenceHash],
   ]));
-  if (rawCase) {
-    section.append(subheading(doc, 'Raw B-3.3 displacement — GLOBAL basis'));
-    section.append(rawVectorTable(doc, rawCase.execution.displacement, 'RAW_B3.3_DISPLACEMENT', displacementUnit));
-    section.append(subheading(doc, 'Raw B-3.3 reactions — GLOBAL basis'));
-    section.append(rawVectorTable(doc, rawCase.execution.reactions, 'RAW_B3.3_REACTION', reactionUnit));
-  }
-  section.append(subheading(doc, 'Recovered B-3.4 element-end actions'));
-  section.append(recoveredActionTable(doc, caseResult.recovery.elementActions));
   return section;
 }
 
-function rawVectorTable(doc, rows, authority, unitForDof) {
-  const table = tableWithHead(doc, ['Node', 'DOF', 'Value', 'Unit', 'Basis', 'Authority']);
-  for (const row of rows) {
-    table.append(tableRow(doc, [
-      row.nodeId,
-      row.dof,
-      row.value,
-      unitForDof(row.dof),
-      'GLOBAL',
-      authority,
-    ]));
-  }
-  return scrollWrap(doc, table);
-}
-
-function recoveredActionTable(doc, actions) {
-  const labels = [
-    'Element', 'End', 'Basis',
-    ...ACTION_FIELDS.map((field) => `${field.toUpperCase()} [${actionUnit(field)}]`),
-    'Authority',
-  ];
-  const table = tableWithHead(doc, labels);
-  for (const action of actions) {
-    for (const end of ['I', 'J']) {
-      for (const basis of ['local', 'global']) {
-        const values = ACTION_FIELDS.map((field) => action[basis][end][field]);
-        table.append(tableRow(doc, [
-          action.elementId,
-          end,
-          basis.toUpperCase(),
-          ...values,
-          'RECOVERED_B3.4_ELEMENT_ACTION',
-        ]));
-      }
-    }
-  }
-  return scrollWrap(doc, table);
-}
-
-function displacementUnit(dof) {
-  return TRANSLATIONAL_DOFS.includes(dof)
-    ? LINEAR_FEA_UNITS.length
-    : LINEAR_FEA_UNITS.rotation;
-}
-function reactionUnit(dof) {
-  return TRANSLATIONAL_DOFS.includes(dof)
-    ? LINEAR_FEA_UNITS.force
-    : LINEAR_FEA_UNITS.moment;
-}
-function actionUnit(field) {
-  return field.startsWith('f') ? LINEAR_FEA_UNITS.force : LINEAR_FEA_UNITS.moment;
+/** Support forces in whole newtons; the published value is unchanged. */
+function force(value) {
+  if (value === null || value === undefined || !Number.isFinite(value)) return null;
+  const text = value.toFixed(Math.abs(value) >= 100 ? 0 : 2);
+  return Number(text) === 0 ? '0' : text;
 }
 
 function factTable(doc, rows) {
