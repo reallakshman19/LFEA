@@ -1,4 +1,5 @@
 import { buildB31SustainedCheck, listB31SustainedCandidates } from './native-b31-authoring.js';
+import { lfeaB31SummaryPanel } from './native-b31-summary-view.js';
 
 /**
  * Real B31 SUSTAINED authority authoring: pick real candidates (straight-pipe
@@ -28,8 +29,16 @@ export function mountLfeaNativeB31AuthoringView(root, { onStage, onAuthorize, on
     const section = doc.createElement('section');
     section.className = 'lfea-b31-authoring';
     section.append(heading(doc, 'B31.3 code check: sustained and expansion'));
-    if (statusMessage) section.append(statusBanner(doc, statusMessage, statusIsError));
+    const codeSummary = lfeaB31SummaryPanel(doc, b31State, preFlight);
+    // Errors stay in front; once a summary is shown, the long success line
+    // is the check's basis and folds under it.
+    const banner = statusMessage ? statusBanner(doc, statusMessage, statusIsError) : null;
+    if (banner && (statusIsError || !codeSummary)) section.append(banner);
     section.append(quickRunControls(doc));
+    if (codeSummary) {
+      section.append(codeSummary);
+      if (banner && !statusIsError) codeSummary.append(folded(doc, 'Basis of this check', banner));
+    }
     const advanced = doc.createElement('details');
     advanced.dataset.role = 'lfea-b31-advanced';
     const summary = doc.createElement('summary');
@@ -49,11 +58,12 @@ export function mountLfeaNativeB31AuthoringView(root, { onStage, onAuthorize, on
     const wrap = document_.createElement('div');
     wrap.className = 'lfea-b31-quick-run';
     wrap.dataset.role = 'lfea-b31-quick-run';
-    wrap.append(paragraph(document_,
-      'Enter the allowable stresses for the pipe material and run. Every straight-pipe, reducer and tee element end, and every bend end, is checked for sustained stress (W = 1) in the weight cases, '
+    wrap.append(paragraph(document_, 'Enter the allowable stresses for the pipe material and run the check.'));
+    wrap.append(folded(document_, 'How the check works', paragraph(document_,
+      'Every straight-pipe, reducer and tee element end, and every bend end, is checked for sustained stress (W = 1) in the weight cases, '
       + 'and for expansion stress range (operating minus sustained) when the run has both. Fittings and bends use B31J factors (weldolet runs: CAESAR-fitted LFEA default); plain pipe uses unity factors. '
       + 'LFEA does not supply ASME allowables (they are licensed), and CAESAR models usually leave them unset. Results are labelled "allowables entered by user" and NOT ENGINEER-REVIEWED. '
-      + 'After each Run the check repeats with the same values.'));
+      + 'After each Run the check repeats with the same values.')));
     const field = (role, label, value, onInput) => {
       const node = document_.createElement('label');
       node.textContent = `${label} `;
@@ -242,6 +252,14 @@ function parseJson(text, label) {
 }
 function heading(doc, text, tag = 'h2') { const node = doc.createElement(tag); node.textContent = text; return node; }
 function paragraph(doc, text) { const p = doc.createElement('p'); p.className = 'lfea-journey-copy'; p.textContent = text; return p; }
+function folded(doc, title, content) {
+  const details = doc.createElement('details');
+  details.className = 'lfea-b31-folded';
+  const label = doc.createElement('summary');
+  label.textContent = title;
+  details.append(label, content);
+  return details;
+}
 function fieldLabel(doc, text) { const label = doc.createElement('label'); label.textContent = text; return label; }
 function textarea(doc, role, value, onInput) {
   const node = doc.createElement('textarea');

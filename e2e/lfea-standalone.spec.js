@@ -50,10 +50,17 @@ async function runNative(page) {
   const run = page.getByRole('button', { name: 'Run native analysis' });
   await authorizeIfRequired(page);
   await run.click();
-  await expect(page.locator(view('results'))).toBeVisible();
-  // One table per requested case; the default set has weight, sustained and operating.
-  await expect(page.getByText('Raw B-3.3 displacement — GLOBAL basis').first()).toBeVisible();
-  await expect(page.getByText('Recovered B-3.4 element-end actions').first()).toBeVisible();
+  const results = page.locator(view('results'));
+  await expect(results).toBeVisible();
+  // One load case and one report at a time: raw displacements first.
+  const report = results.locator('[data-role="lfea-results-report"]');
+  await report.getByRole('button', { name: 'Displacements' }).click();
+  await expect(report).toHaveAttribute('data-report-id', 'DISPLACEMENTS');
+  await expect(report.getByText(/RAW_B3\.3_DISPLACEMENT/u)).toBeVisible();
+  await expect(results.locator('[data-role="lfea-results-case-select"] option')).not.toHaveCount(0);
+  await report.getByRole('button', { name: 'Element forces' }).click();
+  await expect(report.getByText(/RECOVERED_B3\.4_ELEMENT_ACTION/u)).toBeVisible();
+  await expect(report.locator('[data-role="lfea-results-report-max"]')).toBeVisible();
 }
 
 async function createDossier(page) {
@@ -99,15 +106,27 @@ test.describe('LFEA standalone governed browser journey', () => {
 
     await runNative(page);
     const results = page.locator(view('results'));
-    await expect(results.getByText('Support actions Fa / Fl / Fv')).toBeVisible();
+    await results.getByRole('button', { name: 'Support actions Fa / Fl / Fv' }).click();
     // Practical analysis: support actions publish from derived, labelled supports.
-    await expect(results.getByText(/DERIVED from the model restraints used by the solve/u).first()).toBeVisible();
+    await expect(results.locator('[data-role="lfea-results-report"]')
+      .getByText(/DERIVED from the model restraints used by the solve/u)).toBeVisible();
     await expect(results.getByText('GOVERNED_INTERFACE_SET_REQUIRED')).toHaveCount(0);
+    // Readiness and identities are folded under Run evidence.
+    await results.locator('[data-role="lfea-results-evidence"] > summary').click();
     await expect(results.getByText('COMPONENT_CODE_POINT_RECOVERY_REQUIRED').first()).toBeVisible();
     // One-way supports: the active-set basis is always stated on Results.
     await expect(results.locator('[data-role="lfea-results-unilateral-basis"]'))
       .toContainText('LFEA_UNILATERAL_ACTIVE_SET_ITERATION');
     await createDossier(page);
+
+    // Code checks: the Run button stays on the tab and opens with a summary.
+    await page.locator('button[data-view-id="code"]').click();
+    await page.locator('[data-role="lfea-b31-sc-input"]').fill('138');
+    await page.locator('[data-role="lfea-b31-sh-input"]').fill('138');
+    await page.locator('[data-role="lfea-b31-quick-run-button"]').click();
+    await expect(page.locator(view('code'))).toBeVisible();
+    await expect(page.locator('[data-role="lfea-b31-summary-verdict"]')).toContainText(/checks? (are|is) (within|over)/u);
+    await expect(page.locator('[data-role="lfea-b31-summary-card"]').first()).toBeVisible();
 
     let runs = await historyRunIds(page);
     expect(runs.length).toBe(1);
