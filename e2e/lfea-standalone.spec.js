@@ -163,7 +163,7 @@ test.describe('LFEA standalone governed browser journey', () => {
     await expect(comparison.getByText('NOT_DIRECTLY_COMPARABLE', { exact: true }).first()).toBeVisible();
     await expect(comparison.getByText('BASIS_MISMATCH').first()).toBeVisible();
 
-    // Runs live in this page only, so a reload asks first.
+    // The imported model is not saved, so a reload asks first.
     let dialogType = null;
     page.once('dialog', async (dialog) => {
       dialogType = dialog.type();
@@ -175,8 +175,30 @@ test.describe('LFEA standalone governed browser journey', () => {
     await expect(page.locator(STATUS)).toContainText('Recent source metadata only');
     await expect(page.locator(STATUS)).toContainText('Re-import is required');
     await expect(page.getByText('CURRENT_EVIDENCE_ONLY', { exact: true })).toHaveCount(0);
+
+    // Both runs were saved in this browser: they come back, STALE, and can be compared.
     await page.locator('button[data-view-id="history"]').click();
-    await expect(page.locator(`${view('history')} tr[data-run-id]`)).toHaveCount(0);
+    const savedRows = page.locator(`${view('history')} tr[data-run-id]`);
+    await expect(savedRows).toHaveCount(2);
+    await expect(page.locator(`${view('history')} tr[data-origin="RESTORED"][data-relation="STALE"]`)).toHaveCount(2);
+    await expect(page.locator(historyRow(firstRun))).toContainText('Saved (restored)');
+    await page.locator('button[data-view-id="compare"]').click();
+    await comparison.locator('[data-role="lfea-compare-left"]').selectOption(firstRun);
+    await comparison.locator('[data-role="lfea-compare-right"]').selectOption(secondRun);
+    await comparison.getByRole('button', { name: 'Compare selected runs' }).click();
+    await expect(comparison.getByText('NOT_DIRECTLY_COMPARABLE', { exact: true }).first()).toBeVisible();
+
+    // Clear forgets them, after a second click.
+    await page.locator('button[data-view-id="history"]').click();
+    const clear = page.locator('[data-role="lfea-history-clear-saved"]');
+    await clear.click();
+    await expect(clear).toContainText('Delete 2 saved run(s) from this browser');
+    await clear.click();
+    await expect(savedRows).toHaveCount(0);
+    await page.reload();
+    await page.locator('button[data-view-id="history"]').click();
+    await expect(page.locator('[data-role="lfea-history-storage"]')).toContainText('0 saved');
+    await expect(savedRows).toHaveCount(0);
   });
 
   test('malformed source cannot become runnable engineering authority', async ({ page }) => {

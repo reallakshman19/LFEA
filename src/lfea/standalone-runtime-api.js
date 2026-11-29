@@ -9,7 +9,7 @@ export function buildLfeaStandalonePublicApi(runtime) {
 function buildNativeApi(runtime) {
   return {
     getIdentity: () => runtime.identity,
-    getApplicationState: () => runtime.applicationState(),
+    getApplicationState: () => active(runtime, () => applicationState(runtime)),
     activateView: (viewId) => active(runtime, () => runtime.layout.activate(viewId)),
     getActiveView: () => active(runtime, () => runtime.layout.getActiveView()),
     getGovernedJourney: () => active(runtime, () => runtime.governedJourney),
@@ -43,6 +43,8 @@ function buildNativeApi(runtime) {
     getCurrentNativeB31Application: () => active(runtime, () => runtime.b31PublicationAuthority.getCurrentApplication()),
     getNativePublicationReadiness: () => active(runtime, () => runtime.publicationReadiness),
     getNativeRunHistory: () => active(runtime, () => runtime.historySnapshot),
+    whenSavedRunsLoaded: () => active(runtime, () => runtime.runHistory.ready()),
+    clearSavedRuns: () => runtime.clearSavedRuns(),
     getNativeRunRecord: (runId) => active(runtime, () => runtime.runHistory.getRecord(runId)),
     getNativeRunEvidence: (runId) => active(runtime, () => runtime.runHistory.getEvidenceForRun(runId)),
     getNativeRunEvidenceLedger: () => active(runtime, () => runtime.runHistory.getEvidenceLedger()),
@@ -74,6 +76,17 @@ function buildVerificationApi(runtime) {
     undo: () => active(runtime, () => workbench.undo()),
     redo: () => active(runtime, () => workbench.redo()),
   };
+}
+
+function applicationState(runtime) {
+  return Object.freeze({
+    identity: runtime.identity, activeView: runtime.layout.getActiveView(), source: runtime.sourceController.getSnapshot(),
+    governedJourney: runtime.governedJourney, nativeExecution: runtime.executionAuthority.getState(),
+    nativeResults: runtime.resultsAuthority.getState(), nativeSupportPublication: runtime.supportPublicationAuthority.getState(),
+    nativeB31Publication: runtime.b31PublicationAuthority.getState(), nativeHistory: runtime.historySnapshot,
+    nativeComparison: runtime.comparisonController.getState(), nativePublicationReadiness: runtime.publicationReadiness,
+    nativeVerification: runtime.verificationController.getState(), nonAuthoritativePersistence: runtime.persistedState,
+  });
 }
 
 function active(runtime, body) {

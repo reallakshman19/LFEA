@@ -21,7 +21,7 @@ assert.match(readFileSync('vite.config.js', 'utf8'), /__APP_VERSION__: JSON\.str
 assert.match(readFileSync('src/lfea/bootstrap.js', 'utf8'), /__APP_VERSION__/u);
 assert.ok(LFEA_ALPHA_LIMITATIONS.length >= 5);
 assert.ok(LFEA_ALPHA_LIMITATIONS.some((line) => /friction/u.test(line)));
-assert.ok(LFEA_ALPHA_LIMITATIONS.some((line) => /Reloading or closing it loses them/u.test(line)));
+assert.ok(LFEA_ALPHA_LIMITATIONS.some((line) => /Runs are saved in this browser .* The imported model itself is not saved/u.test(line)));
 assert.equal(LFEA_ISSUES_URL, 'https://github.com/reallakshman19/LFEA/issues/new');
 console.log(`LFEA-ALPHA-01 PASS v${version}: alpha label, ${LFEA_ALPHA_LIMITATIONS.length} stated limitations, issue link`);
 
@@ -34,13 +34,14 @@ assert.match(readFileSync('src/workspace/lfea-workbench-controller.js', 'utf8'),
 assert.match(readFileSync('src/workspace/lfea-workbench-panels.js', 'utf8'), /mock\.hidden = !handlers\.onMock/u);
 console.log('LFEA-ALPHA-02 PASS the [SIMULATED] mock button is development-only');
 
-const fakeApp = (runs, preFlight) => ({
-  getNativeRunHistory: () => ({ entries: Array.from({ length: runs }) }),
+const fakeApp = (runs, preFlight, saved = false) => ({
+  getNativeRunHistory: () => ({ entries: Array.from({ length: runs }, () => ({ saved })) }),
   getInputXmlPreFlight: () => preFlight,
 });
 assert.equal(lfeaHasUnsavedWork(fakeApp(0, null)), false);
-assert.equal(lfeaHasUnsavedWork(fakeApp(0, {})), true);
-assert.equal(lfeaHasUnsavedWork(fakeApp(2, null)), true);
+assert.equal(lfeaHasUnsavedWork(fakeApp(0, {})), true, 'the imported model is never saved');
+assert.equal(lfeaHasUnsavedWork(fakeApp(2, null)), true, 'runs this browser did not save');
+assert.equal(lfeaHasUnsavedWork(fakeApp(2, null, true)), false, 'saved runs come back after a reload');
 assert.equal(lfeaHasUnsavedWork({ getNativeRunHistory: () => { throw new Error('destroyed'); } }), false);
 const listeners = new Map();
 const fakeWindow = {

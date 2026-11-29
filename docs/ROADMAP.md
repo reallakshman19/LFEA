@@ -18,7 +18,12 @@ v0.1.0-alpha.1. Done:
 - An alpha band on every tab, with the known limitations and a "Report an issue" link (`src/lfea/alpha-notice.js`).
 - A warning before a reload or close would lose the model and its runs.
 
-1.5 (keeping runs across reloads) is still open.
+1.5, keeping runs across reloads (2026-11-29), is done. History saves each run and its support and B31 attachments in IndexedDB (`src/lfea/run-store.js`, `saved-runs.js`).
+- It keeps the last 20; a BM4_L run is about 2.1 MB.
+- After a reload, saved runs come back only if their run ID, evidence identity and attachment seals still match.
+- They show as STALE until the same model is re-imported and re-run. Then this page's fresh evidence replaces the saved copy, and the run is CURRENT again.
+- History has a two-click "Clear saved runs"; a CURRENT run stays in the page.
+- The imported model itself is not saved, and the localStorage adapter stays preferences-only.
 
 ## Phase 0 — Hygiene and correctness (≈1 week)
 

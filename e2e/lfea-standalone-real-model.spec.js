@@ -66,7 +66,7 @@ test.describe('LFEA standalone real CAESAR II model (BM4_L)', () => {
     // Sustained and expansion both run on BM4_L's default cases.
     await expect(page.locator('[data-role="lfea-b31-summary-card"]')).toHaveCount(2);
 
-    // Leaving would lose the model and the run: the page asks first.
+    // Leaving would lose the imported model: the page asks first.
     let dialogType = null;
     page.once('dialog', async (dialog) => {
       dialogType = dialog.type();
@@ -75,6 +75,13 @@ test.describe('LFEA standalone real CAESAR II model (BM4_L)', () => {
     await page.reload();
     expect(dialogType).toBe('beforeunload');
     await expect(page.locator('[data-role="lfea-standalone-shell"]')).toBeVisible();
+
+    // The BM4_L run and its code check were saved in this browser and come back.
+    await page.locator('button[data-view-id="history"]').click();
+    const saved = page.locator(`${view('history')} tr[data-origin="RESTORED"][data-relation="STALE"]`);
+    await expect(saved).toHaveCount(1);
+    await expect(saved).toContainText('BM4_L.ACCDB');
+    await expect(saved).toContainText('B31_CODE');
 
     expect(pageErrors).toEqual([]);
   });

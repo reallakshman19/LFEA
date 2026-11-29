@@ -49,7 +49,34 @@ export function createLfeaNativeRunEvidenceLedger() {
     attachments = Object.freeze([]);
   }
 
-  return Object.freeze({ attachSupport, attachB31, getForRun, getSnapshot, clear });
+  /** Re-admit a saved attachment only if its seal and parent run still match. */
+  function restore(runRecord, attachment) {
+    return append(verifySavedAttachment(requireRun(runRecord), attachment));
+  }
+
+  function removeForRuns(runIds) {
+    const drop = new Set(runIds);
+    attachments = Object.freeze(attachments.filter((row) => !drop.has(row.runId)));
+  }
+
+  return Object.freeze({ attachSupport, attachB31, getForRun, getSnapshot, clear, restore, removeForRuns });
+}
+
+function verifySavedAttachment(run, attachment) {
+  if (!attachment || attachment.schema !== LFEA_NATIVE_RUN_EVIDENCE_ATTACHMENT_SCHEMA
+    || !Object.values(LFEA_NATIVE_RUN_EVIDENCE_KIND).includes(attachment.kind)
+    || attachment.runId !== run.runId || attachment.runSemanticHash !== run.semanticHash
+    || attachment.parentRawExecutionSemanticHash !== run.identity.rawExecution.semanticHash
+    || attachment.parentRecoveryBatchSemanticHash !== run.identity.recovery.semanticHash) {
+    throw ledgerError('LFEA_RUN_EVIDENCE_SAVED_ATTACHMENT_REJECTED',
+      'A saved evidence attachment does not belong to its saved run.');
+  }
+  const { semanticHash: sealed, ...base } = attachment;
+  if (semanticHash(base) !== sealed) {
+    throw ledgerError('LFEA_RUN_EVIDENCE_SAVED_ATTACHMENT_REJECTED',
+      'A saved evidence attachment no longer matches its seal.');
+  }
+  return deepFreeze({ ...base, semanticHash: sealed });
 }
 
 function sealSupportAttachment(run, state) {

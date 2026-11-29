@@ -7,6 +7,8 @@
  * reload or close would drop the imported model and its runs, which live in
  * this page only.
  */
+import { LFEA_SAVED_RUN_LIMIT } from './run-store.js';
+
 export const LFEA_ISSUES_URL = 'https://github.com/reallakshman19/LFEA/issues/new';
 
 export const LFEA_ALPHA_LIMITATIONS = Object.freeze([
@@ -16,7 +18,7 @@ export const LFEA_ALPHA_LIMITATIONS = Object.freeze([
   'No material database: allowables are typed in as Sc and Sh. CAESAR-matched thermal strain exists for A106 B and A334 Gr 6 only, and each check uses one material.',
   'Not read yet: ACCDB specified displacements, reducers in InputXML (checked as plain pipe), mitred bends (treated as smooth).',
   'Compared with CAESAR II on two real models so far (BM1, BM4 / BM4_L).',
-  'The model and runs live in this page only. Reloading or closing it loses them; export the results CSV or the evidence dossier to keep them.',
+  `Runs are saved in this browser (the last ${LFEA_SAVED_RUN_LIMIT}) and come back in History after a reload, as STALE until the model is re-imported and re-run. The imported model itself is not saved. Saved runs stay on this computer only; History has a Clear button.`,
 ]);
 
 export function mountLfeaAlphaNotice(rootElement, identity = {}) {
@@ -55,11 +57,15 @@ export function mountLfeaAlphaNotice(rootElement, identity = {}) {
   return notice;
 }
 
-/** True when leaving the page would lose an imported model or a run. */
+/**
+ * True when leaving the page would lose work: an imported model (the source
+ * is never saved, so it must be re-imported) or a run not saved in this
+ * browser.
+ */
 export function lfeaHasUnsavedWork(application) {
   try {
-    const runs = application.getNativeRunHistory()?.entries?.length ?? 0;
-    return runs > 0 || Boolean(application.getInputXmlPreFlight());
+    const entries = application.getNativeRunHistory()?.entries ?? [];
+    return entries.some((entry) => !entry.saved) || Boolean(application.getInputXmlPreFlight());
   } catch {
     return false;
   }

@@ -19,6 +19,30 @@
   color: var(--lfea-muted, #596274);
 }
 
+.lfea-native-history-storage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  border: 1px solid rgba(151, 173, 207, 0.25);
+  border-radius: 8px;
+}
+
+.lfea-native-history-storage[data-status="FAILED"] {
+  border-color: rgba(240, 120, 90, 0.6);
+}
+
+.lfea-native-history-storage-text {
+  margin: 0;
+  flex: 1 1 360px;
+}
+
+.lfea-native-history-storage button[data-confirm="true"] {
+  border-color: #e07a5f;
+  color: #ffb4a0;
+}
+
 .lfea-native-history-table {
   width: 100%;
   border-collapse: collapse;

@@ -2,6 +2,8 @@ import { semanticHash } from '../core/shared-piping-model/canonical-json.js';
 import { deepFreeze } from '../core/shared-piping-model/immutable.js';
 import { requireLinearPipingInputXmlPreFlight } from '../workspace/linear-piping-inputxml-prefea.js';
 import { createLfeaNativeRunEvidenceLedger } from './native-run-evidence-ledger.js';
+import { lfeaRunIdentity } from './native-run-identity.js';
+import { createLfeaSavedRunKeeper } from './saved-runs.js';
 
 export const LFEA_NATIVE_RUN_HISTORY_SCHEMA = 'lfea-native-run-history/v1';
 export const LFEA_NATIVE_RUN_RECORD_SCHEMA = 'lfea-native-run-record/v1';
@@ -11,22 +13,69 @@ export const LFEA_NATIVE_RUN_RELATION = Object.freeze({
   STALE: 'STALE',
 });
 
-/** In-memory LFEA product history. Persistence is intentionally a later stage. */
-export function createLfeaNativeRunHistory() {
+/**
+ * LFEA product history. Runs live in memory; with a run store
+ * (run-store.js, via saved-runs.js) each archived run and its attachments
+ * are also saved in this browser and restored after a reload. A restored
+ * run is re-checked (run ID, evidence identity, attachment seals) and
+ * projects against the loaded model like any other: STALE until re-run.
+ */
+export function createLfeaNativeRunHistory(options = {}) {
   let records = Object.freeze([]);
   let selectedRunId = null;
   const evidenceLedger = createLfeaNativeRunEvidenceLedger();
+  const keeper = createLfeaSavedRunKeeper(options.store ?? null);
+  const restoredRunIds = new Set();
+  const ready = keeper.load(admitSaved).then(() => {
+    if (typeof options.onRestored === 'function') options.onRestored();
+  });
+
+  function admitSaved(record, attachments) {
+    if (records.some((existing) => existing.runId === record.runId)) return false;
+    for (const attachment of attachments) evidenceLedger.restore(record, attachment);
+    // Saved runs, oldest first, ahead of the runs made on this page.
+    const earlier = records.filter((row) => restoredRunIds.has(row.runId));
+    restoredRunIds.add(record.runId);
+    records = Object.freeze([...earlier, record, ...records.filter((row) => !earlier.includes(row))]);
+    return true;
+  }
 
   function archive(input) {
     const candidate = createRunRecord(input);
     const existing = records.find((record) => record.runId === candidate.runId) ?? null;
-    if (existing) {
+    if (existing && !restoredRunIds.has(existing.runId)) {
       selectedRunId = existing.runId;
       return existing;
     }
-    records = Object.freeze([...records, candidate]);
+    if (existing) {
+      // The same run again on this page: its fresh evidence replaces the saved copy.
+      restoredRunIds.delete(existing.runId);
+      records = Object.freeze(records.map((record) => (record.runId === candidate.runId ? candidate : record)));
+    } else {
+      records = Object.freeze([...records, candidate]);
+    }
     selectedRunId = candidate.runId;
+    keeper.save(candidate, evidenceLedger.getForRun(candidate.runId));
     return candidate;
+  }
+
+  /** Forget every saved run. A CURRENT run stays in this page; every other run leaves History. */
+  function clearSaved(context = {}) {
+    const keep = records.filter((record) => relationToCurrent(record, context) === LFEA_NATIVE_RUN_RELATION.CURRENT);
+    const dropped = records.filter((record) => !keep.includes(record)).map((record) => record.runId);
+    records = Object.freeze(keep);
+    evidenceLedger.removeForRuns(dropped);
+    for (const runId of dropped) restoredRunIds.delete(runId);
+    if (!keep.some((record) => record.runId === selectedRunId)) selectedRunId = null;
+    return keeper.clear();
+  }
+
+  function attach(kind, runRecord, state) {
+    const attachment = kind === 'SUPPORT'
+      ? evidenceLedger.attachSupport(runRecord, state)
+      : evidenceLedger.attachB31(runRecord, state);
+    keeper.save(runRecord, evidenceLedger.getForRun(runRecord.runId));
+    return attachment;
   }
 
   function selectRun(runId) {
@@ -39,10 +88,12 @@ export function createLfeaNativeRunHistory() {
     selectedRunId = null;
   }
 
+  /** Drops this page's copy only; saved runs stay in the browser. */
   function clear() {
     records = Object.freeze([]);
     selectedRunId = null;
     evidenceLedger.clear();
+    restoredRunIds.clear();
   }
 
   function getSnapshot(context = {}) {
@@ -51,12 +102,15 @@ export function createLfeaNativeRunHistory() {
       relation: relationToCurrent(record, context),
       record,
       evidenceAttachments: evidenceLedger.getForRun(record.runId),
+      origin: restoredRunIds.has(record.runId) ? 'RESTORED' : 'THIS_PAGE',
+      saved: keeper.isSaved(record.runId),
     }));
     return deepFreeze({
       schema: LFEA_NATIVE_RUN_HISTORY_SCHEMA,
       entries,
       selectedRunId,
       selectedRecord: records.find((record) => record.runId === selectedRunId) ?? null,
+      storage: keeper.snapshot(),
     });
   }
 
@@ -71,8 +125,10 @@ export function createLfeaNativeRunHistory() {
     clear,
     getSnapshot,
     getCurrentRecord,
-    attachSupportEvidence: (runRecord, state) => evidenceLedger.attachSupport(runRecord, state),
-    attachB31Evidence: (runRecord, state) => evidenceLedger.attachB31(runRecord, state),
+    clearSaved,
+    ready: () => ready,
+    attachSupportEvidence: (runRecord, state) => attach('SUPPORT', runRecord, state),
+    attachB31Evidence: (runRecord, state) => attach('B31', runRecord, state),
     getEvidenceForRun: (runId) => evidenceLedger.getForRun(runId),
     getEvidenceLedger: () => evidenceLedger.getSnapshot(),
     getRecord: (runId) => records.find((record) => record.runId === String(runId ?? '')) ?? null,
@@ -92,13 +148,7 @@ export function createRunRecord({
   const recovery = requireCurrentRecovery(resultsState, raw);
   requireLineage(preFlight, raw, recovery);
 
-  const identity = deepFreeze({
-    source: sourceIdentity(sourceSnapshot, preFlight),
-    authority: authorityIdentity(preFlight),
-    rawExecution: rawIdentity(raw),
-    recovery: recoveryIdentity(recovery),
-    application: applicationIdentityRecord(applicationIdentity),
-  });
+  const identity = deepFreeze(lfeaRunIdentity({ applicationIdentity, sourceSnapshot, preFlight, raw, recovery }));
   const runSemanticHash = semanticHash(identity);
   const runId = `LFEA-RUN-${runSemanticHash.slice('fnv1a64:'.length).toUpperCase()}`;
 
@@ -193,76 +243,6 @@ function requireLineage(preFlight, raw, recovery) {
     throw historyError('LFEA_HISTORY_RECOVERY_LINEAGE_MISMATCH',
       'Recovered Results lineage does not match the current governed preparation.');
   }
-}
-
-function sourceIdentity(snapshot, preFlight) {
-  const sha = text(snapshot?.contentSha256);
-  if (!sha) throw historyError('LFEA_HISTORY_SOURCE_IDENTITY_REQUIRED',
-    'LFEA History requires the retained InputXML source content SHA.');
-  if (snapshot?.preFlightSemanticHash !== preFlight.semanticHash
-    || snapshot?.authorizationSemanticHash !== preFlight.authorization?.semanticHash) {
-    throw historyError('LFEA_HISTORY_SOURCE_PREFLIGHT_MISMATCH',
-      'The retained source snapshot does not belong to the governed pre-flight being archived.');
-  }
-  return {
-    fileName: text(snapshot?.fileName),
-    contentSha256: sha,
-    sourceUnit: text(snapshot?.sourceUnit),
-    sourceBundleSemanticHash: preFlight.preparation.sourceBundleSemanticHash,
-  };
-}
-
-function authorityIdentity(preFlight) {
-  const preparation = preFlight.preparation;
-  return {
-    preFlightSemanticHash: preFlight.semanticHash,
-    preparationSemanticHash: preparation.semanticHash,
-    authorizationSemanticHash: preFlight.authorization?.semanticHash ?? null,
-    authorizationEvidenceHash: preFlight.authorization?.evidenceHash ?? null,
-    sourceBundleSemanticHash: preparation.sourceBundleSemanticHash,
-    modelSemanticHash: preparation.modelSemanticHash,
-    stiffnessStateHash: preparation.stiffnessStateHash,
-    loadStateHash: preparation.loadStateHash,
-    requestedProfileId: preparation.requestedProfileId,
-  };
-}
-
-function rawIdentity(raw) {
-  return {
-    executionBatchId: raw.executionBatchId,
-    semanticHash: raw.semanticHash,
-    status: raw.status,
-    requestedCaseIds: [...raw.requestedCaseIds],
-    frameElementProfileSemanticHash: raw.frameElementProfileSemanticHash,
-    solverProfileSemanticHash: raw.solverProfileSemanticHash,
-  };
-}
-
-function recoveryIdentity(recovery) {
-  return {
-    recoveryBatchId: recovery.recoveryBatchId,
-    semanticHash: recovery.semanticHash,
-    status: recovery.status,
-    recoveryProfileSemanticHash: recovery.recoveryProfileSemanticHash,
-    requestedCaseIds: [...recovery.requestedCaseIds],
-  };
-}
-
-function applicationIdentityRecord(identity = {}) {
-  const application = text(identity.application);
-  const mode = text(identity.mode);
-  const applicationVersion = text(identity.applicationVersion);
-  if (application !== 'LFEA' || mode !== 'STANDALONE' || !applicationVersion) {
-    throw historyError('LFEA_HISTORY_APPLICATION_IDENTITY_INVALID',
-      'LFEA History requires explicit standalone LFEA application/version identity.');
-  }
-  return {
-    application,
-    mode,
-    applicationVersion,
-    buildSha: text(identity.buildSha),
-    buildTime: text(identity.buildTime),
-  };
 }
 
 function validatedPreFlight(value) {
