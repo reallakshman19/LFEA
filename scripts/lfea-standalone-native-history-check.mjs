@@ -117,7 +117,7 @@ assert.deepEqual(snapshot.entries.map((entry) => entry.relation), ['STALE', 'STA
 console.log('LFEA-NATIVE-HISTORY-10 PASS clearing current source authority does not erase historic evidence');
 
 sourceGuards();
-console.log('LFEA-NATIVE-HISTORY-11 PASS History is LFEA-owned, read-only, non-persistent, and not LAFEA-coupled');
+console.log('LFEA-NATIVE-HISTORY-11 PASS History is LFEA-owned, read-only, saved only through the IndexedDB run store, and not LAFEA-coupled');
 
 console.log(JSON.stringify({
   check: 'lfea-standalone-native-history',

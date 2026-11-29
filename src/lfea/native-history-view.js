@@ -1,16 +1,17 @@
-const HISTORY_EMPTY_TEXT = 'No governed native runs have been retained in this application session.';
+const HISTORY_EMPTY_TEXT = 'No governed native runs are retained in this page or saved in this browser.';
 
 /** Read-only History projection. Selection changes History view context only. */
 export function mountLfeaNativeHistoryView(rootElement, options = {}) {
   if (!rootElement?.ownerDocument) throw new TypeError('LFEA History view requires a DOM root.');
   const documentRef = rootElement.ownerDocument;
   const onSelectRun = typeof options.onSelectRun === 'function' ? options.onSelectRun : null;
+  const onClearSaved = typeof options.onClearSaved === 'function' ? options.onClearSaved : null;
   rootElement.replaceChildren();
   rootElement.classList.add('lfea-native-history');
   rootElement.dataset.role = 'lfea-native-history';
 
   function update(snapshot) {
-    rootElement.replaceChildren(buildHeader(documentRef));
+    rootElement.replaceChildren(buildHeader(documentRef), buildStorage(documentRef, snapshot, onClearSaved));
     if (!snapshot?.entries?.length) {
       rootElement.append(paragraph(documentRef, HISTORY_EMPTY_TEXT, 'lfea-native-history-empty'));
       return;
@@ -41,12 +42,55 @@ function buildHeader(documentRef) {
   return header;
 }
 
+const STORAGE_TEXT = Object.freeze({
+  NOT_KEPT: 'Runs are kept in this page only: this browser offers no storage for them.',
+  LOADING: 'Loading runs saved in this browser…',
+  SAVED_IN_BROWSER: 'Runs are saved in this browser and come back here after a reload.',
+  FAILED: 'Runs could not be saved in this browser; they are kept in this page only.',
+});
+
+/**
+ * Where History's runs live, and the explicit way to forget them. Clearing
+ * needs a second click; a CURRENT run stays in the page.
+ */
+function buildStorage(documentRef, snapshot, onClearSaved) {
+  const storage = snapshot?.storage ?? { status: 'NOT_KEPT', savedCount: 0 };
+  const box = documentRef.createElement('div');
+  box.className = 'lfea-native-history-storage';
+  box.dataset.role = 'lfea-history-storage';
+  box.dataset.status = storage.status;
+  const parts = [STORAGE_TEXT[storage.status] ?? STORAGE_TEXT.NOT_KEPT];
+  if (storage.status === 'SAVED_IN_BROWSER') {
+    parts.push(`${storage.savedCount} saved (the last ${storage.limit} are kept). Saved runs show as STALE until their model is re-imported and re-run.`);
+  }
+  if (storage.rejectedCount) parts.push(`${storage.rejectedCount} saved run(s) failed their identity check and were left out.`);
+  if (storage.message) parts.push(`(${storage.message})`);
+  box.append(paragraph(documentRef, parts.join(' '), 'lfea-native-history-storage-text'));
+  if (onClearSaved && storage.status !== 'NOT_KEPT') {
+    const button = documentRef.createElement('button');
+    button.type = 'button';
+    button.dataset.role = 'lfea-history-clear-saved';
+    button.textContent = 'Clear saved runs…';
+    button.disabled = storage.savedCount === 0 && !(snapshot?.entries ?? []).some((entry) => entry.origin === 'RESTORED');
+    button.addEventListener('click', () => {
+      if (button.dataset.confirm !== 'true') {
+        button.dataset.confirm = 'true';
+        button.textContent = `Delete ${storage.savedCount} saved run(s) from this browser`;
+        return;
+      }
+      onClearSaved();
+    });
+    box.append(button);
+  }
+  return box;
+}
+
 function buildRunTable(documentRef, snapshot, onSelectRun) {
   const table = documentRef.createElement('table');
   table.className = 'lfea-native-history-table';
   const head = documentRef.createElement('thead');
   const headRow = documentRef.createElement('tr');
-  ['Run', 'Relation', 'Source SHA', 'Model', 'Cases', 'Raw', 'Recovery', 'Evidence', 'Build'].forEach((label) => {
+  ['Run', 'Relation', 'Kept', 'Source', 'Model', 'Cases', 'Raw', 'Recovery', 'Evidence', 'Build'].forEach((label) => {
     const cell = documentRef.createElement('th');
     cell.scope = 'col';
     cell.textContent = label;
@@ -63,12 +107,14 @@ function buildRunRow(documentRef, entry, selectedRunId, onSelectRun) {
   const row = documentRef.createElement('tr');
   row.dataset.runId = entry.runId;
   row.dataset.relation = entry.relation;
+  row.dataset.origin = entry.origin ?? 'THIS_PAGE';
   if (entry.runId === selectedRunId) row.classList.add('is-selected');
   const identity = entry.record.identity;
   row.append(
     selectableCell(documentRef, entry.runId, onSelectRun),
     textCell(documentRef, entry.relation),
-    textCell(documentRef, compact(identity.source.contentSha256)),
+    textCell(documentRef, keptLabel(entry)),
+    textCell(documentRef, identity.source.fileName ?? compact(identity.source.contentSha256)),
     textCell(documentRef, compact(identity.authority.modelSemanticHash)),
     textCell(documentRef, identity.rawExecution.requestedCaseIds.join(', ')),
     textCell(documentRef, identity.rawExecution.status),
@@ -128,6 +174,11 @@ function buildSelectedDetail(documentRef, snapshot) {
   }
   section.append(grid);
   return section;
+}
+
+function keptLabel(entry) {
+  if (entry.origin === 'RESTORED') return 'Saved (restored)';
+  return entry.saved ? 'Saved' : 'This page only';
 }
 
 function attachmentLabel(attachments = []) {

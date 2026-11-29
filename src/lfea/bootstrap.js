@@ -16,6 +16,7 @@ export function bootstrapLfeaStandalone(rootElement, options = {}) {
     identity,
     persistence: createLfeaPersistenceAdapter(storage),
     workbench: options.workbench,
+    runStore: options.runStore ?? null,
   });
 }
 

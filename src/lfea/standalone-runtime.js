@@ -36,7 +36,7 @@ class LfeaStandaloneRuntime {
     this.resultsAuthority = createLfeaNativeResultsAuthority();
     this.supportPublicationAuthority = createLfeaNativeSupportPublicationAuthority();
     this.b31PublicationAuthority = createLfeaNativeB31PublicationAuthority();
-    this.runHistory = createLfeaNativeRunHistory();
+    this.runHistory = createLfeaNativeRunHistory({ store: options.runStore, onRestored: () => { if (!this.destroyed) this.refreshCurrent(); } });
     this.layout = this.#createLayout();
     this.#createViews();
     this.#createControllers(options.workbench);
@@ -62,7 +62,7 @@ class LfeaStandaloneRuntime {
     });
     this.resultsView = mountLfeaNativeResultsCompositeView(this.layout.resultsRoot, { onExportResultsCsv: () => this.downloadNativeResultsCsv() });
     this.historyView = mountLfeaNativeHistoryView(this.layout.historyRoot, {
-      onSelectRun: (runId) => this.selectHistoryRun(runId),
+      onSelectRun: (runId) => this.selectHistoryRun(runId), onClearSaved: () => this.clearSavedRuns(),
     });
     this.loadCaseView = mountLfeaNativeLoadCaseView(this.layout.loadCaseRoot,
       { onApplyCaseSelection: (caseIds) => this.sourceController.setRequestedCaseIds(caseIds) });
@@ -258,16 +258,11 @@ class LfeaStandaloneRuntime {
     return state;
   }
   downloadNativeResultsCsv() { this.requireActive(); return downloadLfeaNativeResultsCsv(this.rootElement.ownerDocument, this.executionAuthority.getState(), this.resultsAuthority.getState()); }
-  applicationState() {
+  clearSavedRuns() { // forgets saved runs in this browser; a CURRENT run stays in the page
     this.requireActive();
-    return Object.freeze({
-      identity: this.identity, activeView: this.layout.getActiveView(), source: this.sourceController.getSnapshot(),
-      governedJourney: this.governedJourney, nativeExecution: this.executionAuthority.getState(),
-      nativeResults: this.resultsAuthority.getState(), nativeSupportPublication: this.supportPublicationAuthority.getState(),
-      nativeB31Publication: this.b31PublicationAuthority.getState(), nativeHistory: this.historySnapshot,
-      nativeComparison: this.comparisonController.getState(), nativePublicationReadiness: this.publicationReadiness,
-      nativeVerification: this.verificationController.getState(), nonAuthoritativePersistence: this.persistedState,
-    });
+    const cleared = this.runHistory.clearSaved(this.#historyContext());
+    this.refreshCurrent();
+    return cleared.then(() => { if (!this.destroyed) this.refreshCurrent(); });
   }
   clearInputXmlSource() {
     this.requireActive();
