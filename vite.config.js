@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const buildTime = new Date().toISOString();
+const appVersion = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 
 /**
  * Lazy-only third-party stacks. Both are reached only through dynamic import
@@ -48,6 +50,7 @@ export default defineConfig({
   plugins: [],
   define: {
     __BUILD_TIME__: JSON.stringify(buildTime),
+    __APP_VERSION__: JSON.stringify(appVersion),
   },
   build: {
     outDir: 'dist-lfea',

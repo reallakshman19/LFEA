@@ -46,6 +46,8 @@ export function renderLfeaToolbar(root, state, modes, handlers) {
   const mock = workbenchButton(root, '[SIMULATED] Load Mock Data', handlers.onMock);
   mock.dataset.role = 'lfea-mock';
   mock.dataset.mockData = 'true';
+  // No handler means mock data is off for this build (production standalone).
+  mock.hidden = !handlers.onMock;
   const fileLabel = workbenchElement(root, 'label', null, 'Import mesh package ');
   const file = workbenchElement(root, 'input');
   file.type = 'file';

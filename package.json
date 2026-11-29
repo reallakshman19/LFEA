@@ -1,7 +1,7 @@
 {
   "name": "lfea",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.1",
   "description": "LFEA — Linear Finite Element Analysis (standalone, extracted from AA3)",
   "type": "module",
   "scripts": {

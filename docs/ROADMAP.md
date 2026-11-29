@@ -9,6 +9,17 @@ engineering or product decision before work starts.
 load cases, and gets trustworthy **support loads** and **B31.3 code
 stresses**, with evidence, in one app.
 
+## Alpha readiness (2026-11-29)
+
+v0.1.0-alpha.1. Done:
+- 0.4: the mock-data button is development-only.
+- 1.3, one consistent total: Source and Review state one findings tally, with passed checks counted apart.
+- 1.7, BM4_L only: `e2e/lfea-standalone-real-model.spec.js` takes BM4_L.ACCDB through Source, Review, Run, Results and Code checks in CI.
+- An alpha band on every tab, with the known limitations and a "Report an issue" link (`src/lfea/alpha-notice.js`).
+- A warning before a reload or close would lose the model and its runs.
+
+1.5 (keeping runs across reloads) is still open.
+
 ## Phase 0 — Hygiene and correctness (≈1 week)
 
 | # | Item | Size | Done when |
