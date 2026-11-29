@@ -4,6 +4,9 @@ import {
   lfeaStandaloneInputXmlY,
   lfeaStandaloneMalformedInputXml,
 } from './fixtures/lfea-standalone-inputxml-fixtures.js';
+// CI runs this file only, and workflow files are outside a PR's scope
+// (lfea-standalone-main-sync-check), so the real-model journey rides along.
+import './lfea-standalone-real-model.spec.js';
 
 const LFEA_URL = '/LFEA/lfea.html';
 const STATUS = '[data-role="lfea-standalone-status"]';
