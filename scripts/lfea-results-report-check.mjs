@@ -39,5 +39,5 @@ assert.doesNotMatch(source, /compileResultRecovery|linear-fea-b31-code-engine|li
 // The only arithmetic on engineering values is the stated display conversion.
 assert.match(source, /MM_PER_M = 1000/u);
 assert.match(source, /DEG_PER_RAD = 180 \/ Math\.PI/u);
-assert.doesNotMatch(source, /value\s*[+\-]\s*\w|values\[dof\]\s*[+\-]/u);
+assert.doesNotMatch(source, /value\s*[+-]\s*\w|values\[dof\]\s*[+-]/u);
 console.log('LFEA-RESULTS-REPORT-03 PASS report is display-only: mm and deg conversion, no recomputation');
