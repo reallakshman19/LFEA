@@ -35,6 +35,15 @@ for (const filePath of javascript) {
     `Standalone asset ${repoRelative(filePath)} contains a LAFEA application root selector.`);
 }
 
+// Alpha readiness: production turns the [SIMULATED] mock button off and
+// carries the package version into the UI.
+const bundled = javascript.map((filePath) => fs.readFileSync(filePath, 'utf8')).join('\n');
+assert(/allowMockData:(!1|false)/u.test(bundled),
+  'Standalone production build must turn the [SIMULATED] mock-data button off (allowMockData: false).');
+const packageVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+assert(bundled.includes(JSON.stringify(packageVersion)),
+  `Standalone build must carry the package version ${packageVersion} into the UI.`);
+
 console.log(`LFEA standalone build artifact PASS (${javascript.length} JavaScript assets inspected).`);
 
 function listFiles(directory) {

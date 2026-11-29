@@ -1,0 +1,77 @@
+/**
+ * Alpha release notice and reload guard for the standalone app.
+ *
+ * The notice sits between the header and the tab bar on every tab, so a
+ * tester sees that this is an alpha, what it does not model yet, and where
+ * to report a problem before reading any number. The guard warns before a
+ * reload or close would drop the imported model and its runs, which live in
+ * this page only.
+ */
+export const LFEA_ISSUES_URL = 'https://github.com/reallakshman19/LFEA/issues/new';
+
+export const LFEA_ALPHA_LIMITATIONS = Object.freeze([
+  'Results are NOT ENGINEER-REVIEWED. Every assumed basis is labelled where it is used.',
+  'Support friction is not applied: supports slide freely.',
+  'No occasional loads (wind, seismic). The code check covers sustained and expansion only.',
+  'No material database: allowables are typed in as Sc and Sh. CAESAR-matched thermal strain exists for A106 B and A334 Gr 6 only, and each check uses one material.',
+  'Not read yet: ACCDB specified displacements, reducers in InputXML (checked as plain pipe), mitred bends (treated as smooth).',
+  'Compared with CAESAR II on two real models so far (BM1, BM4 / BM4_L).',
+  'The model and runs live in this page only. Reloading or closing it loses them; export the results CSV or the evidence dossier to keep them.',
+]);
+
+export function mountLfeaAlphaNotice(rootElement, identity = {}) {
+  const shell = rootElement?.querySelector?.('[data-role="lfea-standalone-shell"]');
+  if (!shell) return null;
+  const doc = rootElement.ownerDocument;
+  const notice = doc.createElement('div');
+  notice.className = 'lfea-alpha-notice';
+  notice.dataset.role = 'lfea-alpha-notice';
+  const badge = doc.createElement('strong');
+  badge.className = 'lfea-alpha-notice__badge';
+  badge.textContent = 'ALPHA';
+  const lead = doc.createElement('span');
+  const version = String(identity.applicationVersion ?? '').trim();
+  lead.textContent = `${version ? `v${version}: ` : ''}for evaluation against CAESAR II, not for design sign-off.`;
+  const details = doc.createElement('details');
+  details.dataset.role = 'lfea-alpha-limitations';
+  const summary = doc.createElement('summary');
+  summary.textContent = 'Known limitations';
+  const list = doc.createElement('ul');
+  for (const line of LFEA_ALPHA_LIMITATIONS) {
+    const item = doc.createElement('li');
+    item.textContent = line;
+    list.append(item);
+  }
+  details.append(summary, list);
+  const link = doc.createElement('a');
+  link.dataset.role = 'lfea-alpha-report-issue';
+  link.href = LFEA_ISSUES_URL;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = 'Report an issue';
+  notice.append(badge, lead, details, link);
+  const nav = shell.querySelector('nav');
+  shell.insertBefore(notice, nav ?? null);
+  return notice;
+}
+
+/** True when leaving the page would lose an imported model or a run. */
+export function lfeaHasUnsavedWork(application) {
+  try {
+    const runs = application.getNativeRunHistory()?.entries?.length ?? 0;
+    return runs > 0 || Boolean(application.getInputXmlPreFlight());
+  } catch {
+    return false;
+  }
+}
+
+export function installLfeaUnloadGuard(windowRef, application) {
+  if (!windowRef?.addEventListener) return () => {};
+  const onBeforeUnload = (event) => {
+    if (!lfeaHasUnsavedWork(application)) return;
+    event.preventDefault();
+    event.returnValue = '';
+  };
+  windowRef.addEventListener('beforeunload', onBeforeUnload);
+  return () => windowRef.removeEventListener('beforeunload', onBeforeUnload);
+}

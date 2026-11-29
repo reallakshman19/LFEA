@@ -84,6 +84,8 @@ async function historyRunIds(page) {
 }
 
 test.describe('LFEA standalone governed browser journey', () => {
+  // Two runs, a code check and a reload: allow for a loaded CI runner.
+  test.describe.configure({ timeout: 120000 });
   test('Source → Run → Results → Verification/Dossier → stale → rerun → Compare → reload', async ({ page }) => {
     await openStandalone(page);
 
@@ -158,7 +160,14 @@ test.describe('LFEA standalone governed browser journey', () => {
     await expect(comparison.getByText('NOT_DIRECTLY_COMPARABLE', { exact: true }).first()).toBeVisible();
     await expect(comparison.getByText('BASIS_MISMATCH').first()).toBeVisible();
 
+    // Runs live in this page only, so a reload asks first.
+    let dialogType = null;
+    page.once('dialog', async (dialog) => {
+      dialogType = dialog.type();
+      await dialog.accept();
+    });
     await page.reload();
+    expect(dialogType).toBe('beforeunload');
     await expect(page.locator('[data-role="lfea-standalone-shell"]')).toBeVisible();
     await expect(page.locator(STATUS)).toContainText('Recent source metadata only');
     await expect(page.locator(STATUS)).toContainText('Re-import is required');

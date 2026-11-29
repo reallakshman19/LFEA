@@ -38,6 +38,10 @@ export class LfeaWorkbenchController {
     // panels are still constructed either way (below) so runBenchmark()/
     // getBenchmarkReport() keep working regardless of composition.
     this.composeQaBenchmarkPanels = options?.composeQaBenchmarkPanels ?? true;
+    // The [SIMULATED] mock-mesh button is a development aid. The standalone
+    // app turns it off in production builds (main.js) so a tester cannot run
+    // fake data by mistake; loadMockData() stays callable for checks.
+    this.allowMockData = options?.allowMockData ?? true;
     this.workerClient = typeof Worker === 'function'
       ? createLfeaWorkerClient(options?.workerFactory ?? null)
       : null;
@@ -84,7 +88,7 @@ export class LfeaWorkbenchController {
     if (this.unsubscribe) return this;
     installLfeaWorkbenchStyles(this.documentRef);
     this.view.init({
-      onMock: () => this.loadMockData(),
+      onMock: this.allowMockData ? () => this.loadMockData() : null,
       onFile: (file) => this.loadFile(file),
       onRun: () => this.run(),
       onCancelRun: () => this.cancelRun(),

@@ -42,6 +42,7 @@ export default defineConfig([
         ...globals.jest,
         ...globals.node,
         __BUILD_TIME__: 'readonly',
+        __APP_VERSION__: 'readonly',
         // Provided at runtime by script tags rather than by module import,
         // chiefly in the standalone CII port.
         XLSX: 'readonly',

@@ -26,7 +26,8 @@ function createApplicationIdentity(value = {}) {
     schema: LFEA_STANDALONE_APPLICATION_SCHEMA,
     application: 'LFEA',
     mode: 'STANDALONE',
-    applicationVersion: text(value.applicationVersion) ?? '0.0.0',
+    applicationVersion: text(value.applicationVersion)
+      ?? (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0'),
     buildSha: text(value.buildSha),
     buildTime,
   });

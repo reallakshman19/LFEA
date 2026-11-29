@@ -45,6 +45,51 @@ textarea {
   grid-template-rows: auto auto 1fr;
 }
 
+/* Header, alpha notice, tab bar, then the view. */
+.lfea-standalone-shell:has(> .lfea-alpha-notice) {
+  grid-template-rows: auto auto auto 1fr;
+}
+
+.lfea-alpha-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  padding: 6px 20px;
+  border-bottom: 1px solid rgba(240, 180, 60, 0.35);
+  background: rgba(70, 48, 8, 0.55);
+  color: #f3dca6;
+  font-size: 12px;
+}
+
+.lfea-alpha-notice__badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f0b43c;
+  color: #1d1404;
+  letter-spacing: 0.08em;
+}
+
+.lfea-alpha-notice details > summary {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.lfea-alpha-notice details[open] {
+  flex-basis: 100%;
+  order: 10;
+}
+
+.lfea-alpha-notice ul {
+  margin: 4px 0 2px;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+
+.lfea-alpha-notice a {
+  color: #ffd98a;
+}
+
 .lfea-standalone-header {
   min-height: 64px;
   padding: 12px 20px;

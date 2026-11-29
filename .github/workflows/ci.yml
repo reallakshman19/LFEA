@@ -57,7 +57,7 @@ jobs:
       # The demo browser check serves dist-lfea through `vite preview`.
       - run: npx vite build
       - run: npm run check:ci-browser
-      - run: npx playwright test e2e/lfea-standalone.spec.js --reporter=line
+      - run: npx playwright test e2e/lfea-standalone.spec.js e2e/lfea-standalone-real-model.spec.js --reporter=line
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

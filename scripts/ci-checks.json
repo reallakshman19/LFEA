@@ -163,6 +163,7 @@
     "scripts/lfea-practical-b31-check.mjs",
     "scripts/lfea-b31-code-summary-check.mjs",
     "scripts/lfea-results-report-check.mjs",
+    "scripts/lfea-alpha-readiness-check.mjs",
     "scripts/lfea-b31-sustained-caesar-comparison.mjs",
     "scripts/lfea-b31-expansion-caesar-comparison.mjs",
     "scripts/lfea-weldolet-caesar-backcalc-check.mjs",

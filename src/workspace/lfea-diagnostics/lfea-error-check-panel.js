@@ -6,6 +6,7 @@ import {
   buildLfeaErrorCheckPresentation,
   selectLfeaErrorCheckSections,
 } from './lfea-error-check-presentation.js';
+import { lfeaFindingTally, lfeaFindingTallyText } from '../lfea-finding-tally.js';
 import { lfeaPipelineIcon } from '../lfea-pipeline-icon-manifest.js';
 import { mountLfeaInlineBendFactorAuthorityControl } from '../lfea-bend-factor-authority-control.js';
 
@@ -166,7 +167,7 @@ export class LfeaCommonErrorCheckPanelController {
 
     summary.textContent = this.presentation.empty
       ? 'Load and prepare a model to review governed engineering findings.'
-      : `${this.presentation.distinctIssueCount} distinct issues across ${this.presentation.findingCount} findings · Pre-flight ${this.presentation.preFlightStatus}`;
+      : `${lfeaFindingTallyText(lfeaFindingTally(this.presentation.rows))} · Pre-flight ${this.presentation.preFlightStatus}`;
     status.textContent = errorCheckStatusLabel(this.presentation);
     status.dataset.status = errorCheckStatusToken(this.presentation);
 

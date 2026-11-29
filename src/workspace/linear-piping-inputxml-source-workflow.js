@@ -15,6 +15,7 @@ import {
 import { renderLinearPipingInputXmlDiagnostics } from './linear-piping-inputxml-diagnostics-view.js';
 import { LFEA_DEFAULT_CASE_SELECTION_SOURCE, lfeaDefaultRequestedCaseIds } from './lfea-default-case-selection.js';
 import { lfeaThermalBasisLabel } from './lfea-thermal-default.js';
+import { lfeaFindingTally, lfeaFindingTallyText } from './lfea-finding-tally.js';
 import { prepareLfeaPreFlightWithHangerDesign } from './lfea-hanger-design.js';
 import {
   createLfeaAccdbIntake,
@@ -636,18 +637,18 @@ function renderSourceSummary(doc, root, controller) {
 
 function renderReviewFindings(doc, root, controller) {
   if (controller.preFlight) {
-    const findings = controller.preFlight.preparation.findings
-      .filter((row) => row.disposition !== 'PASS');
+    const allFindings = controller.preFlight.preparation.findings;
+    const findings = allFindings.filter((row) => row.disposition !== 'PASS');
     // A real model repeats each finding once per element, so the flat list
     // runs to hundreds of rows. It stays available, collapsed; the Review
-    // tab shows the same findings grouped by issue.
-    const blocking = findings.filter((row) => row.disposition === 'BLOCK').length;
+    // tab shows the same findings grouped by issue, under the same tally.
+    const tally = lfeaFindingTally(allFindings);
+    const blocking = tally.blocking;
     const heading = doc.createElement('p');
     heading.dataset.role = 'linear-piping-inputxml-findings-summary';
     heading.textContent = findings.length === 0
-      ? 'No BLOCK or CONDITIONAL findings are retained.'
-      : `Review findings — ${findings.length}, ${blocking === 0 ? 'none' : blocking} blocking. `
-        + 'The Review tab groups every finding by issue.';
+      ? `No BLOCK or CONDITIONAL findings are retained; ${tally.passed} checks passed.`
+      : `Review findings: ${lfeaFindingTallyText(tally)}. The Review tab groups them by issue.`;
     root.append(heading);
     const detail = doc.createElement('details');
     detail.dataset.role = 'linear-piping-inputxml-findings-detail';
