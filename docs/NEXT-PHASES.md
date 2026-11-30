@@ -1,0 +1,337 @@
+# LFEA: the next three coding phases
+
+Written 2026-11-30, at `main` = `45b14d2` (v0.1.0-alpha.1). This plan
+supersedes the ordering in `docs/ROADMAP.md`; that file stays as the
+original inventory. Start with `docs/HANDOVER.md`, which covers setup, the
+gate, the guards and the architecture.
+
+**Goal, unchanged:** a piping engineer imports a real CAESAR II model, runs
+the standard load cases, and gets trustworthy support loads and B31.3 code
+stresses, with evidence, in one app.
+
+**Why this order:**
+1. Accuracy against CAESAR is what alpha testers judge first. The largest
+   gap left is support friction.
+2. Code-check completeness comes next: occasional loads, combinations and
+   materials.
+3. Engineer-facing deliverables and speed come last. They are worth most
+   once the numbers can be trusted.
+
+Each phase ends in a release tag: `v0.2.0-alpha`, `v0.3.0-alpha`, `v0.4.0-beta`.
+
+Sizes: S ≤ 1 day, M 2–5 days, L 1–3 weeks. **🔒** = needs an owner
+decision before work starts (listed at the end).
+
+---
+
+## Phase 1 — Close the CAESAR accuracy gap (≈ 3 weeks, → v0.2.0-alpha)
+
+**Done when:**
+- BM4 InputXML sustained matches CAESAR **CASE 17, which carries
+  friction**, about as well as it matches the friction-free CASE 19 today.
+- The SUS displacement band is back near 1.0 (it is 1.20–1.28 now).
+- No limitation in the alpha band is left that a reader of the model file
+  could fix.
+
+### P1.1 Support friction — L 🔒(D1)
+
+- **Today.** `GENERIC_APPROX_FRICTION_IGNORED`: supports slide freely, and
+  the count is recorded in `unilateral-active-set.js`. This is BM4's
+  largest sustained error. For example, node 20030 moves −0.58 mm in Z
+  here, while CAESAR holds it with FX −2086 N of friction. BM1's
+  expansion differs at nodes 70 and 80 for the same reason.
+- **What failed before.** A stick spring with CAESAR's default
+  1,000,000 lb/in stiffness, plus slip by return mapping, did not converge
+  on BM4.
+- **Design: a force-based Coulomb iteration.** It is nested after the
+  normal-contact active set and uses the solver's existing constraint API.
+  1. Converge the one-way and gap active set as today. Normal loads N
+     come from that state.
+  2. Start every in-contact support with μ > 0 (CAESAR `FRIC_COEF`) in
+     **STICK**: its tangential DOFs are held, as an added rigid restraint
+     in the support's sliding plane.
+  3. Solve. For each STICK support, the tangential reaction is T. If
+     |T| > μN, switch it to **SLIP**: release the tangential hold and
+     apply a nodal force μN opposite the trial slide direction (along T,
+     in the sliding plane).
+  4. Re-solve. A SLIP support whose slide reverses against its applied
+     force goes back to STICK. Recompute N after each pass (it moves
+     when friction moves the pipe). This is a fixed point on N, with
+     under-relaxation of 0.5 if it oscillates.
+  5. Stop when the state set and N agree within 1e-6 relative. Stop at a
+     cap of 30 solves per case; at the cap, publish the last state with a
+     status, never a block (the policy rule).
+- **Sealing.** The record goes into the raw execution batch hash next to
+  the active-set record (schema `lfea-support-friction/v1`). Per case it
+  holds: status, solve count, STICK/SLIP per support, μ, N, T.
+- **Labels.** `sourceId: LFEA_SUPPORT_FRICTION_COULOMB_ITERATION`,
+  reviewer `NOT ENGINEER-REVIEWED (LFEA support friction)`. The status
+  line reads: "friction applied at K supports: S stick, L slip; …".
+- **Which cases (🔒 D1).** Recommended default: friction in every
+  weight-bearing case (W, WP, WPT/WT). EXP stays OPE − SUS, as CAESAR does
+  when friction is on. The Model tab gets a toggle that sets the friction
+  multiplier to 0, to reproduce CAESAR's friction-free pairs (BM4 CASE
+  19/20, BM4_L CASE 6/5).
+- **Files.**
+  - Split `src/lfea/unilateral-active-set.js` (357 lines) first:
+    candidates, iteration and label into separate modules.
+  - New `src/lfea/support-friction.js` (under 300 lines).
+  - Read μ where the restraint adapters already detect it. The
+    `GENERIC_APPROX_FRICTION_IGNORED` source is in the InputXML/ACCDB
+    restraint path; `src/workspace/lfea-pipeline-layout-grid.js` also
+    names it.
+  - Derived supports (`derived-support-authority.js`) must report the
+    friction force as part of the support action.
+- **Checks.**
+  - New `scripts/lfea-support-friction-check.mjs`:
+    - a single span on a sliding support, a closed-form stick/slip
+      threshold check;
+    - the record is sealed, and tampering with it is refused;
+    - the cap path publishes the last state.
+  - Extend `lfea-bm4-cii-output-comparison-check.mjs` with a CASE 17
+    comparison and its own pass marks.
+  - Review `lfea-m047-stage2-friction` (a known failure: its L5 execution
+    hash changed) and the pinned `m047-friction-migration-baseline.json`.
+    Bring it into CI if it can be re-pinned honestly.
+- **Acceptance:**
+  - BM4 SUS vs CASE 17: within-5% counts at least the CASE 19 levels in
+    the policy doc. Node 20030 Z displacement is within 0.05 mm of CAESAR.
+  - BM4_L with the multiplier at 0 is unchanged; the existing parity pass
+    marks still hold.
+  - BM1 expansion displacement ratio is above 0.99 (0.968 now).
+- **Risk.** Friction makes the result depend on load order. CAESAR solves
+  each case from zero, and LFEA must too (no carry-over between cases).
+
+### P1.2 ACCDB specified displacements — M
+
+- InputXML `DISPLACEMENTS` are read (`inputxml-specified-displacement.js`);
+  ACCDB displacements are not.
+- Read the ACCDB displacement table in the ACCDB intake, mapped to the
+  same prescribed-slot records. D1 moves with T1; vectors 2–9 are counted.
+  Keep the same `sourceId` family.
+- **Acceptance:** a new check builds a BM4_L variant with an anchor
+  expressed as a zero displacement and reproduces the anchored solution
+  exactly. A 5 mm D1 moves the node in OPE and not in W, as in the
+  InputXML check.
+- Remove "ACCDB specified displacements" from `LFEA_ALPHA_LIMITATIONS`.
+
+### P1.3 InputXML reducers inferred from a size change — M
+
+- BM4's InputXML export drops CAESAR's reducer records. Its 4 reducer
+  ends are checked as plain pipe; the worst is 22000-22010 J at 29.7%,
+  where the BM4_L database version is 0.9%.
+- **Default.** An element whose OD differs from its neighbour's at a
+  shared node, with no reducer record, is a concentric reducer from the
+  incoming size to the outgoing size. It gets B31J Table 1-1 factors and
+  the labelled r2 and L2 defaults already used for ACCDB reducers.
+  `sourceId: LFEA_REDUCER_INFERRED_FROM_SIZE_CHANGE`.
+- **Investigate first:** for each of the 4 BM4 cases, which element
+  CAESAR treats as the reducer. Compare BM4_L's reducer records with the
+  InputXML elements.
+- **Acceptance:** those 4 BM4 InputXML ends land within 5% of CAESAR, and
+  no other end moves.
+
+### P1.4 Two residual mismatches — S each (investigation first)
+
+- **BM4_L 20700.** A bend runs into a two-leg tee. CAESAR uses 1.5737 both
+  ways; LFEA keeps the bend SIF, and expansion there is 17.2% / 36.3% off.
+  Find CAESAR's rule for a two-leg tee and adopt it as a labelled default.
+- **BM1, nodes 48–50.** The moment next to the bend is about 2.8× CAESAR's.
+  Compare the bend retopology and the restraint at 50 against CAESAR's
+  element list. The fix may be in geometry, not code.
+
+### P1.5 Hygiene carried from Phase 0 — S each
+
+- **0.3:** update stale guards (the `b3.6` import path, the model-health
+  source set, step guidance). Each fixed check joins `ci-checks.json`.
+- **0.5:** `npm audit fix` for fast-xml-parser, and choose the xlsx
+  replacement (exceljs, or the SheetJS CDN build) before P3.4 needs it.
+- **0.6:** the tab bar becomes a real `tablist` with `aria-selected`;
+  label the 6 unlabelled inputs. Add an axe check.
+
+---
+
+## Phase 2 — Complete the B31.3 code check (≈ 3–4 weeks, → v0.3.0-alpha)
+
+**Done when:**
+- A model with wind or seismic loads gets occasional checks.
+- Every material in a model is checked against its own allowables.
+- Load-case combinations and envelopes are shown, each with CAESAR
+  evidence where a benchmark exists.
+
+### P2.1 Occasional loads — L 🔒(D2, D3)
+
+- **What exists.** The engine already has an `OCCASIONAL` category
+  (`src/core/linear-fea-b31-code-engine/categories.js`). It requires a
+  declared occasional factor (`CODE_ENGINE_OCCASIONAL_FACTOR_NOT_DECLARED`).
+  The load-case contract has `EQUIVALENT_STATIC_CLASSES = ['WIND', 'SEISMIC']`.
+- **What is missing.** No adapter reads CAESAR's uniform loads (g-factors)
+  or wind data, and no case set builds an OCC case.
+- **Plan:**
+  1. Read CAESAR uniform loads (U1…, in g) and wind (shape factor plus
+     pressure, or a pressure-vs-elevation profile) from InputXML and ACCDB
+     into equivalent-static load primitives.
+  2. Build OCC cases as CAESAR does: a load case per direction (U1, WIN1…),
+     then OCC = SUS + |occasional| as a scalar combination (P2.2).
+  3. Check each OCC case against B31.3 302.3.6: SL + SO ≤ k·Sh, with
+     labelled default k = 1.33 (`NOT ENGINEER-REVIEWED`).
+- **Benchmark gap (🔒 D3).** No benchmark here has occasional output.
+  Ask the owner for a CAESAR run of BM4_L with U1 = 0.1 g in X and Z (or
+  any model with wind), as ACCDB plus an output report. Until then,
+  acceptance is closed-form: a cantilever under a g-load checked against
+  hand calculation.
+- Remove "No occasional loads" from the alpha band.
+
+### P2.2 Load-case combinations and envelopes — M
+
+- Reuse `src/core/linear-piping-multicase-application` (roadmap 2.4).
+- **Combination methods:** CAESAR's ALGEBRAIC (displacement and force
+  vectors summed; used for EXP = OPE − SUS) and SCALAR, SRSS and ABS
+  (used for OCC).
+- **Envelopes:** max, min and absolute max per node, support and code end,
+  keeping the governing case's identity. Recovery already folds envelopes
+  (`foldRecoveryEnvelope`).
+- Show them on Results and Code checks: governing case per end, and a
+  per-support max/min table.
+- **Acceptance:** for BM4_L, the CAESAR EXP derived by combination
+  equals the current OPE − SUS path to 1e-9.
+
+### P2.3 Material library, allowables and multi-material checks — L 🔒(D4)
+
+- **Today:** Sc and Sh are typed in, one check set covers one material, and
+  CAESAR-matched thermal strain exists for A106 B and A334 Gr 6 only.
+- **Recommended source order:**
+  1. Allowables stored in the CAESAR ACCDB, where set (not the −1.0101
+     "not set" value).
+  2. A user material library: JSON (material, temperature → Sc, Sh, α,
+     E). It is imported once, sealed with a SHA-256 and kept in IndexedDB
+     next to the runs.
+  3. Typed values as today.
+  LFEA ships no ASME tables (they are licensed; D4 decides this).
+- **One check set per material**, each with its own Sc, Sh and thermal
+  basis. The status line lists the materials and their sources.
+- **Acceptance:** a two-material variant of BM4_L checks both materials
+  with their own allowables. The CAESAR comparison scripts are unchanged
+  for single-material models.
+
+### P2.4 Remaining fittings — M
+
+- **Mitred bends:** use the B31J mitre SIF where CAESAR marks a bend as
+  mitred (MITER points > 1). Today mitred bends are treated as smooth.
+- **Sweepolet and fabricated tee:** B31J equations where the factor
+  calculator can implement them. Otherwise keep i = 1, counted as today.
+- Each fitting gets a labelled `sourceId` and a CAESAR SIF check where
+  benchmark data exists.
+
+---
+
+## Phase 3 — Engineer-facing deliverables and speed (≈ 3–4 weeks, → v0.4.0-beta)
+
+**Done when:**
+- An engineer can see the deflected shape and read results in engineering
+  units.
+- They can export a one-click calculation package.
+- They can analyse BM4_L without the page freezing.
+
+### P3.1 Deflected-shape view — L
+
+- The Model tab already draws the piping SVG (`model-review-views.js`).
+  The scene builder in `src/workspace/lfea-svg/` is inherited but not
+  wired in (`docs/UNWIRED_MODULES.md`).
+- Add a Results sub-view:
+  - the undeformed model in grey and the deformed model coloured by
+    displacement magnitude;
+  - a load-case picker (reuse the Results picker) and a scale (auto, with
+    a typed override, shown as "× N");
+  - support markers coloured by state (active, lifted off, gap closed,
+    stick, slip);
+  - node labels on hover.
+- Data comes from the CURRENT recovery batch only. It is never smoothed
+  (section 9.1 of the recovery contract).
+- **Acceptance:** the real-model e2e asserts the deformed path exists for
+  BM4_L OPE, and that the scale label and the lifted-off markers match the
+  run record.
+
+### P3.2 Units and formatting — M
+
+- Defaults: mm, N, N·m, MPa, °C, rounded to 4 significant figures, with
+  raw values available on demand.
+- A unit switcher (SI / US customary), saved as a preference through
+  `persistence.js`, which is preferences-only.
+- **Acceptance:** no raw float strings in the default views (an e2e
+  assertion), and CSV export keeps full precision.
+
+### P3.3 Results usability — M
+
+- Filter and sort by node, element and case.
+- Highlight the governing values (the highest code ratio and the largest
+  support load per direction).
+- Jump from a code-check row to the element on the model view.
+
+### P3.4 Calculation package export — M 🔒(D5)
+
+- One click produces a report with:
+  - source identity (file name and SHA-256);
+  - every assumed basis with its `sourceId` and label;
+  - the limitations;
+  - the cases, displacements, support loads and code check (governing
+    first);
+  - the run ID and dossier hash.
+- **Format (D5):** print-ready HTML/PDF through print CSS (no new
+  dependency), plus XLSX tables through the library chosen in P1.5.
+- **Acceptance:** BM4_L's package opens and lists the same counts as the
+  Code checks summary cards. Its hash is sealed into the evidence ledger
+  as a new attachment.
+
+### P3.5 Performance — M each
+
+- **4.2:** run solve and recovery in the existing worker
+  (`lfea-worker.js` / `lfea-worker-client.js`), with a progress indicator
+  and a working Cancel. BM4_L takes about 22 s on the main thread today.
+- **4.1:** code-split per tab. Bring the first load from 1.35 MB to under
+  400 kB.
+- **4.3:** load Pyodide (14 MB) lazily, only for StagedJSON conversion.
+- **Acceptance:** the e2e measures that the UI stays responsive (a click
+  is handled within 200 ms) during a BM4_L run.
+
+### P3.6 Keep the model with its runs — M 🔒(D6)
+
+- Today a restored run is STALE until the model is re-imported.
+- Store the imported source bytes (SHA-256 checked) with the saved runs.
+  "Re-open" in History then restores the model and its pre-flight.
+- Re-running gives the same run ID and the run becomes CURRENT, which is
+  the same identity rule as now.
+- Size-capped (BM4_L.ACCDB is a few MB), with Clear removing the sources
+  too.
+
+---
+
+## Owner decisions needed
+
+| # | Decision | Needed by | Recommendation |
+|---|---|---|---|
+| D1 | Which cases carry friction by default | P1.1 | All weight-bearing cases, with a Model-tab toggle to switch friction off (as CAESAR's friction-free cases do) |
+| D2 | Occasional allowable factor k, and whether seismic applies by default | P2.1 | k = 1.33 (labelled); seismic only when the model defines it |
+| D3 | A CAESAR benchmark with occasional loads | P2.1 acceptance | BM4_L plus U1 = 0.1 g in X and Z, exported as ACCDB with output |
+| D4 | Material data source (ASME tables are licensed) | P2.3 | ACCDB values, then a user library, then typed values; ship no tables |
+| D5 | Report format | P3.4 | Print-ready HTML/PDF plus XLSX |
+| D6 | Store model files in the browser | P3.6 | Yes, size-capped, cleared with runs |
+| Older | Pressure-elongation placement (0.2), tee 20295 drift (2.5), WP3–WP9 governance checks (4.5) | Not blocking | Unchanged from `ROADMAP.md` |
+
+## How to run a phase
+
+1. One PR per item: a feature branch, the gate from `HANDOVER.md` §4, a
+   PR, and a merge when green.
+2. Every item follows the recipe in `HANDOVER.md` §11:
+   - a labelled default with its `sourceId`;
+   - a sealed record;
+   - a check in `ci-checks.json`;
+   - the policy doc updated;
+   - the alpha band updated.
+3. When a phase ends:
+   - bump `package.json` (and `package-lock.json`);
+   - tag the release;
+   - update `ROADMAP.md`'s status block and this file.
+4. A CAESAR comparison that gets worse is recorded in
+   `PRACTICAL_ANALYSIS_POLICY.md`, with the cause, never hidden. Pass
+   marks only rise.

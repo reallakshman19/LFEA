@@ -1,0 +1,331 @@
+# LFEA handover
+
+For a new agent or engineer who picks this repository up cold. Read this
+first, then `docs/PRACTICAL_ANALYSIS_POLICY.md` (what the app assumes and
+why) and `docs/NEXT-PHASES.md` (what to build next). Written 2026-11-30, at
+`main` = `45b14d2`.
+
+## 1. What LFEA is
+
+LFEA is a linear finite-element pipe-stress analyzer that runs entirely in
+the browser. A piping engineer imports a real CAESAR II model (InputXML
+export or `.accdb` database), runs the standard load cases, and gets
+displacements, support loads and an ASME B31.3 code check. Every
+result carries sealed evidence of what it was computed from. Accuracy is
+benchmarked against CAESAR II's own output on real models.
+
+- **Live:** https://reallakshman19.github.io/LFEA/ (GitHub Pages, deployed on every push to `main`).
+- **Version:** `0.1.0-alpha.1` (`package.json`, shown in the UI via `__APP_VERSION__`).
+- **Status:** alpha, "for evaluation against CAESAR II, not for design sign-off".
+  Every assumed basis is labelled `NOT ENGINEER-REVIEWED`.
+- **Origin:** extracted from `reallakshman19/AA3` at `a8650bb` (2026-10-11).
+  `EXTRACTION_REPORT.md` explains the mechanical selection, and why some
+  inherited checks can never pass here.
+
+## 2. Owner's working rules (binding)
+
+1. **A missing basis becomes a labelled default, never a stop.** Stop only
+   when the analysis is physically or numerically impossible
+   (`docs/PRACTICAL_ANALYSIS_POLICY.md`). Every default gets a `sourceId`,
+   a `NOT ENGINEER-REVIEWED (…)` reviewer string and a visible label where
+   it is used.
+2. **Never weaken a guard or test to make it pass.** Pass marks
+   (`PASS_MARKS` in the CAESAR comparison scripts) are only ever raised. If a
+   number gets worse, record that in the policy doc. Don't hide it.
+3. **Before any commit**, the full gate in section 4 passes.
+4. **Confirm push, PR and merge** with the owner unless they have already
+   said so for this change. Never commit secrets. Never skip hooks.
+5. **Communication:** lead with the recommendation. Closing messages must
+   stand alone, because the owner often reads over Remote Control. When a
+   decision is needed, end with the question and its choices.
+6. **Attribution:** commits end with
+   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. PR bodies end
+   with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+
+## 3. Setup
+
+```powershell
+npm install
+npm run dev        # http://localhost:5173/LFEA/lfea.html (Vite)
+npm run build      # boundary check + production build -> dist-lfea/
+npm run preview
+```
+
+On the owner's Windows machine, Python-backed checks need this environment
+in the same shell:
+
+```powershell
+$env:PATH = "C:\Users\reall\tools\py3shim;C:\Users\reall\tools\python;" + $env:PATH
+$env:PYTHONHOME = 'C:\Users\reall\tools\python'
+```
+
+`.claude/launch.json` is gitignored. It defines `lfea-dev` (port 5188) and
+`lfea-preview` (vite preview, port 5189) for the in-app browser.
+
+## 4. The gate (run before every commit)
+
+Commit first, then run the gate. `lfea-standalone-main-sync-check` reads
+committed state, so a change that is still uncommitted can pass locally and
+fail in CI.
+
+```powershell
+node scripts/run-ci-checks.mjs
+```
+273 checks; locally it takes over 10 minutes, so run it in the background.
+
+```powershell
+npx eslint .
+```
+
+```powershell
+$env:PLAYWRIGHT_BROWSER_CHANNEL='msedge'; $env:PLAYWRIGHT_SERVER_PORT='5199'; node scripts/run-playwright.mjs e2e/lfea-standalone.spec.js
+```
+3 tests, about 4.5 minutes. Includes the BM4_L real-model journey.
+
+```powershell
+git checkout -- reports/
+```
+The checks rewrite `reports/`. Never commit that churn.
+
+CI (`.github/workflows/ci.yml`) runs lint, `check:ci`, build plus
+`lfea-standalone-build-artifact-check`, `check:ci-browser`, and **only**
+`e2e/lfea-standalone.spec.js`.
+
+**PR flow:**
+1. Work on a feature branch.
+2. `gh pr create` against `main`.
+3. CI runs two checks: "Checks + build" (about 3 minutes) and "Browser
+   journey" (about 2 minutes).
+4. Merge with `gh pr merge N --merge`. GitHub auto-merge is disabled on
+   this repo.
+5. Pull `main` locally.
+
+## 5. Repository map
+
+| Path | What |
+|---|---|
+| `src/lfea/` | The standalone app: runtime, tabs, governed authorities, history, practical defaults (about 60 files) |
+| `src/lfea/main.js` | Entry point. Bootstraps the runtime and exposes `globalThis.LfeaApplication` (the public API, used by the e2e) |
+| `src/lfea/standalone-runtime.js` | Wires every authority and view together (**< 300 lines, guarded**) |
+| `src/lfea/standalone-runtime-api.js` | The frozen public API (**< 120 lines, guarded**) |
+| `src/workspace/` | Inherited LFEA pipeline UI: source workflow, pre-flight, diagnostics, model review, SVG, workbench, ACCDB intake, defaults (`lfea-thermal-default.js`, `lfea-hanger-design.js`, `lfea-default-case-selection.js`, `lfea-geometry-allowance.js`) |
+| `src/core/linear-fea-*` | The FEA engine: material, section, frame element, piping components (bend/reducer/tee/valve), model compiler, load case, solver, result recovery, B31 code engine, B31J factor calculator |
+| `src/core/geometry`, `piping-topology`, `shared-*`, `support-restraints` | Common geometry, InputXML/ACCDB adapters, topology, shared piping model, canonical JSON and semantic hashing |
+| `scripts/` | About 460 check scripts. `scripts/ci-checks.json` lists the 273 that CI runs. |
+| `benchmarks/LFEA/` | `BM1/`, `BM4/` (`InputXML_BM4.xml`, `Output_BM4.xml`), `BM4/BM4_L/BM4_L.ACCDB`, `CAESAR_ACCDB/` profiles, `B31J/`, `B31_APPENDIX_D/`, `SPRING_DRAFT/` |
+| `e2e/` | Playwright specs. Only `lfea-standalone.spec.js` runs in CI; it **imports** `lfea-standalone-real-model.spec.js`. |
+| `docs/` | `ROADMAP.md`, `NEXT-PHASES.md`, `PRACTICAL_ANALYSIS_POLICY.md`, `AUDIT.md`, `DRIFT_REVIEW.md`, `UNWIRED_MODULES.md` |
+| `EXTRACTION_REPORT.md` | Inherited checks that cannot pass here, classified (A: AA3 wiring, B: missing files, C: engineering drift) |
+| `governance/`, `release-evidence/`, `validation/`, `reports/` | Inherited evidence read by checks. `reports/` is regenerated by checks. |
+
+## 6. Architecture
+
+### 6.1 Tabs (`src/lfea/standalone-layout.js`)
+
+`Source → Review → Model → Analysis → Results → Code checks → Verification → History → Compare`,
+with an alpha band above the nav (`src/lfea/alpha-notice.js`).
+
+### 6.2 Data flow (one run)
+
+1. **Source:** `inputxml-source-controller.js` drives
+   `src/workspace/linear-piping-inputxml-source-workflow.js`.
+   - InputXML is parsed directly.
+   - An ACCDB file is read in the page with `mdb-reader`
+     (`lfea-accdb-source.js`, then `linear-piping-accdb-intake.js`).
+   - The file's bytes are hashed (SHA-256), and the source unit is detected.
+2. **Pre-flight:** topology, diagnostics and health checks run and the
+   model is compiled. Each finding is `BLOCK`, `WARN` or `ADVISORY`.
+   - `WARN` findings are auto-accepted. The approver is recorded as
+     `NOT ENGINEER-REVIEWED (LFEA auto-accept)`.
+   - The result is a sealed `preFlight` with an `authorization`.
+   - Default cases are `IXP-W`, `IXP-WP` and `IXP-WPT` (or `IXP-WT`).
+3. **Execution:** `native-execution-authority.js` solves the requested
+   cases. The output is a raw execution batch,
+   `fea-inputxml-linear-raw-execution-batch/v1`.
+   - One-way supports and gaps go through the active-set iteration
+     (`unilateral-active-set.js`), capped at 20 solves per case.
+   - Hangers that need a design run as a restrained-weight pass first
+     (`lfea-hanger-design.js`).
+4. **Recovery:** `native-results-authority.js` uses
+   `src/core/linear-fea-result-recovery`.
+   - It produces element end actions, force fields and component code
+     points.
+   - The output is `fea-inputxml-linear-recovery-batch/v1`.
+5. **Support publication:** `derived-support-authority.js` derives one
+   support per restrained node from the constraints the solve used. It is
+   then staged, authorized and published through
+   `native-support-publication-authority.js`.
+6. **B31 code check:** the user types Sc and Sh (MPa). The check is built
+   by `practical-b31-check.js` plus `practical-b31-fittings.js` (B31J
+   factors for bends, reducers and tees; weldolets use a CAESAR-fitted
+   default).
+   - Categories are SUSTAINED and DISPLACEMENT_STRESS_RANGE
+     (OPE − SUS, Eq. 17).
+   - It is staged, authorized and published through
+     `native-b31-publication-authority.js`.
+7. **History:** `native-run-history.js` archives a run record.
+   - `runId = LFEA-RUN-` + `semanticHash(identity)` (`native-run-identity.js`).
+   - The SUPPORT_ACTIONS and B31_CODE attachments are sealed in
+     `native-run-evidence-ledger.js`.
+   - Records are saved to IndexedDB (`run-store.js` and `saved-runs.js`).
+     The database is `lfea-runs`, store `runs`, keeping the last 20.
+     Restored records are re-verified and shown as STALE.
+8. **Verification / Compare:** `native-verification*.js` builds an
+   evidence dossier. `native-comparison-*.js` compares two runs.
+
+### 6.3 Governance concepts
+
+- **Sealed records.** Every authority record carries a `semanticHash` over
+  canonical JSON (`src/core/shared-piping-model/canonical-json.js`) and is
+  deep-frozen. Consumers re-check the hash (`require…` functions) before
+  using a record.
+- **Stage → authorize → publish.** Support and B31 results go through
+  this governed chain. Practical defaults authorize automatically with a
+  `NOT ENGINEER-REVIEWED` approver. The chain itself stays; only the human
+  step is defaulted.
+- **History relations:** CURRENT (this run's evidence), HISTORIC (older run
+  on this page) and STALE (its source or pre-flight no longer matches the
+  loaded model, or it was restored from the browser).
+- **Labelled defaults:** each has a `sourceId` constant (e.g.
+  `LFEA_DEFAULT_THERMAL_CAESAR_BACKCALC`, `LFEA_UNILATERAL_ACTIVE_SET_ITERATION`,
+  `LFEA_PRACTICAL_B31_FITTINGS`, `LFEA_DERIVED_FROM_MODEL_RESTRAINTS`) that
+  is sealed into the records and shown in the UI.
+
+### 6.4 Public API
+
+`globalThis.LfeaApplication` is built in `standalone-runtime-api.js`, e.g.:
+- `loadInputXmlSource`, `runNativeAnalysis`
+- `getNativeRunHistory`, `whenSavedRunsLoaded`, `clearSavedRuns`
+- `compareNativeRuns`, `createNativeEvidenceDossier`, `getApplicationState`
+
+The e2e and scripts drive the app through it.
+
+## 7. Guards and invariants you will hit
+
+| Guard | Rule |
+|---|---|
+| Line limits | These files must be under 300 lines: `standalone-runtime.js`, `native-run-history.js`, `native-run-evidence-ledger.js`, `native-history-view.js`, and the B31, support and verification modules named in their checks. `standalone-runtime-api.js` must be under 120. Several older modules are over 300 (`unilateral-active-set.js` 357, `practical-b31-fittings.js` 426); don't grow them, split them. New modules: under 300. |
+| `lfea-standalone-main-sync-check` | A PR may not change `.github/workflows/*` (unless `--allow-workflow`). To add an e2e spec to CI, `import` it from `e2e/lfea-standalone.spec.js`. |
+| `lfea-standalone-persistence-check` | `localStorage` is used only in `src/lfea/persistence.js`, and only for preferences. The **word** must not appear in any other `src/lfea` file, comments included. Engineering evidence goes to IndexedDB through `run-store.js` only. |
+| `lfea-standalone-boundary-check` | The app's import closure may not reach LAFEA or the combined AA3 shell. |
+| `lfea-standalone-build-artifact-check` | The production bundle contains `allowMockData:!1` (the mock button is dev-only) and the package version. |
+| `lfea-alpha-readiness-check` | The alpha band, its limitations list, the report-issue link and the unload guard. Update `LFEA_ALPHA_LIMITATIONS` when a limitation goes away. |
+| Pinned hashes and pass marks | Some checks pin execution hashes or CAESAR agreement levels. Re-pin a hash only after reviewing the diff. Pass marks are only raised. |
+| Known failures | About 52 inherited checks fail and are **not** in `ci-checks.json` (`EXTRACTION_REPORT.md`). When you fix one, add it to `ci-checks.json` and mark it fixed there and in `DRIFT_REVIEW.md` (as PR #24 did for B34-T14). |
+
+## 8. Benchmarks and the CAESAR reference
+
+| Model | Files | CAESAR cases used |
+|---|---|---|
+| **BM4_L** (ACCDB, 120 °C) | `benchmarks/LFEA/BM4/BM4_L/BM4_L.ACCDB` | CASE 2 W, **6 SUS** (W+P1, friction-free), **5 OPE**, **14 EXP** (= L5 − L6) |
+| **BM4** (InputXML, 325 °C, 97 nodes) | `benchmarks/LFEA/BM4/InputXML_BM4.xml`, `Output_BM4.xml` | **19 SUS**, **20 OPE** (friction-free pair), **21 EXP** = L20 − L19; CASE 17 is SUS **with friction** |
+| **BM1** | `benchmarks/LFEA/BM1/` | CASE 4 SUS; output is B31.3-**2018** (bend sustained index 0.75 i) |
+
+Main comparison scripts:
+- `lfea-production-caesar-parity-check.mjs` (BM4_L L2/L6/L5)
+- `lfea-bm4-cii-output-comparison-check.mjs`
+- `lfea-b31-sustained-caesar-comparison.mjs` and
+  `lfea-b31-expansion-caesar-comparison.mjs`
+- `lfea-bend-caesar-sif-check.mjs`
+- `lfea-weldolet-caesar-backcalc-check.mjs`
+- `lfea-caesar-thermal-strain-backcalc-check.mjs`
+- `lfea-accdb-source-import-check.mjs`
+
+`lfea-caesar-end-key.mjs` maps LFEA element ends to CAESAR rows.
+
+**Where accuracy stands (app defaults):**
+- **BM4_L:**
+  - Every sustained end is within 5%; 122/128 straight, reducer and tee
+    ends are within 1%.
+  - Expansion: median 1.1%; 137/156 ends are within 5%.
+  - Parity with CAESAR (share of values within 10%): L2 96.8%, L6 95.8%,
+    L5 93.0%.
+- **BM4 InputXML:**
+  - Sustained against CASE 19: 100/111 straight-pipe ends within 1%.
+  - Expansion straight pipe: median 2.0%.
+  - The largest remaining error is **support friction**. CAESAR CASE 17
+    holds the pipe by friction; LFEA lets it slide.
+  - BM4 InputXML has no reducer records, so reducer ends are checked as
+    plain pipe (worst 29.7%).
+- **BM1:**
+  - Moments next to the bend at 48–50 differ (about 2.8×).
+  - Its expansion is friction-affected at nodes 70 and 80.
+
+## 9. Done so far (highlights, newest first)
+
+| PR | What |
+|---|---|
+| #24 | Roadmap 0.1: recovery refuses a code station at an unknown node again (B34-T14 in CI) |
+| #23 | Runs kept across reloads (IndexedDB), restored as STALE, two-click Clear |
+| #22 | Alpha readiness: badge, limitations, report-issue link, unload guard, one findings tally, mock data dev-only, version `0.1.0-alpha.1`, BM4_L e2e in CI |
+| #21 | Code-check summary cards; Results load-case and report pickers |
+| Earlier | Practical policy (labelled defaults), derived support loads, B31 sustained and expansion checks with B31J bends, reducers, tees and weldolets, active-set one-way supports and gaps, ACCDB on the Source tab, InputXML bend arcs, CAESAR back-calculated thermal strain, hanger design pass, specified displacements (InputXML), Model tab SVG |
+
+Roadmap items done: 0.1, 0.4, 0.7, 1.3, 1.5, 1.6, 1.7 (BM4_L only), part of
+4.7. Large parts of 2.1, 2.3 and 2.6 are delivered as labelled defaults (see
+the policy doc). `docs/ROADMAP.md` keeps the original plan;
+`docs/NEXT-PHASES.md` supersedes its ordering.
+
+## 10. Known limitations (what the alpha band says)
+
+- Results are NOT ENGINEER-REVIEWED.
+- Support friction is not applied (`GENERIC_APPROX_FRICTION_IGNORED`).
+- No occasional loads (wind or seismic). The code check covers sustained
+  and expansion only.
+- No material database: Sc and Sh are typed in.
+  - CAESAR-matched thermal strain exists for A106 B and A334 Gr 6 only.
+  - Each check set covers one material.
+- Not read yet:
+  - ACCDB specified displacements;
+  - InputXML reducers (checked as plain pipe);
+  - mitred bends (treated as smooth).
+- Compared with CAESAR on two real models only: BM1, and BM4 (as InputXML
+  and as the ACCDB file BM4_L).
+- The model itself is not saved across reloads (runs are).
+
+## 11. How to add a feature (recipe)
+
+1. Read the policy doc row for the area. Decide the labelled default and
+   its `sourceId` and reviewer string first.
+2. Put the new logic in a new module under 300 lines. Don't grow
+   `standalone-runtime.js`; pass collaborators in instead.
+3. Seal anything that affects results into the record that owns it (raw
+   batch, recovery batch, or a publication), so its hash changes when the
+   basis changes.
+4. Show the label where the value is used (status line, basis line or
+   finding).
+5. Add a `scripts/<name>-check.mjs` that asserts the behaviour, and the
+   CAESAR comparison where one exists. Add it to `scripts/ci-checks.json`.
+6. Update `docs/PRACTICAL_ANALYSIS_POLICY.md` (row plus evidence),
+   `docs/ROADMAP.md` / `docs/NEXT-PHASES.md` status, and
+   `LFEA_ALPHA_LIMITATIONS` if a limitation goes away.
+7. Extend the e2e if the user journey changes: add to
+   `e2e/lfea-standalone-real-model.spec.js`, which is imported by the CI
+   spec.
+8. Run the gate (section 4), push, open a PR, merge when green.
+
+## 12. Gotchas
+
+- **PowerShell 5.1 writes files badly.** `Set-Content -Encoding UTF8` adds
+  a BOM, and it writes CRLF line endings. Write files with the editor tool,
+  or with `[IO.File]::WriteAllText` and `UTF8Encoding($false)`, using LF.
+- **`2>&1` on native commands** in PS 5.1 turns stderr into errors.
+  Don't use it.
+- **`Number(null) === 0`.** A null `arcFraction` read as chain position 0
+  until PR #24. Guard nulls explicitly.
+- **Timing.**
+  - BM4_L solves in about 22 s in the browser, and a run record is about
+    2.1 MB.
+  - The e2e's real-model test needs the 120 s describe timeout.
+- **A reload shows a beforeunload dialog** when there is unsaved work.
+  The e2e accepts it.
+- **CAESAR conventions that bit before:**
+  - ACCDB restraint code 3 is two-way Y; 14 is +Y.
+  - Tee and bend in-plane is local `my` on the solved component frame, not
+    the structural chord axes.
+  - CAESAR EXP = OPE − SUS.
+  - BM1's output is B31.3-2018.
+- **Allowables.** BM1 and BM4 leave `ALLOWABLESTRESS` at CAESAR's
+  "not set" value (−1.0101). ASME tables are licensed, so LFEA ships none.
+- **TopoFix Oracle hook messages** at session start or compaction concern a
+  separate project (`D:\CodeD\oracle`). Don't act on them in LFEA work.

@@ -9,6 +9,10 @@ engineering or product decision before work starts.
 load cases, and gets trustworthy **support loads** and **B31.3 code
 stresses**, with evidence, in one app.
 
+**2026-11-30:** the next work is planned in `docs/NEXT-PHASES.md`, which
+supersedes the ordering below. `docs/HANDOVER.md` is the starting point for
+a new agent.
+
 ## Alpha readiness (2026-11-29)
 
 v0.1.0-alpha.1. Done:
