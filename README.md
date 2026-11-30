@@ -1,5 +1,9 @@
 # LFEA — Linear Finite Element Analysis
 
+> **New to this repo?** Start with [docs/HANDOVER.md](docs/HANDOVER.md)
+> (setup, the pre-commit gate, guards, architecture) and
+> [docs/NEXT-PHASES.md](docs/NEXT-PHASES.md) (the next three coding phases).
+
 A standalone LFEA application extracted from `reallakshman19/AA3`
 (source commit `a8650bb`, 2026-10-11). It keeps only LFEA modules and the
 common modules they depend on. LAFEA, the combined "Advanced Analysis"
