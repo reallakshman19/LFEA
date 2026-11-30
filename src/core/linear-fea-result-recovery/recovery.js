@@ -245,6 +245,7 @@ export function compileResultRecovery({
     const componentElementIds = component.elements.map((entry) => entry.elementId);
     const codePoints = component.codeStations.map((station) => recoverComponentCodePoint({
       station,
+      componentId,
       componentElementIds,
       modelElementsById,
       actionByElementId,

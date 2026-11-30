@@ -47,16 +47,23 @@ import { CODE_POINT_INTERPOLATION_METHOD, LOCAL_ACTION_FIELDS, compareAscii, fai
  * end and Nk = e(k-1)'s J end, and `arcFraction` says which of those the
  * station is. Only exact chain positions resolve; a station part-way along an
  * element has no node and is refused by the caller rather than interpolated.
+ *
+ * The chain position is trusted only when the station's name is the
+ * component's own name for that same position (`${componentId}.N${k}`). A
+ * station naming some other node (a ghost, or a node from another component)
+ * is not silently re-homed by its arc fraction; it falls through and is
+ * refused (B34-T14).
  */
-function resolveStationNodeId({ station, componentElementIds, modelElementsById }) {
+function resolveStationNodeId({ station, componentId, componentElementIds, modelElementsById }) {
   const named = findElementNodeCandidates({ componentElementIds, modelElementsById, nodeId: station.nodeId });
   if (named.length > 0) return station.nodeId;
 
   const elementCount = componentElementIds.length;
-  const fraction = Number(station.arcFraction);
+  const fraction = station.arcFraction === null ? Number.NaN : Number(station.arcFraction);
   if (elementCount === 0 || !Number.isFinite(fraction)) return station.nodeId;
   const index = fraction * elementCount;
   if (!Number.isInteger(index) || index < 0 || index > elementCount) return station.nodeId;
+  if (station.nodeId !== `${componentId}.N${index}`) return station.nodeId;
 
   const element = index === 0
     ? modelElementsById.get(componentElementIds[0])
@@ -105,7 +112,7 @@ function worstEquilibriumResidual(primaryGlobal, otherGlobal, externalLoad) {
  * @returns {object} One `CODE_POINT_RESULTANT_KEYS` entry.
  */
 export function recoverComponentCodePoint({
-  station, componentElementIds, modelElementsById, actionByElementId, nodalLoadByNode, tolerance,
+  station, componentId, componentElementIds, modelElementsById, actionByElementId, nodalLoadByNode, tolerance,
 }) {
   // A component names its stations in its own identity space
   // (`${componentId}.N${index}`) because it is compiled without knowledge of
@@ -115,11 +122,11 @@ export function recoverComponentCodePoint({
   // that binds real nodes -- which is every real model. Resolving through the
   // element chain instead uses the correspondence that actually exists: the
   // component's elements ARE the model's elements, in order.
-  const structuralNodeId = resolveStationNodeId({ station, componentElementIds, modelElementsById });
+  const structuralNodeId = resolveStationNodeId({ station, componentId, componentElementIds, modelElementsById });
   const candidates = findElementNodeCandidates({ componentElementIds, modelElementsById, nodeId: structuralNodeId });
   if (candidates.length === 0) {
     fail(
-      `Code station ${station.stationId} names node ${station.nodeId}, which is not the I or J end of any element this component compiled, and its position in the component's element chain does not resolve to one either; off-node code-point interpolation is not implemented and the station is refused rather than approximated.`,
+      `Code station ${station.stationId} names node ${station.nodeId}, which is not the I or J end of any element this component compiled, nor the component's own name for its position in the element chain; off-node code-point interpolation is not implemented and the station is refused rather than approximated.`,
       'RECOVERY_CODE_STATION_NOT_LOCATABLE',
     );
   }

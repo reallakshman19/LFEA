@@ -130,7 +130,7 @@ evidence was written. Someone has to decide which side is right.
 |---|---|---|
 | `lfea-bm4-inputxml-preflight` | BM4 pre-flight returns `BLOCK` | Pre-flight became stricter, or a BM4 regression. Also blocks `lfea-bm4-cii-output-comparison` and `lfea-pipeline-analysis`. |
 | `lfea-b3.14-appendix-s-example3` | `frameElementInput is missing pressure` | Frame-element contract now requires `pressure`; the fixture predates it |
-| `lfea-b3.4-recovery` | Expected exception not thrown | Recovery is more permissive than the check expects |
+| ~~`lfea-b3.4-recovery`~~ | Expected exception not thrown | **Fixed 2026-11-30** (roadmap 0.1): a station is re-homed along the element chain only when its name is the component's own name for that position; the check is now in CI |
 | `lfea-b3.23-reducer-condensation` | Candidate reducer authority is reachable from the production consumer | Reducer augmentation was promoted to production without updating the guard |
 | `lfea-b3.1-source-guard` | Section geometry read in the frame element | Source changed against the B-3.1 authority rule |
 | `lfea-b3.6-sparse-assembly` | Qualification no longer uses `sparseMultiply` | Solver refactor |
