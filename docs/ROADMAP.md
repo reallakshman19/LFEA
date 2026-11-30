@@ -25,6 +25,8 @@ v0.1.0-alpha.1. Done:
 - History has a two-click "Clear saved runs"; a CURRENT run stays in the page.
 - The imported model itself is not saved, and the localStorage adapter stays preferences-only.
 
+0.1 is done (2026-11-30). Result recovery refuses a code station at an unknown node again (B34-T14). The chain-position fallback for real models still works, but only for a station carrying the component's own name for that position. `lfea-b3.4-recovery-check` now runs in CI.
+
 ## Phase 0 — Hygiene and correctness (≈1 week)
 
 | # | Item | Size | Done when |

@@ -33,7 +33,7 @@ That term reads `outerDiameter` / `innerDiameter`. The commit also made
 |---|---|---|
 | `lfea-b3.1-source-guard` | The guard forbids reading section geometry in the frame element ("compiled A, Iy, Iz, J are the section authority") | **Decide the authority rule.** Either (a) move the pressure-elongation term out of the element into a section/pressure authority that supplies a compiled quantity, which keeps the B-3.1 rule, or (b) amend the guard to allow exactly this term. (a) is the cleaner design. |
 | `lfea-b3.14-appendix-s-example3` | `FRAME_ELEMENT_INPUT_INVALID: frameElementInput is missing pressure` | Supply `pressure` in the Example 3 fixture. Use 0 if Example 3 is an unpressurised case; take the value from the Appendix S source otherwise. Then confirm the expected results still match. |
-| `lfea-b3.4-recovery` (test B34-T14) | A code station naming a node that is not an element end is **no longer refused**; `RECOVERY_CODE_STATION_NOT_LOCATABLE` is not thrown | **Likely real regression.** Recovery should refuse rather than interpolate at an unknown node. Restore the refusal in `linear-fea-result-recovery`. |
+| `lfea-b3.4-recovery` (test B34-T14) | A code station naming a node that is not an element end is **no longer refused**; `RECOVERY_CODE_STATION_NOT_LOCATABLE` is not thrown | **Fixed 2026-11-30.** It was a real regression: the chain-position fallback re-homed any unmatched station by its arc fraction. It now applies only when the station's name is the component's own name for that position (`${componentId}.N${k}`), so an unknown node is refused again. |
 
 ## 2. Real accuracy gap (never passed)
 

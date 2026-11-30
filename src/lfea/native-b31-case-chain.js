@@ -139,6 +139,7 @@ function deriveCodeRecovery(baseRecoveryRecord, compilation, stationAuthority, t
       componentType: component.componentType,
       codePoints: component.stations.map((station) => recoverComponentCodePoint({
         station,
+        componentId: component.componentId,
         componentElementIds: [component.elementId],
         modelElementsById,
         actionByElementId,

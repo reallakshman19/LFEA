@@ -88,6 +88,7 @@
     "scripts/lfea-b3.3-reviewer-check.mjs",
     "scripts/lfea-b3.3-solver-check.mjs",
     "scripts/lfea-b3.3-source-guard.mjs",
+    "scripts/lfea-b3.4-recovery-check.mjs",
     "scripts/lfea-b3.4-reviewer-check.mjs",
     "scripts/lfea-b3.4-source-guard.mjs",
     "scripts/lfea-b3.5-sparse-solver-equivalence-check.mjs",
