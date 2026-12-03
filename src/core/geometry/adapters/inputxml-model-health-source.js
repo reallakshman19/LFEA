@@ -1,6 +1,7 @@
 import { inputXmlToCanonicalGeometry } from './inputXmlToCanonicalGeometry.js';
 import { attributeValue, findAnyElements, findElements, firstElement } from './inputxml-tag-scanner.js';
 import { parseInputXmlUnitSystem } from './inputxml-unit-system.js';
+import { inferredReducerChildFeatures } from './inputxml-reducers.js';
 
 export const INPUTXML_MODEL_HEALTH_SOURCE_SCHEMA = 'fea-inputxml-model-health-source/v1';
 
@@ -85,7 +86,7 @@ export function parseInputXmlModelHealthSource(xmlText, options = {}) {
         z: rawNumeric(attributeValue(tag.attributes, 'DELTA_Z', 'DZ')),
       }),
       rawAttributes: sortedRecord(tag.attributes),
-      childFeatures: childFeatureRecords(sourceFeatureId, tag.inner),
+      childFeatures: childFeatureRecords(sourceFeatureId, tag.inner, segment),
       fieldEvidence,
       canonicalSegmentId: segment?.id ?? null,
       canonicalSegmentType: segment?.type ?? null,
@@ -218,8 +219,8 @@ function requireInheritanceDiagnostic(diagnostics, sourceIndex, fieldName) {
   }
 }
 
-function childFeatureRecords(parentFeatureId, inner) {
-  return Object.freeze(CHILD_FEATURES.flatMap(({ kind, tags }) => (
+function childFeatureRecords(parentFeatureId, inner, segment) {
+  return Object.freeze([...CHILD_FEATURES.flatMap(({ kind, tags }) => (
     findAnyElements(inner, tags).map((tag, ordinal) => freezeDeep({
       sourceFeatureId: `${parentFeatureId}/${kind}[${ordinal}]`,
       parentFeatureId,
@@ -230,7 +231,7 @@ function childFeatureRecords(parentFeatureId, inner) {
         ? { vectors: findElements(tag.inner, 'VECTOR').map((vector) => sortedRecord(vector.attributes)) }
         : {}),
     }))
-  )));
+  )), ...inferredReducerChildFeatures(parentFeatureId, segment)]);
 }
 
 function indexCanonicalSegments(geometry) {

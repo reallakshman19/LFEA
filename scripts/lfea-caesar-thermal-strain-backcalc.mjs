@@ -107,7 +107,14 @@ export async function backCalculateCaesarThermalStrain(benchmark) {
   const elements = [];
   for (const segment of source.normalizedGeometry.segments) {
     const analysis = segment.meta?.analysis ?? {};
-    if (kinds.get(String(segment.id)) !== 'STRAIGHT_PIPE' || !Number.isFinite(analysis.operatingTemperature)) continue;
+    // Spans the file declares as plain pipe. A reducer inferred from a size
+    // change (inputxml-reducers.js, 2026-12-03) is one of them: BM1's only 82 C
+    // span, 20-30, and 4 of BM4's 54 at 325 C. Its force term keeps the inlet
+    // section; the ten-cylinder compliance would move BM1's 82 C point by
+    // -0.018% and leave BM4's median where it is.
+    const kind = kinds.get(String(segment.id));
+    const declaredPipe = kind === 'STRAIGHT_PIPE' || (kind === 'REDUCER' && segment.meta?.reducer?.inferred === true);
+    if (!declaredPipe || !Number.isFinite(analysis.operatingTemperature)) continue;
     const from = nodeKey(segment.startNodeId);
     const to = nodeKey(segment.endNodeId);
     const uFrom = displacement.get(from);

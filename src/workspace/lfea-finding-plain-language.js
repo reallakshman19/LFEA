@@ -80,6 +80,8 @@ const PLAIN_LANGUAGE = Object.freeze({
   ACCDB_UNIT_FACTOR_FROM_FILE: 'A unit label was not recognised, so values in it were converted with the file’s own conversion factor instead.',
   ACCDB_SIF_TYPE_UNCLASSIFIED: 'A fitting has a stress intensification type this tool does not recognise. It is recorded rather than assumed.',
   MODEL_RESTRAINT_CONNECTING_NODE_UNSUPPORTED: 'This support is tied to another node instead of to ground. That connection is not modelled here.',
+  INPUTXML_REDUCER_INFERRED_FROM_SIZE_CHANGE: 'Some short elements have no reducer record but end where the pipe changes size. Each is treated as a concentric reducer between the two sizes.',
+  INPUTXML_SIZE_CHANGE_NOT_INFERRED: 'The pipe changes size at these nodes with no reducer record, and the element there does not look like a reducer. Each side is treated as plain pipe at its own size.',
 
   // --- Solver ---
   SOLVER_MECHANISM_FLOATING_COMPONENT: 'Part of the model is not held by any support, so it can move freely and the analysis cannot be solved.',

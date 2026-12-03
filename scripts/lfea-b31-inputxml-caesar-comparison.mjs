@@ -116,28 +116,46 @@ const summary = {
   expansionBends: measure(exp.filter((row) => row.kind === 'BEND')),
   expansionNonBend: measure(exp.filter((row) => row.kind !== 'BEND')),
   sustainedNonBend: measure(sus.filter((row) => row.kind !== 'BEND')),
+  sustainedReducers: measure(sus.filter((row) => row.kind === 'REDUCER')),
+  expansionReducers: measure(exp.filter((row) => row.kind === 'REDUCER')),
 };
 console.log(JSON.stringify(summary));
 
-// Measured 2026-11-27.
-assert.ok(summary.sustainedStraightPipe.within1Pct >= 100 && summary.sustainedStraightPipe.within5Pct >= 106
-  && summary.sustainedStraightPipe.medianPct <= 0.1, 'sustained straight pipe vs CASE 19');
-assert.ok(summary.sustainedAll.within1Pct >= 114 && summary.sustainedAll.within5Pct >= 121, 'sustained, all compared ends vs CASE 19');
+// Measured 2026-11-27. Since 2026-12-03 BM4's four reducers are inferred
+// (inputxml-reducers.js), so their 8 ends left "straight pipe": 111 -> 103 ends.
+// On those same 103 ends: within 1% 98 -> 99, within 5% 103 -> 103, median 0.07% -> 0.02%.
+assert.ok(summary.sustainedStraightPipe.ends === 103 && summary.sustainedStraightPipe.within1Pct >= 99
+  && summary.sustainedStraightPipe.within5Pct === 103 && summary.sustainedStraightPipe.medianPct <= 0.05, 'sustained straight pipe vs CASE 19');
+// 2026-12-03: within 1% 156 -> 162, within 5% 167 -> 171 (the reducer ends).
+assert.ok(summary.sustainedAll.within1Pct >= 162 && summary.sustainedAll.within5Pct >= 171, 'sustained, all compared ends vs CASE 19');
+// 7 of 8 within 1%; 20220-20230 J is 20% low on CAESAR's 12.7 mm reducer wall,
+// which the InputXML does not carry (PRACTICAL_ANALYSIS_POLICY.md).
+assert.ok(summary.sustainedReducers.ends === 8 && summary.sustainedReducers.within1Pct >= 7, 'sustained reducer ends vs CASE 19');
 // Measured 2026-11-28 with the strain back-calculated from this very output
 // (lfea-thermal-default.js). Before: 4/98 within 5%, 13.5% low on the generic
 // 1.17e-5 /K from 20 C; 7/98, 9.8% low on the single BM4_L coefficient.
-assert.ok(summary.expansionStraightPipe.within1Pct >= 39 && summary.expansionStraightPipe.within5Pct >= 77
-  && summary.expansionStraightPipe.medianPct <= 2.0
+// 2026-12-03, reducers inferred (stiffness of a cone, not a large-end pipe): on
+// the same 90 straight ends within 1% 38 -> 85, within 5% 76 -> 88, median 1.93% -> 0.22%.
+assert.ok(summary.expansionStraightPipe.ends === 90 && summary.expansionStraightPipe.within1Pct >= 85
+  && summary.expansionStraightPipe.within5Pct >= 88 && summary.expansionStraightPipe.medianPct <= 0.25
   && Math.abs(summary.expansionStraightPipe.medianCaesarOverLfea - 1) <= 0.005, 'expansion straight pipe vs CASE 21');
 // Re-measured 2026-11-28 with weldolet run ends on the CAESAR-fitted default:
 // all ends within 5% 84 -> 92, median 2.4% -> 2.0%.
 // Re-measured 2026-11-28 with CAESAR's split nodes paired (lfea-caesar-end-key.mjs)
 // and tee legs mapped in-plane to local my: the tee branch ends join, 113 -> 116
 // non-bend ends, within 5% 92 -> 94; median 2.0% -> 2.18% (the added rows sit
-// above it; the earlier ends are unchanged)..ok(summary.expansionNonBend.within5Pct >= 94 && summary.expansionNonBend.medianPct <= 2.2, 'expansion, all compared non-bend ends vs CASE 21');
+// above it; the earlier ends are unchanged).
+// 2026-12-03, reducers inferred: within 5% 95 -> 111, median 2.18% -> 0.25%. (This
+// assert had been swallowed into the comment above since 2026-11-28.)
+assert.ok(summary.expansionNonBend.within5Pct >= 111 && summary.expansionNonBend.medianPct <= 0.3, 'expansion, all compared non-bend ends vs CASE 21');
+// Reducer ends 0.5%-256% off before (plain pipe), now 0.6%-12.6%, all LFEA low:
+// 5 of 8 within 5%; 20280-20290 I/J 9.7% and 20220-20230 J 12.6% (its wall, as above).
+assert.ok(summary.expansionReducers.ends === 8 && summary.expansionReducers.within5Pct >= 5, 'expansion reducer ends vs CASE 21');
 // Bends checked (2026-11-28), ends at CAESAR's own nodes: B31J SIFs with the
 // declared-pressure correction, equal to CAESAR's B31.3-2022 SIFs.
 assert.ok(summary.sustainedBends.ends === 43 && summary.sustainedBends.within1Pct >= 41 && summary.sustainedBends.within5Pct === 43, 'sustained bends vs CASE 19');
-assert.ok(summary.expansionBends.ends === 43 && summary.expansionBends.within5Pct >= 39 && summary.expansionBends.medianPct <= 1.1, 'expansion bends vs CASE 21');
-assert.ok(summary.expansionAll.within5Pct >= 133 && summary.expansionAll.medianPct <= 1.85, 'expansion, all compared ends');
+// 2026-12-03, reducers inferred: within 5% 39 -> 40, median 1.07% -> 0.30%.
+assert.ok(summary.expansionBends.ends === 43 && summary.expansionBends.within5Pct >= 40 && summary.expansionBends.medianPct <= 0.35, 'expansion bends vs CASE 21');
+// 2026-12-03, reducers inferred: within 5% 134 -> 151, median 1.85% -> 0.27%.
+assert.ok(summary.expansionAll.within5Pct >= 151 && summary.expansionAll.medianPct <= 0.3, 'expansion, all compared ends');
 console.log('LFEA B31 InputXML vs CAESAR comparison PASS');

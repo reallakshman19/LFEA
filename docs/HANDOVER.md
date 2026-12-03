@@ -245,13 +245,21 @@ Main comparison scripts:
     unpublished; reducer stress = CAESAR's × LFEA/CAESAR SIF ratio, −10% to
     +12%) and the two-leg tee at 20700 (P1.4).
 - **BM4 InputXML:**
-  - Sustained against CASE 19: 100/111 straight-pipe ends within 1%.
-  - Expansion straight pipe: median 2.0%.
+  - Sustained against CASE 19: 99/103 straight-pipe ends within 1% (the 8
+    reducer ends are counted apart since 2026-12-03).
+  - Expansion against CASE 21: median 0.27%, 151/159 ends within 5%; straight
+    pipe median 0.22% (2.0% while the reducers were plain pipe).
   - The largest remaining error is **support friction**. CAESAR CASE 17
     holds the pipe by friction; LFEA lets it slide.
-  - BM4 InputXML has no reducer records, so reducer ends are checked as
-    plain pipe (worst 29.7%).
+  - BM4 InputXML has no reducer records. Since 2026-12-03 its four reducers
+    are inferred from the size change (`inputxml-reducers.js`,
+    `LFEA_REDUCER_INFERRED_FROM_SIZE_CHANGE`) and solved as ten cylinders:
+    7 of 8 reducer ends within 1% of CASE 19. The eighth, 20220-20230 J, is
+    20% low because CAESAR's reducer wall there (12.7 mm) is not in the
+    InputXML; LFEA uses the bend after it (15.09 mm).
 - **BM1:**
+  - Its element 20-30 (273 to 323.9 mm) is an inferred reducer too; CAESAR's
+    own hoop stress varies along it.
   - Moments next to the bend at 48–50 differ (about 2.8×).
   - Its expansion is friction-affected at nodes 70 and 80.
 
@@ -283,7 +291,8 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   - ACCDB hangers, specified displacements, uniform and wind loads, nozzle
     flexibility, and T2–T9 / P2–P9 / hydrotest (each named on import, see
     `accdb-unread-features.js`);
-  - InputXML reducers (checked as plain pipe);
+  - an InputXML reducer's own small-end wall, when the file has no reducer
+    record (the next element's wall stands in);
   - mitred bends (treated as smooth).
 - An ACCDB stops at import, with the reason, on an expansion joint, an
   element offset, a connected-node support, a restraint kind the solver does

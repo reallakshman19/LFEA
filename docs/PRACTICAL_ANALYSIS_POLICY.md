@@ -50,6 +50,7 @@ instead:
 | Reducers ran as one uniform-section element at the large-end size (`GENERIC_APPROX_REDUCER_UNIFORM_SECTION`). The ten-cylinder condensation existed but stayed off, and a pressurized reducer would have been refused (`REDUCER_TAPERED_AXIAL_PRESSURE_BASIS_UNQUALIFIED`) rather than lose its pressure load | On by default since 2026-12-03 (`reducerExactMechanics`). Each reducer is ten midpoint-sampled cylinders condensed onto its two end nodes. Pressure elongation is carried cylinder by cylinder: each cylinder takes its own closed-end strain (1 − 2ν)·P·d²/(E·(D² − d²)), and the condensed element carries N = k_axial · Σ L_i·ε_i (`CLOSED_END_PRESSURE_AXIAL_STRAIN_TEN_CYLINDER_MIDPOINT_V1`, `reducer-condensation-augmentation.js`). NOT ENGINEER-REVIEWED: the conical wall's own pressure traction is not resolved. The basis is whole-model BM4_L parity (below), not a source rule. | Element limitation `UNQUALIFIED_SAMPLING_REDUCER_TEN_CYLINDER_MIDPOINT` on every reducer. |
 | ACCDB features the adapter does not read (hangers, specified displacements, uniform and wind loads, nozzle flexibility, flange checks, T2–T9, P2–P9, hydrotest pressure) disappeared without a word: the run looked complete | Each kind raises one named finding listing its elements (`src/core/geometry/adapters/accdb-unread-features.js`, `ACCDB_UNREAD_FEATURE_OMITTED_V1`, `NOT ENGINEER-REVIEWED (feature declared in the CAESAR model, not modelled here)`). CONDITIONAL where it changes the results of the cases that are run (hangers, displacements, uniform loads, nozzle flexibility); ADVISORY where it only marks the edge of what is run (wind, flange checks, conditions beyond T1/P1). The run goes ahead without the feature. | Pre-flight finding, e.g. "The model declares 1 spring hanger(s) on element(s) 22. The pipe is left unsupported at each hanger, …" |
 | ACCDB unit labels outside a short list (`lb./sq.in.`, `N./sq.mm.`, `kg./sq.cm.`, `kg.`, `kg.m.`, `kg./cu.m.`) stopped the import (`ACCDB_UNIT_TOKEN_UNSUPPORTED`) | CAESAR's own spellings are read (psi, MPa, kgf/cm², kgf, kgf·m, kg/m³, lb/ft³, g/cm³). A label still unknown is converted with the file's own factor from INPUT_UNITS (CLENGTH, CSTRESS, …: file units per inch, lbf, in·lbf, psi, lb/in³), `ACCDB_UNIT_FROM_FILE_CONVERSION_FACTOR_V1`, NOT ENGINEER-REVIEWED, CONDITIONAL (`src/core/geometry/adapters/accdb-unit-system.js`). Where the file gives both, they must agree to 0.1%; if not, nothing in that unit is converted and the model stops (`ACCDB_UNIT_LABEL_FACTOR_DISAGREE`). Temperature stays label-only (its factor has no offset). | Pre-flight finding: "… Converted with the file's own factor CSTRESS: 1 "…" = … SI, good to about five significant figures." |
+| An InputXML exported without its reducer records (CAESAR drops them; BM4 has four, BM1 one) solved and checked each reducer as plain pipe at its own size: the cone's stiffness, weight and small-end pressure term were wrong, and a declared InputXML `<REDUCER>` was labelled ten-cylinder but solved as a uniform stick | Since 2026-12-03 (`src/core/geometry/adapters/inputxml-reducers.js`). Where exactly two elements meet at a node and their ODs differ by more than 1%, the element that ends there is a concentric reducer from its own size to the next element's, when it is plain pipe, the next element starts there, it is no longer than twice the larger OD (B16.9 reducers are at most about 1.6 times), and the next element declares a wall. Its small-end wall is the next element's. It is solved as ten cylinders and checked with the B31J reducer factors, cone angle, r2 and L2 from the reducer defaults above. A declared `<REDUCER>` now feeds the same solve (THICKNESS2 0 takes the joining element's declared wall). A size change the rule does not take stays plain pipe on both sides, named in `INPUTXML_SIZE_CHANGE_NOT_INFERRED` (ADVISORY). ACCDB models are not inferred: CAESAR's database keeps its reducer records. | Pre-flight `INPUTXML_REDUCER_INFERRED_FROM_SIZE_CHANGE` (CONDITIONAL), `sourceId: LFEA_REDUCER_INFERRED_FROM_SIZE_CHANGE`, `NOT ENGINEER-REVIEWED (reducer inferred from a size change, no reducer record in the file)`; the B31 note reads "inferred reducer …" |
 | Support friction (CAESAR `FRIC_COEF`) | **Not applied yet** (`GENERIC_APPROX_FRICTION_IGNORED`): supports slide freely. The record counts the friction coefficients not applied. | Same line: "N support friction coefficient(s) not applied: those supports slide freely." |
 
 Every assumed value stays in the sealed records (authority IDs, source IDs,
@@ -140,6 +141,9 @@ BM4 InputXML, app defaults, default cases):
 | EXP, all compared ends | 113 | 39 | 84 | 2.4% (CAESAR/LFEA 1.000) |
 | EXP straight pipe, generic 1.17e-5 /K from 20 °C (before) | 98 | 2 | 4 | 13.5% low (CAESAR/LFEA 1.147) |
 | EXP straight pipe, chords (earlier), scaled to a CAESAR-like strain | 98 | 8 | 31 | 11.3% |
+| SUS straight pipe, reducers inferred (2026-12-03; 8 ends now reducer ends) | 103 | 99 | 103 | 0.02% |
+| EXP straight pipe, reducers inferred (2026-12-03) | 90 | 85 | 88 | 0.22% (CAESAR/LFEA 0.998) |
+| EXP, all 159 compared ends, before → now (2026-12-03) | 159 | 60 → 129 | 134 → 151 | 1.85% → 0.27% |
 
 Before 2026-11-27 the BM4 InputXML expansion check was compared with BM4_L's
 CASE 14 by mistake. BM4_L runs at 120 °C and BM4 at 325 °C, so that gave
@@ -192,7 +196,8 @@ Comparison with CAESAR SUS (W+P), checked by
 | BM4, + reducer and tee elements checked | 126 of 128 | 122 | 58 | 107 | 29.7% |
 | BM4, + weldolet run ends (Table D300) | 126 of 128 | 122 | 62 | 109 | 29.7% |
 | BM4, re-measured 2026-11-28 before the weldolet change (after the real-model fixes) | 126 of 128 | 122 | 70 | 113 | 29.7% |
-| BM4, weldolets on the CAESAR-fitted default (now; 21800-21850 I goes 1.10% → 1.22%, BM4 friction) | 126 of 128 | 122 | **69** | **113** | 29.7% |
+| BM4, weldolets on the CAESAR-fitted default (21800-21850 I goes 1.10% → 1.22%, BM4 friction) | 126 of 128 | 122 | 69 | 113 | 29.7% |
+| **BM4, + reducers inferred from the size change (now, 2026-12-03)** | **128** | **127** | **69** | **118** | **20.2%** |
 | BM4_L (ACCDB) vs CASE 6, friction-free, reducers and tees | 128 | 128 | 106 | 128 | 4.7% |
 | BM4_L, + weldolet run ends | 128 | 128 | 112 | 128 | 3.6% |
 | **BM4_L, + restraint code 3 read as two-way Y (now; weldolet indices exact since 2026-11-28)** | **128** | **128** | **122** | **128** | **2.0%** |
@@ -469,12 +474,10 @@ The remaining differences are in the moments, not the code check:
 - **BM4:** support friction, which CAESAR models and LFEA does not yet
   (`GENERIC_APPROX_FRICTION_IGNORED`).
 - **BM1:** the moments next to the bend at 48–50 differ.
-- **BM4 InputXML, 4 reducer ends:** this note used to say "4 ends at tees",
-  which was wrong. They are reducers (273→219, 273→168, 168→88.9 and
-  88.9→168). CAESAR's InputXML export carries no reducer record for them, so
-  LFEA checks them as plain pipe at the large end's size. Inferring a reducer
-  from a size change is a possible follow-up. Imported from the ACCDB
-  (BM4_L), they are checked as reducers.
+- **BM4 InputXML, 4 reducers** (273→219, 273→168, 168→88.9 and 88.9→168):
+  CAESAR's InputXML export carries no reducer record for them. Since
+  2026-12-03 they are inferred from the size change; see "InputXML reducers
+  inferred from a size change" below.
 
 Expansion check vs CAESAR (2026-11-26), checked by
 `scripts/lfea-b31-expansion-caesar-comparison.mjs`: BM4_L CASE 14 (EXP),
@@ -585,3 +588,78 @@ Not done yet: hangers (the InputXML export of the same model carries them,
 and hangers CAESAR would size are designed there), specified displacements,
 uniform and wind loads, expansion joints, element offsets, connected-node
 supports, Z-vertical models, and cases beyond T1/P1.
+
+## InputXML reducers inferred from a size change (2026-12-03)
+
+CAESAR's InputXML export can drop the reducer record and keep only the size
+change. The rule in the labelled-basis table finds exactly CAESAR's reducers
+on both benchmarks, and nothing else:
+
+- **BM4:** 20220-20230, 20280-20290, 22000-22010 and 22100-22110. These are
+  the four elements BM4_L.ACCDB, the same model as a CAESAR database, carries
+  `INPUT_REDUCERS` records for, with CAESAR's outlet ODs. The outlet walls
+  match too, except at 20220-20230: CAESAR's record says 12.7 mm (8" Sch 80),
+  the bend after it 15.09 mm, and the InputXML carries only the bend's.
+- **BM1:** 20-30 (273 to 323.9 mm, 205 mm long). CAESAR's own hoop stress
+  rises 16% along it, so CAESAR solved it with a varying section too.
+
+BM4 sustained (W+P1), the 8 reducer ends (`scripts/lfea-inputxml-reducer-inference-check.mjs`):
+
+| | Against CASE 19 (friction-free) | Against CASE 17 (friction) |
+|---|---|---|
+| Before (plain pipe) | −19.7% to +17.6%; pressure term wrong at 4 ends | −20.1% to +29.7% |
+| Now | **7 of 8 within 1%** (worst 0.6%); 20220-20230 J −19.8% | 4 within 5%; 20220-20230 J −20.2%, three ends 8–10% off from friction |
+
+20220-20230 J is the reducer wall: CAESAR's pressure term there is 45.76 MPa
+for 12.7 mm, LFEA's 36.6 MPa for 15.09 mm. No rule recovers a wall the file
+does not carry; loading the ACCDB uses CAESAR's record.
+
+The cone angle comes from the element (15.3° on the 168↔88.9 reducers), as
+the reducer defaults say. Those ends now match CAESAR's BM4 output within
+0.6%; BM4_L uses CAESAR's stated ALPHA of 24.45° there and is 11.7% high.
+
+Whole model, sustained:
+
+| Comparison | Pressure term = CAESAR | Within 1% | Within 5% | Worst |
+|---|---|---|---|---|
+| BM4 vs CASE 19, 128 non-bend ends, before → now | 124 → **127** | 115 → **121** | 123 → **127** | 19.7% → 19.8% (20220-20230 J both times) |
+| BM4 vs CASE 19, 44 bend ends | 44 | 41 | 44 | 1.7% (unchanged) |
+| BM4 vs CASE 17, 128 non-bend ends | 124 → **127** | 69 | 115 → **118** | 29.7% → **20.2%** |
+| BM1 vs CASE 4, 18 non-bend ends | 18 | 12 → **13** | 16 → **17** | 10.5% |
+
+Two recorded worsenings, both away from the reducers: the BM4 bend worst
+against CASE 17 goes 13.1% → 13.2% (against the friction-free CASE 19 the
+bends are unchanged, so this is friction), and BM1's 48-49 I goes 79.3% →
+79.5% (its moment is already about 2.8 times CAESAR's; NEXT-PHASES P1.4). The
+BM4 total vertical reaction moves from 0.187% to 0.055% of CAESAR's
+(`lfea-bm4-cii-output-comparison-check.mjs`): a cone weighs less than a
+large-end pipe. BM4_L (ACCDB) is unchanged.
+
+Expansion moved most (`lfea-b31-inputxml-caesar-comparison.mjs`, BM4 against
+CASE 21). As plain pipe the four reducers were too stiff, and that stiffness
+was most of the 2% residual left after the thermal strain was back-calculated:
+
+| BM4 vs CASE 21, before → now | Ends | Within 1% | Within 5% | Median |
+|---|---|---|---|---|
+| Straight pipe (the same 90 ends) | 90 | 38 → **85** | 76 → **88** | 1.93% → **0.22%** |
+| Bends | 43 | 21 → **28** | 39 → **40** | 1.07% → **0.30%** |
+| Reducer ends | 8 | 1 → 1 | 1 → **5** | 0.5–256% off → 0.6–12.6% |
+| All compared ends | 159 | 60 → **129** | 134 → **151** | 1.85% → **0.27%** |
+
+The reducer ends all read low against CASE 21: 22000-22010 and 22100-22110
+about 4.4%, 20280-20290 9.7%, 20220-20230 J 12.6% (its wall). Their sustained
+ends match within 0.6%, but that need not test the reducer SIF (sustained uses
+`0.75i`, floored at 1), so the gap is either the B31J reducer `i` or the
+thermal moment at those ends; not separated yet. BM4_L shows the same sign
+and size on its reducer SIFs (CAESAR's unpublished default for r2/L2 = 0). A few
+straight ends moved the other way, all small stresses: 21740-21780 J 0.9% →
+1.3% (8 MPa), 21720-21730 I 6.4% → 7.4% (1.9 MPa).
+
+The comparison's non-bend expansion assertion had been swallowed into a
+comment since 2026-11-28; it is restored, at the new marks.
+
+Also fixed on the way: the B31 check's "does an element at this end have
+this size" test, and the reducer's joining-wall fallback, read an InputXML
+element's declared size in the file's unit (mm) against sections in metres.
+Neither fired before, because no InputXML reducer reached the check; the
+88.9→168 reducer, which ends at a flange, was the first.

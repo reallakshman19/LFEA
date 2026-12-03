@@ -1,6 +1,7 @@
 import { semanticHash } from '../core/shared-piping-model/canonical-json.js';
 import { codeStationFor } from './native-b31-code-stations.js';
 import { lfeaNativeB31Error } from './native-b31-authority-contract.js';
+import { declaredLengthToSiFactor } from '../core/linear-piping-analysis-consumer/restraint-spring-rate.js';
 
 /** Validate reviewed code parents before the authority can become reviewable. */
 export function validateLfeaNativeB31CheckParents(preFlight, input, codeStationAuthority) {
@@ -56,11 +57,16 @@ function joinsSize(preFlight, check, outerDiameter) {
   const structural = preFlight.preparation.structuralPreparation;
   const binding = structural.segmentBindings.find((row) => row.elementId === check.elementId);
   const node = check.end === 'I' ? binding?.startNodeId : binding?.endNodeId;
-  const records = new Map((preFlight.diagnostics?.sourceBundle?.elementRecords ?? []).map((row) => [row.sourceFeatureId, row]));
+  const sourceBundle = preFlight.diagnostics?.sourceBundle ?? null;
+  const records = new Map((sourceBundle?.elementRecords ?? []).map((row) => [row.sourceFeatureId, row]));
   const sections = new Map(structural.sectionResolutions.map((row) => [row.semanticHash, row]));
+  // Declared sizes are in the source geometry's unit (InputXML: the file's,
+  // ACCDB: metres); sections are in metres. A rigid's section is the rigid's,
+  // so at a flange only the declared size says what pipe it joins.
+  const toMetres = declaredLengthToSiFactor(String(sourceBundle?.geometry?.unit ?? ''));
   return structural.segmentBindings
     .filter((row) => row.elementId !== check.elementId && (row.startNodeId === node || row.endNodeId === node))
-    .flatMap((row) => [records.get(row.sourceFeatureId)?.fieldEvidence?.DIAMETER?.canonicalValue,
+    .flatMap((row) => [toMetres === null ? null : records.get(row.sourceFeatureId)?.fieldEvidence?.DIAMETER?.canonicalValue * toMetres,
       sections.get(row.analysisSectionSemanticHash)?.dimensions.outerDiameter])
     .some((value) => typeof value === 'number' && Math.abs(value - outerDiameter) <= SAME_SIZE * outerDiameter);
 }
