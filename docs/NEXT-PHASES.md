@@ -105,7 +105,12 @@ decision before work starts (listed at the end).
 ### P1.2 ACCDB specified displacements — M
 
 - InputXML `DISPLACEMENTS` are read (`inputxml-specified-displacement.js`);
-  ACCDB displacements are not.
+  ACCDB displacements are not. Since 2026-12-03 they are at least named:
+  `ACCDB_DISPLACEMENT_NOT_APPLIED` (CONDITIONAL) lists the elements, from
+  `DISP_PTR` / `NUMDISP` (`accdb-unread-features.js`). Reading them needs
+  `INPUT_DISPLMNT` in the model tables, which changes the ACCDB model identity
+  and the eleven-table contract its anti-drift check pins. The same applies
+  to ACCDB hangers (`INPUT_HANGERS`), the next ACCDB gap after this one.
 - Read the ACCDB displacement table in the ACCDB intake, mapped to the
   same prescribed-slot records. D1 moves with T1; vectors 2–9 are counted.
   Keep the same `sourceId` family.
@@ -113,7 +118,9 @@ decision before work starts (listed at the end).
   expressed as a zero displacement and reproduces the anchored solution
   exactly. A 5 mm D1 moves the node in OPE and not in W, as in the
   InputXML check.
-- Remove "ACCDB specified displacements" from `LFEA_ALPHA_LIMITATIONS`.
+- Remove "specified displacements" from the ACCDB line of
+  `LFEA_ALPHA_LIMITATIONS`, and the finding for a model whose displacements
+  are all read.
 
 ### P1.3 InputXML reducers inferred from a size change — M
 

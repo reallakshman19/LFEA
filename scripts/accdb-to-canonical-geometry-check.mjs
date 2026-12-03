@@ -102,18 +102,29 @@ assert.equal(node40Restraint.sourceTypeCode, '3', 'The raw ACCDB code is retaine
 assert.equal(node40Restraint.typeCode, '3', 'RES_TYPEID 3 corresponds to corrected type code 3 (two-way Y).');
 assert.equal(node40Restraint.typeLabel, 'Y');
 
-// A restraint kind with no evidenced correspondence must fail closed: an
-// omitted or misread support changes the load path and every reaction after
-// it. ACCDB 8/9 are GUI/LIM -- the reverse of InputXML's 8/9 -- so guessing
-// from the numbering is exactly what this must not do.
+// A restraint kind outside CAESAR's RESTRAINT_TYPES table, or one this tool
+// does not model, must fail closed: an omitted or misread support changes the
+// load path and every reaction after it. ACCDB 8/9 are GUI/LIM -- the reverse
+// of InputXML's 8/9 -- so guessing from the numbering is exactly what this
+// must not do. (ACCDB 4 is Z, read through CAESAR's own table since
+// 2026-12-03; scripts/lfea-accdb-generality-check.mjs covers every code.)
 const unmappedTables = buildAccdbFixtureTables();
-unmappedTables.INPUT_RESTRAINTS.rows[1] = { ...unmappedTables.INPUT_RESTRAINTS.rows[1], RES_TYPEID: 4 };
+unmappedTables.INPUT_RESTRAINTS.rows[1] = { ...unmappedTables.INPUT_RESTRAINTS.rows[1], RES_TYPEID: 99 };
 const unmappedGeometry = accdbTablesToCanonicalGeometry(unmappedTables, { source: 'accdb-fixture-check-unmapped-restraint' });
 assert.equal(unmappedGeometry.valid, false, 'An unmapped restraint type must not produce valid geometry.');
 assert.ok(
   unmappedGeometry.diagnostics.some((d) => d.severity === 'error'
-    && d.code === 'ACCDB_RESTRAINT_TYPE_UNMAPPED' && d.data?.resTypeId === 4),
-  'Expected ACCDB_RESTRAINT_TYPE_UNMAPPED for a restraint code with no evidence.',
+    && d.code === 'ACCDB_RESTRAINT_TYPE_UNMAPPED' && d.data?.resTypeId === 99),
+  "Expected ACCDB_RESTRAINT_TYPE_UNMAPPED for a restraint code outside CAESAR's table.",
+);
+const unsupportedTables = buildAccdbFixtureTables();
+unsupportedTables.INPUT_RESTRAINTS.rows[1] = { ...unsupportedTables.INPUT_RESTRAINTS.rows[1], RES_TYPEID: 10 };
+const unsupportedGeometry = accdbTablesToCanonicalGeometry(unsupportedTables, { source: 'accdb-fixture-check-unsupported-restraint' });
+assert.equal(unsupportedGeometry.valid, false, 'A snubber must not produce valid geometry.');
+assert.ok(
+  unsupportedGeometry.diagnostics.some((d) => d.severity === 'error'
+    && d.code === 'ACCDB_RESTRAINT_TYPE_NOT_SUPPORTED' && d.data?.sourceLabel === 'XSNB'),
+  "Expected ACCDB_RESTRAINT_TYPE_NOT_SUPPORTED naming CAESAR's XSNB for RES_TYPEID 10.",
 );
 assert.ok(
   geometry.diagnostics.some((d) => d.code === 'ACCDB_RESTRAINT_GAP_NOT_MODELED' && d.data?.nodeId === '40'),
@@ -148,8 +159,11 @@ for (const label of ['kg.cu.cm.', 'kg. / cu.cm.', 'KG/CU.CM.']) {
 
 // Unsupported density token must fail closed (an error diagnostic, and the
 // geometry marked invalid), not silently guess at an unconfirmed factor.
+// (This used "LB./CU.FT.", which CAESAR does write and which reads since
+// 2026-12-03; a token no units file writes keeps the guard. The fixture has
+// no CPDENS conversion factor to fall back to, as an old export would not.)
 const badTables = buildAccdbFixtureTables();
-badTables.INPUT_UNITS.rows[0] = { ...badTables.INPUT_UNITS.rows[0], PIPE_DENSITY: 'LB./CU.FT.' };
+badTables.INPUT_UNITS.rows[0] = { ...badTables.INPUT_UNITS.rows[0], PIPE_DENSITY: 'SLUG./CU.FT.' };
 const badGeometry = accdbTablesToCanonicalGeometry(badTables, { source: 'accdb-fixture-check-bad-density' });
 assert.equal(badGeometry.valid, false, 'An unsupported density token must not produce valid geometry.');
 assert.ok(

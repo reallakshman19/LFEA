@@ -211,7 +211,10 @@ assert.equal(accdbRestraintTypeCorrespondence(9).typeLabel, 'LIM',
 assert.equal(accdbRestraintTypeCorrespondence(8).typeLabel, 'GUI',
   'ACCDB 8 is GUI (InputXML 8 is LIM) -- the swap this correspondence exists to prevent.');
 assert.equal(accdbRestraintTypeCorrespondence(1).conditioningClass, 'ANCHOR');
-assert.equal(accdbRestraintTypeCorrespondence(4), null, 'An unevidenced code must not resolve.');
+assert.equal(accdbRestraintTypeCorrespondence(4).typeLabel, 'Z',
+  "ACCDB 4 is Z (InputXML 5), from CAESAR's own RESTRAINT_TYPES table.");
+assert.equal(accdbRestraintTypeCorrespondence(5), null, 'RX is a known kind this tool does not model: it must not resolve.');
+assert.equal(accdbRestraintTypeCorrespondence(99), null, "A code outside CAESAR's table must not resolve.");
 assert.equal(accdbRestraintTypeCorrespondence(null), null);
 
 // --- 4. Overrides -------------------------------------------------------
