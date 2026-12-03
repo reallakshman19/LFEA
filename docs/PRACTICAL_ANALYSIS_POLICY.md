@@ -141,6 +141,9 @@ BM4 InputXML, app defaults, default cases):
 | EXP, all compared ends | 113 | 39 | 84 | 2.4% (CAESAR/LFEA 1.000) |
 | EXP straight pipe, generic 1.17e-5 /K from 20 °C (before) | 98 | 2 | 4 | 13.5% low (CAESAR/LFEA 1.147) |
 | EXP straight pipe, chords (earlier), scaled to a CAESAR-like strain | 98 | 8 | 31 | 11.3% |
+| SUS straight pipe, reducers inferred (2026-12-03; 8 ends now reducer ends) | 103 | 99 | 103 | 0.02% |
+| EXP straight pipe, reducers inferred (2026-12-03) | 90 | 85 | 88 | 0.22% (CAESAR/LFEA 0.998) |
+| EXP, all 159 compared ends, before → now (2026-12-03) | 159 | 60 → 129 | 134 → 151 | 1.85% → 0.27% |
 
 Before 2026-11-27 the BM4 InputXML expansion check was compared with BM4_L's
 CASE 14 by mistake. BM4_L runs at 120 °C and BM4 at 325 °C, so that gave
@@ -631,6 +634,29 @@ bends are unchanged, so this is friction), and BM1's 48-49 I goes 79.3% →
 BM4 total vertical reaction moves from 0.187% to 0.055% of CAESAR's
 (`lfea-bm4-cii-output-comparison-check.mjs`): a cone weighs less than a
 large-end pipe. BM4_L (ACCDB) is unchanged.
+
+Expansion moved most (`lfea-b31-inputxml-caesar-comparison.mjs`, BM4 against
+CASE 21). As plain pipe the four reducers were too stiff, and that stiffness
+was most of the 2% residual left after the thermal strain was back-calculated:
+
+| BM4 vs CASE 21, before → now | Ends | Within 1% | Within 5% | Median |
+|---|---|---|---|---|
+| Straight pipe (the same 90 ends) | 90 | 38 → **85** | 76 → **88** | 1.93% → **0.22%** |
+| Bends | 43 | 21 → **28** | 39 → **40** | 1.07% → **0.30%** |
+| Reducer ends | 8 | 1 → 1 | 1 → **5** | 0.5–256% off → 0.6–12.6% |
+| All compared ends | 159 | 60 → **129** | 134 → **151** | 1.85% → **0.27%** |
+
+The reducer ends all read low against CASE 21: 22000-22010 and 22100-22110
+about 4.4%, 20280-20290 9.7%, 20220-20230 J 12.6% (its wall). Their sustained
+ends match within 0.6%, but that need not test the reducer SIF (sustained uses
+`0.75i`, floored at 1), so the gap is either the B31J reducer `i` or the
+thermal moment at those ends; not separated yet. BM4_L shows the same sign
+and size on its reducer SIFs (CAESAR's unpublished default for r2/L2 = 0). A few
+straight ends moved the other way, all small stresses: 21740-21780 J 0.9% →
+1.3% (8 MPa), 21720-21730 I 6.4% → 7.4% (1.9 MPa).
+
+The comparison's non-bend expansion assertion had been swallowed into a
+comment since 2026-11-28; it is restored, at the new marks.
 
 Also fixed on the way: the B31 check's "does an element at this end have
 this size" test, and the reducer's joining-wall fallback, read an InputXML
