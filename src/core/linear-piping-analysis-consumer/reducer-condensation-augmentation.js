@@ -6,6 +6,7 @@ import {
   sealReducerCondensationRequest,
 } from '../linear-fea-reducer-condensation/index.js';
 import { computeFrameElementSemanticHash, requireFrameElement } from '../linear-fea-frame-element/index.js';
+import { closedEndPressureAxialStrain } from '../linear-fea-frame-element/frame-element.js';
 import {
   applyOffsetToLoad,
   applyOffsetToStiffness,
@@ -33,34 +34,39 @@ import { INPUTXML_GRAVITY_ACCELERATION } from './inputxml-linear-preparation-pro
  */
 const CODE = 'REDUCER_AUGMENTATION_INVALID';
 
+export const REDUCER_PRESSURE_STRAIN_CONVENTION_ID =
+  'CLOSED_END_PRESSURE_AXIAL_STRAIN_TEN_CYLINDER_MIDPOINT_V1';
+
 /**
- * An explicit engineering-authority boundary for a tapered reducer under
- * pressure. The candidate ten-cylinder request only carries thermal initial
- * strain; it has no pressure input or qualified axial-pressure section rule.
- * Replacing an existing pressure+thermal vector with its thermal-only result
- * would silently delete a physical pressure load while leaving a sealed frame.
+ * Closed-end pressure elongation of the ten midpoint cylinders.
+ *
+ * The prismatic frame carries one closed-end strain from its From section. A
+ * tapered reducer is replaced by ten cylinders, so each cylinder grows by its
+ * own closed-end strain and the condensed element must carry their SUM -- a
+ * thermal-only condensed vector would silently delete the pressure load.
+ * Condensing per-cylinder initial-strain vectors of a series bar reduces
+ * exactly to N = k_axial * sum(L_i * e_i) at the two ends (shown to 2e-8 by
+ * compileTenCylinderAxialPressureHypothesis), so that closed form is used here.
+ *
+ * Labelled default, NOT ENGINEER-REVIEWED: the conical inner-wall traction is
+ * not resolved; each station is treated as a straight closed-end cylinder.
+ * Qualified only by whole-model BM4_L CAESAR II parity (W+P and operating).
  */
-export function requireReducerAxialPressureBasis(frame, reducerId) {
+export function reducerPressureFreeExtension(frame, segments, material, reducerId) {
   const pressure = frame?.pressure ?? null;
-  if (pressure?.axialThrustApplied === true && pressure.axialStrain !== 0) {
-    failLinearPipingAnalysis(
-      `Reducer ${reducerId} cannot replace its pressure axial initial strain with a thermal-only ten-cylinder condensed vector.`,
-      'REDUCER_TAPERED_AXIAL_PRESSURE_BASIS_UNQUALIFIED',
-      {
-        reducerId,
-        pressurePrimitiveId: pressure.primitiveId,
-        pressureAxialStrain: pressure.axialStrain,
-        missingAuthority: 'TAPER_AWARE_AXIAL_PRESSURE_INITIAL_STRAIN_CONDENSATION',
-      },
-    );
-  }
+  if (pressure?.axialThrustApplied !== true || pressure.pressure === 0) return 0;
+  return segments.reduce((sum, segment) => sum + segment.length * closedEndPressureAxialStrain({
+    pressure: pressure.pressure,
+    outerDiameter: segment.section.outerDiameter,
+    innerDiameter: segment.section.innerDiameter,
+    poissonRatio: material.poissonRatio,
+    elasticModulus: material.elasticModulus,
+    elementId: reducerId,
+  }), 0);
 }
 
 export function augmentFrameElementReducer(input) {
   const accepted = requireFrameElement(input.frameElement);
-  // The pressure authority check precedes both condenser evaluation and the
-  // re-sealing of any local/global matrix. No partial candidate escapes.
-  requireReducerAxialPressureBasis(accepted, input.reducerId);
   const { reducer, section, material, gravityDirectionLocal, thermal, gravity, sourceEvidence } = input;
 
   const request = sealReducerCondensationRequest({
@@ -96,6 +102,12 @@ export function augmentFrameElementReducer(input) {
   const localStiffness = cleanVector([...authority.condensed.localStiffness]);
   const equivalentLocal = cleanVector([...authority.condensed.gravityLocalVector]);
   const initialStrainLocal = cleanVector([...authority.condensed.thermalInitialStrainLocalVector]);
+  const pressureExtension = reducerPressureFreeExtension(accepted, authority.segments, material, input.reducerId);
+  if (pressureExtension !== 0) {
+    const axialForce = localStiffness[0] * pressureExtension;
+    initialStrainLocal[0] -= axialForce;
+    initialStrainLocal[6] += axialForce;
+  }
   // The solver assembles GLOBAL contributions, not localStiffness. A previous
   // revision replaced only the three LOCAL arrays and re-sealed their hash,
   // leaving the *prismatic* global stiffness/load arrays in the solver. That
@@ -126,6 +138,15 @@ export function augmentFrameElementReducer(input) {
     initialStrainLoadVector: {
       local: initialStrainLocal,
       global: initialStrainGlobal,
+    },
+    pressure: accepted.pressure === null ? null : {
+      ...accepted.pressure,
+      axialStrain: accepted.pressure.axialThrustApplied === true
+        ? pressureExtension / accepted.geometry.length : accepted.pressure.axialStrain,
+      freeExtension: accepted.pressure.axialThrustApplied === true
+        ? pressureExtension : accepted.pressure.freeExtension,
+      strainConvention: accepted.pressure.axialThrustApplied === true
+        ? REDUCER_PRESSURE_STRAIN_CONVENTION_ID : accepted.pressure.strainConvention,
     },
     semanticHash: '',
   };

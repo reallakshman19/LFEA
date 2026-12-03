@@ -16,30 +16,23 @@ export const PRODUCTION_CAPABILITY_PROFILE = Object.freeze({
   bendExactMechanics: true,
   teeExactMechanics: true,
   /*
-   * Stays false, now measured on a base that agrees with it.
+   * On since 2026-12-03, on whole-model BM4_L parity.
    *
-   * The ten-cylinder condensation is implemented, wired and authorized (see
-   * reducer-condensation-augmentation.js and reducer-production-authorization.js).
-   * It was first suspected of failing only because production straight pipe was
-   * Euler-Bernoulli while the condensation is Timoshenko (kappa = 0.5), putting
-   * a beam-theory discontinuity at exactly the reducer elements.
+   * The ten-cylinder condensation (reducer-condensation-augmentation.js,
+   * reducer-production-authorization.js) once cost 1.5-2.1 points of parity on
+   * every case, so it stayed off. Since then the base it is measured on has
+   * caught up (Timoshenko pipe, Bourdon, two-way +Y restraint, CAESAR thermal
+   * strain). Measured on that base, with the pressure elongation carried
+   * cylinder by cylinder rather than deleted, it is now the largest single win:
    *
-   * Production is now Timoshenko throughout, which removed that discontinuity
-   * -- and did NOT rescue the promotion. On the matched base, enabling reducers
-   * still costs parity on every BM4_L case:
+   *   L2  96.76 -> 99.79   L6  95.82 -> 99.22   L5  93.00 -> 99.58
    *
-   *   L2  88.87 -> 86.94   (-1.93)
-   *   L5  83.75 -> 81.61   (-2.14)
-   *   L6  73.93 -> 72.47   (-1.46)
-   *
-   * So the treatment is independently wrong for this model, not merely
-   * inconsistent with its surroundings. The favourable benchmark reading
-   * (1.74% vs 7.59%) measured reducer-local end actions inside the benchmark
-   * harness and does not survive whole-model parity. Closing this needs the S4
-   * controlled runs the authorization record already says it does not close --
-   * particularly which station each cylinder samples.
+   * and the median error falls to about 0.1% on all three. Still labelled
+   * UNQUALIFIED_SAMPLING_REDUCER_TEN_CYLINDER_MIDPOINT: the midpoint stations
+   * and the straight-cylinder pressure strain are qualified by that parity,
+   * not by a source rule. See docs/PRACTICAL_ANALYSIS_POLICY.md.
    */
-  reducerExactMechanics: false,
+  reducerExactMechanics: true,
   pressureStiffening: true,
   pressureAxialThrust: true,
   pressureBourdon: true,
