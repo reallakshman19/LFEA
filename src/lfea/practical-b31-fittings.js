@@ -220,8 +220,8 @@ export function lfeaB31EndFittings(preFlight) {
   }
 
   function reducerFactors(binding) {
-    const label = `reducer ${binding.startNodeId}-${binding.endNodeId}`;
     const raw = reducerRecord(records.get(binding.sourceFeatureId));
+    const label = `${raw?.inferred ? 'inferred ' : ''}reducer ${binding.startNodeId}-${binding.endNodeId}`;
     const own = section(binding);
     if (!raw || !own || !(raw.DIAMETER2 > 0) || typeof toMetres !== 'number') {
       return { endSections: null, note: `${label}: no usable reducer record, unity factors and own section` };
@@ -274,8 +274,8 @@ export function lfeaB31EndFittings(preFlight) {
   /** The pipe size a source element declares (a rigid's analysis section is the rigid's, not the pipe's). */
   function declaredSize(row) {
     const evidence = records.get(row.sourceFeatureId)?.fieldEvidence ?? {};
-    const outerDiameter = evidence.DIAMETER?.canonicalValue;
-    const wallThickness = evidence.WALL_THICK?.canonicalValue;
+    const scale = declaredLengthToSiFactor(String(sourceBundle?.geometry?.unit ?? '')); // InputXML: the file's unit; ACCDB: m
+    const [outerDiameter, wallThickness] = [evidence.DIAMETER, evidence.WALL_THICK].map((field) => field?.canonicalValue * scale);
     return outerDiameter > 0 && wallThickness > 0 ? { outerDiameter, wallThickness } : section(row);
   }
 
@@ -421,7 +421,7 @@ function reducerRecord(record) {
     const number = Number(feature.rawAttributes?.[name]);
     return Number.isFinite(number) && number > 0 ? number : 0;
   };
-  return { DIAMETER2: value('DIAMETER2'), THICKNESS2: value('THICKNESS2'), ALPHA: value('ALPHA'), R2: value('R2'), L2: value('L2') };
+  return { DIAMETER2: value('DIAMETER2'), THICKNESS2: value('THICKNESS2'), ALPHA: value('ALPHA'), R2: value('R2'), L2: value('L2'), inferred: feature.inferred === true };
 }
 
 /** CAESAR SIF TYPE per source node (declared types > 0 only). */

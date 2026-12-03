@@ -3,6 +3,7 @@ import { validateCanonicalGeometry } from '../validateCanonicalGeometry.js';
 import { attributeValue, findAnyElements, findElements, firstElement } from './inputxml-tag-scanner.js';
 import { checkDeclaredRadius, resolveBendArcCentre } from './inputxml-bend-arc.js';
 import { resolveInputXmlCornerBend } from './inputxml-bend-corner.js';
+import { resolveInputXmlReducers } from './inputxml-reducers.js';
 import {
   resolveRestraintTypeMutation,
   normalizeRestraintTypeMutationConfig,
@@ -42,6 +43,7 @@ export function inputXmlToCanonicalGeometry(xmlText, options = {}) {
     { ...options, unitSystem },
     diagnostics,
   );
+  resolveInputXmlReducers(edges, segments, diagnostics);
   const geometry = {
     schemaVersion: CANONICAL_GEOMETRY_SCHEMA_VERSION,
     nodes,

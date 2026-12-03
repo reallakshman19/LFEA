@@ -167,6 +167,7 @@
     "scripts/lfea-alpha-readiness-check.mjs",
     "scripts/lfea-saved-runs-check.mjs",
     "scripts/lfea-b31-sustained-caesar-comparison.mjs",
+    "scripts/lfea-inputxml-reducer-inference-check.mjs",
     "scripts/lfea-b31-expansion-caesar-comparison.mjs",
     "scripts/lfea-weldolet-caesar-backcalc-check.mjs",
     "scripts/lfea-bend-caesar-sif-check.mjs",

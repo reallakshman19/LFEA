@@ -124,6 +124,16 @@ decision before work starts (listed at the end).
 
 ### P1.3 InputXML reducers inferred from a size change — M
 
+**Done 2026-12-03** (`src/core/geometry/adapters/inputxml-reducers.js`,
+`scripts/lfea-inputxml-reducer-inference-check.mjs`). The rule finds exactly
+CAESAR's four BM4 reducers (and BM1's 20-30). 7 of the 8 BM4 reducer ends are
+within 1% of CASE 19. The eighth, 20220-20230 J, stays 20% low: CAESAR's
+reducer wall there (12.7 mm) is not in the InputXML. Other ends move a little
+because the reducers are now solved as ten cylinders: against CASE 19 the
+non-bend ends within 5% go 123 → 127 of 128. Evidence in
+`docs/PRACTICAL_ANALYSIS_POLICY.md`, "InputXML reducers inferred from a size
+change". The plan as written:
+
 - BM4's InputXML export drops CAESAR's reducer records. Its 4 reducer
   ends are checked as plain pipe; the worst is 22000-22010 J at 29.7%,
   where the BM4_L database version is 0.9%.

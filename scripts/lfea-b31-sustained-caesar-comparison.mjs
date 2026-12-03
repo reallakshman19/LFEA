@@ -124,14 +124,21 @@ const synthetic = (key) => /(^|-)(IX-S|ACCDB\.|IXP\.)/u.test(key.split(' ')[0]);
 assert.equal(bm1.others.checks, 18);
 assert.ok(bm1.unmapped.every(synthetic), `BM1 unmapped ends are all at synthetic arc nodes: ${bm1.unmapped}`);
 assert.equal(bm1.slpWithin0p1Pct, bm1.checks, 'BM1 pressure term equals CAESAR SLP everywhere');
-assert.ok(bm1.others.within1Pct >= 10 && bm1.others.within5Pct >= 16 && bm1.others.maxPct <= 15, 'BM1 sustained stress tolerance');
+// Re-measured 2026-12-03 with BM1's 20-30 (273.05 to 323.85 mm, no reducer
+// record in the InputXML) solved as an inferred ten-cylinder reducer
+// (LFEA_REDUCER_INFERRED_FROM_SIZE_CHANGE; CAESAR's own hoop stress varies along
+// it): within 1% 12 -> 13, within 5% 16 -> 17, worst 10.5% (40-45 J). Marks raised.
+assert.ok(bm1.others.within1Pct >= 13 && bm1.others.within5Pct >= 17 && bm1.others.maxPct <= 10.5, 'BM1 sustained stress tolerance');
 // BM1 bends (2026-11-28): 12 ends at CAESAR nodes, 5 within 5%, worst 79.3%
 // (48-49 I). BM1's CAESAR output is B31.3-2018, whose sustained index is
 // 0.75 i (1.99 / 1.66); LFEA's practical profile is B31.3-2022 with B31J,
 // index = i (2.66 / 2.21; CAESAR's EXP SIFs are exactly these). At 48 LFEA's
 // moment is also about 2.8 times CAESAR's, next to 40-45, BM1's worst
 // straight end.
-assert.ok(bm1.bends.checks === 12 && bm1.bends.within5Pct >= 5 && bm1.bends.maxPct <= 79.3, 'BM1 bends');
+// Recorded worsening 2026-12-03, 79.3% -> 79.5% at 48-49 I: the inferred
+// reducer at 20-30 shifts the moments a little, and 48-49 I is the end whose
+// moment is already about 2.8 times CAESAR's (NEXT-PHASES P1.4).
+assert.ok(bm1.bends.checks === 12 && bm1.bends.within5Pct >= 5 && bm1.bends.maxPct <= 79.5, 'BM1 bends');
 
 const bm4 = compare('BM4', runtimeFor(inputXmlPreFlight('benchmarks/LFEA/BM4/InputXML_BM4.repaired.xml')),
   caesarXmlSustained('benchmarks/LFEA/BM4/Output_BM4.xml', 'CASE 17 (SUS)', 'CASE 19'));
@@ -162,16 +169,26 @@ const bm4 = compare('BM4', runtimeFor(inputXmlPreFlight('benchmarks/LFEA/BM4/Inp
 // (the solved B31J tee frame) and CAESAR's split nodes paired
 // (lfea-caesar-end-key.mjs): 20150-20160 now compares against CAESAR's
 // 20150-20161 / 20161-20160 rows, 126 -> 128 checks, within 5% 113 -> 115.
+// Re-measured 2026-12-03 with BM4's four unrecorded reducers inferred from
+// their size change and solved as ten cylinders: pressure term 124 -> 127,
+// within 5% 115 -> 118, worst 29.7% -> 20.2% (20220-20230 J, the one reducer
+// end whose own wall, CAESAR's 12.7 mm, the InputXML does not carry; it checks
+// at the 15.09 mm bend's). Within 1% stays 69: CASE 17 carries friction.
+// Against the friction-free CASE 19 the same run has 127 of 128 within 5%
+// (scripts/lfea-inputxml-reducer-inference-check.mjs).
 assert.equal(bm4.others.checks, 128);
 assert.deepEqual(bm4.unmapped.filter((key) => !synthetic(key)), []);
-assert.ok(bm4.others.slpWithin0p1Pct >= 124, 'BM4 pressure term equals CAESAR SLP except at the 4 unrecorded reducer ends');
-assert.ok(bm4.others.within1Pct >= 69 && bm4.others.within5Pct >= 115 && bm4.others.maxPct <= 29.7, 'BM4 sustained stress tolerance');
+assert.ok(bm4.others.slpWithin0p1Pct >= 127, 'BM4 pressure term equals CAESAR SLP except at 20220-20230 J (reducer wall not in the InputXML)');
+assert.ok(bm4.others.within1Pct >= 69 && bm4.others.within5Pct >= 118 && bm4.others.maxPct <= 20.2, 'BM4 sustained stress tolerance');
 // BM4 bends (2026-11-28): 44 ends at CAESAR nodes (the 20295 bend's lead
 // start and 21429 station on CAESAR's split rows), SIFs equal to CAESAR's
 // (B31.3-2022 output), 27 within 5%, worst 13.1%; CAESAR CASE 17 holds the
 // line by friction, which LFEA does not apply yet (BM4_L below is friction-free).
 assert.equal(bm4.bends.slpWithin0p1Pct, bm4.bends.checks);
-assert.ok(bm4.bends.checks === 44 && bm4.bends.within5Pct >= 27 && bm4.bends.maxPct <= 13.1, 'BM4 bends');
+// Recorded worsening 2026-12-03, 13.1% -> 13.2%, with the inferred reducers:
+// against the friction-free CASE 19 the BM4 bends are unchanged (41 within 1%,
+// all 44 within 5%, worst 1.7%), so the 0.1 point is CASE 17's friction.
+assert.ok(bm4.bends.checks === 44 && bm4.bends.within5Pct >= 27 && bm4.bends.maxPct <= 13.2, 'BM4 bends');
 
 if (existsSync(BM4L_ACCDB)) {
   const MDBReaderModule = await import('mdb-reader');

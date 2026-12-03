@@ -73,6 +73,8 @@ const SUGGESTED_ACTION = Object.freeze({
   ACCDB_FLANGE_CHECK_NOT_PERFORMED: 'Nothing changes in the results. Check flange leakage separately if it matters.',
   ACCDB_EXTRA_OPERATING_CONDITIONS_NOT_ANALYSED: 'If a condition other than T1/P1 governs (a hotter or colder case, a hydrotest), this run does not cover it. Put that condition in T1/P1 in the source model to check it here.',
   ACCDB_UNIT_FACTOR_FROM_FILE: 'Check that the converted values look right (a pipe diameter, a pressure). The factor is the one CAESAR itself uses, so a mistake here is unlikely.',
+  INPUTXML_REDUCER_INFERRED_FROM_SIZE_CHANGE: 'Accept if these elements are reducers in the model. The small-end wall is the next pipe’s; if the reducer’s own wall differs, the small-end stress is off by the wall ratio. Load the ACCDB export to use CAESAR’s reducer records instead.',
+  INPUTXML_SIZE_CHANGE_NOT_INFERRED: 'Nothing is blocked. If there is a reducer at one of these nodes, model it as its own short element in the source model, or load the ACCDB export.',
 
   // --- Notes: nothing to do ---
   ACCDB_BEND_ARC_GEOMETRY_RESOLVED: 'Nothing to do — the bend geometry was read successfully from the file.',

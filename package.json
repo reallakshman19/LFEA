@@ -34,7 +34,7 @@
     "check:lfea-b3.15": "node scripts/lfea-b3.15-bm1-inputxml-check.mjs",
     "check:lfea-b3.16": "node scripts/lfea-b3.16-inputxml-ground-truth-check.mjs",
     "check:lfea-b3.17": "node scripts/lfea-b3.17-bm1-code-stress-check.mjs",
-    "check:lfea-bm4-real-model": "node scripts/lfea-bm4-collinear-repair.mjs --check && node scripts/lfea-bm4-inputxml-preflight-check.mjs && node scripts/lfea-bm4-cii-output-comparison-check.mjs",
+    "check:lfea-bm4-real-model": "node scripts/lfea-bm4-collinear-repair.mjs --check && node scripts/lfea-bm4-inputxml-preflight-check.mjs && node scripts/lfea-bm4-cii-output-comparison-check.mjs && node scripts/lfea-inputxml-reducer-inference-check.mjs",
     "check:lfea-bm1-cii-comparison": "node scripts/lfea-bm1-cii-output-comparison-check.mjs",
     "check:lfea-b4.0": "node scripts/lfea-b4.0-code-engine-check.mjs && node scripts/lfea-b4.0-reviewer-check.mjs && node scripts/lfea-b4.0-source-guard.mjs",
     "check:lfea-b4.1": "node scripts/lfea-b4.1-code-engine-closed-form-check.mjs",
