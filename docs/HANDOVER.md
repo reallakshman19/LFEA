@@ -280,11 +280,18 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   - CAESAR-matched thermal strain exists for A106 B and A334 Gr 6 only.
   - Each check set covers one material.
 - Not read yet:
-  - ACCDB specified displacements;
+  - ACCDB hangers, specified displacements, uniform and wind loads, nozzle
+    flexibility, and T2–T9 / P2–P9 / hydrotest (each named on import, see
+    `accdb-unread-features.js`);
   - InputXML reducers (checked as plain pipe);
   - mitred bends (treated as smooth).
+- An ACCDB stops at import, with the reason, on an expansion joint, an
+  element offset, a connected-node support, a restraint kind the solver does
+  not model (snubber, rod, spring, rotation stop, bilinear), or a vertical
+  axis other than Y.
 - Compared with CAESAR on two real models only: BM1, and BM4 (as InputXML
-  and as the ACCDB file BM4_L).
+  and as the ACCDB file BM4_L). A second ACCDB, BM_CII (CAESAR 11.00,
+  outside the repo), runs end to end but is not compared with CAESAR.
 - The model itself is not saved across reloads (runs are).
 
 ## 11. How to add a feature (recipe)
@@ -324,7 +331,10 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
 - **A reload shows a beforeunload dialog** when there is unsaved work.
   The e2e accepts it.
 - **CAESAR conventions that bit before:**
-  - ACCDB restraint code 3 is two-way Y; 14 is +Y.
+  - ACCDB restraint codes are CAESAR's own RESTRAINT_TYPES table (1 ANC,
+    2 X, 3 Y, 4 Z, 8 GUI, 9 LIM, 13–18 ±X/±Y/±Z …), not InputXML's
+    numbering: code 3 is two-way Y, 14 is +Y, 4 is Z (InputXML 5).
+    `accdb-restraint-type-correspondence.js` reads them by label.
   - Tee and bend in-plane is local `my` on the solved component frame, not
     the structural chord axes.
   - CAESAR EXP = OPE − SUS.

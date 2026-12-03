@@ -2,10 +2,12 @@ import { CANONICAL_GEOMETRY_SCHEMA_VERSION } from '../geometryTypes.js';
 import {
   ACCDB_RESTRAINT_TYPE_CODES_WITH_EVIDENCE,
   accdbRestraintTypeCorrespondence,
+  accdbRestraintTypeSourceLabel,
 } from './accdb-restraint-type-correspondence.js';
+import { diagnoseAccdbUnreadFeatures } from './accdb-unread-features.js';
 import { validateCanonicalGeometry } from '../validateCanonicalGeometry.js';
 import { checkDeclaredRadius, resolveBendArcCentre } from './inputxml-bend-arc.js';
-import { convertCaesarValue, temperatureToKelvin } from '../../fea-benchmarks/caesar-accdb-units.js';
+import { resolveAccdbUnitSystem } from './accdb-unit-system.js';
 import { add, dot, norm, scale, subtract } from '../../shared-analysis-contract/vector3.js';
 
 /**
@@ -201,6 +203,10 @@ export function accdbTablesToCanonicalGeometry(tables, options = {}) {
     }
   }
 
+  // Last, so the rows above keep their order: what the model declares but this
+  // adapter does not read (hangers, expansion joints, extra conditions, ...).
+  diagnoseAccdbUnreadFeatures(tables, diagnostics);
+
   const geometry = {
     schemaVersion: CANONICAL_GEOMETRY_SCHEMA_VERSION,
     nodes,
@@ -237,53 +243,6 @@ const MODEL_TABLE_NAMES = Object.freeze([
 function requireModelTables(tables) {
   const missing = MODEL_TABLE_NAMES.filter((name) => !tables?.[name] || !Array.isArray(tables[name].rows));
   if (missing.length > 0) throw new TypeError(`accdbTablesToCanonicalGeometry requires tables: ${missing.join(', ')}.`);
-}
-
-function resolveAccdbUnitSystem(unitsRows, diagnostics) {
-  if (unitsRows.length !== 1) throw new TypeError(`INPUT_UNITS must declare exactly one row; found ${unitsRows.length}.`);
-  const declared = unitsRows[0];
-  return {
-    declared: {
-      length: declared.LENGTH, force: declared.FORCE, moment: declared.MOMENT_IN,
-      stress: declared.STRESS, temp: declared.TEMP, pressure: declared.PRESSURE,
-      emodulus: declared.EMODULUS, pipeDensity: declared.PIPE_DENSITY,
-      insulDensity: declared.INSUL_DENSITY, fluidDensity: declared.FLUID_DENSITY,
-    },
-    length: dimensionConverter('LENGTH', declared.LENGTH, diagnostics),
-    force: dimensionConverter('FORCE', declared.FORCE, diagnostics),
-    moment: dimensionConverter('MOMENT', declared.MOMENT_IN, diagnostics),
-    stress: dimensionConverter('STRESS', declared.STRESS, diagnostics),
-    emodulus: dimensionConverter('STRESS', declared.EMODULUS, diagnostics),
-    pressure: dimensionConverter('STRESS', declared.PRESSURE, diagnostics),
-    pipeDensity: dimensionConverter('DENSITY', declared.PIPE_DENSITY, diagnostics),
-    insulDensity: dimensionConverter('DENSITY', declared.INSUL_DENSITY, diagnostics),
-    fluidDensity: dimensionConverter('DENSITY', declared.FLUID_DENSITY, diagnostics),
-    temp: (rawValue) => temperatureToKelvin(rawValue, declared.TEMP),
-  };
-}
-
-/**
- * Resolve one dimension's converter once (INPUT_UNITS is a single model-wide
- * row), recording exactly one diagnostic for an unsupported token rather
- * than one per element/field that touches it.
- */
-function dimensionConverter(dimension, rawUnit, diagnostics) {
-  let warned = false;
-  return (rawValue) => {
-    try {
-      return convertCaesarValue(rawValue, rawUnit, dimension).value;
-    } catch (error) {
-      if (!warned) {
-        warned = true;
-        addDiagnostic(
-          diagnostics, 'error', 'ACCDB_UNIT_TOKEN_UNSUPPORTED',
-          error instanceof Error ? error.message : String(error),
-          { dimension, rawUnit },
-        );
-      }
-      return null;
-    }
-  };
 }
 
 function convertOrNull(value, converter, quantity, diagnostics, sourceElementId, label) {
@@ -572,15 +531,25 @@ function attachAccdbRestraint(node, row, diagnostics) {
     addDiagnostic(diagnostics, 'warn', 'ACCDB_RESTRAINT_FRICTION_NOT_MODELED', `Restraint at node ${node.id} declares a friction coefficient; retained as evidence, not modeled by geometry ingestion.`, { nodeId: node.id, frictionCoefficient });
   }
   if (correspondence === null) {
-    // An unrecognized restraint kind is not a detail to carry as evidence and
-    // move past: an omitted or misread support changes the load path and every
-    // reaction downstream of it. Fail closed and say which code needs
-    // evidence.
-    addDiagnostic(
-      diagnostics, 'error', 'ACCDB_RESTRAINT_TYPE_UNMAPPED',
-      `Restraint at node ${node.id} declares RES_TYPEID ${String(type)}, which has no evidenced correspondence to a CAESAR restraint type. Add it from a paired export rather than assuming the InputXML numbering.`,
-      { nodeId: node.id, resTypeId: type, codesWithEvidence: ACCDB_RESTRAINT_TYPE_CODES_WITH_EVIDENCE },
-    );
+    // An unrecognized or unmodelled restraint kind is not a detail to carry as
+    // evidence and move past: an omitted or misread support changes the load
+    // path and every reaction downstream of it. Fail closed, and say whether
+    // the code is a known CAESAR kind this tool does not model or a code
+    // outside CAESAR's table altogether.
+    const sourceLabel = accdbRestraintTypeSourceLabel(type);
+    if (sourceLabel !== null) {
+      addDiagnostic(
+        diagnostics, 'error', 'ACCDB_RESTRAINT_TYPE_NOT_SUPPORTED',
+        `Restraint at node ${node.id} is CAESAR type ${sourceLabel} (RES_TYPEID ${String(type)}). This tool models anchors, X/Y/Z, guides, limit stops and one-way X/Y/Z supports only, so the model stops here rather than drop or change this support.`,
+        { nodeId: node.id, resTypeId: type, sourceLabel, codesWithEvidence: ACCDB_RESTRAINT_TYPE_CODES_WITH_EVIDENCE },
+      );
+    } else {
+      addDiagnostic(
+        diagnostics, 'error', 'ACCDB_RESTRAINT_TYPE_UNMAPPED',
+        `Restraint at node ${node.id} declares RES_TYPEID ${String(type)}, which is outside CAESAR's restraint type table (1-62). It is not assumed to be anything.`,
+        { nodeId: node.id, resTypeId: type, codesWithEvidence: ACCDB_RESTRAINT_TYPE_CODES_WITH_EVIDENCE },
+      );
+    }
     if (node.restraint === 'FREE') node.restraint = 'UNKNOWN';
     return;
   }

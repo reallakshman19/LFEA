@@ -22,6 +22,11 @@ const FORCE_UNITS = Object.freeze({
   LB: Object.freeze({ factor: 4.4482216152605, unit: 'N' }),
   LBF: Object.freeze({ factor: 4.4482216152605, unit: 'N' }),
   KIP: Object.freeze({ factor: 4448.2216152605, unit: 'N' }),
+  KIPS: Object.freeze({ factor: 4448.2216152605, unit: 'N' }),
+  // CAESAR's metric (MKS) unit files write kilogram-force as "kg.", in the
+  // force column only; a mass column never reaches this table.
+  KG: Object.freeze({ factor: 9.80665, unit: 'N' }),
+  KGF: Object.freeze({ factor: 9.80665, unit: 'N' }),
 });
 
 const MOMENT_UNITS = Object.freeze({
@@ -29,6 +34,9 @@ const MOMENT_UNITS = Object.freeze({
   'N-M': Object.freeze({ factor: 1, unit: 'N*m' }),
   'KN.M': Object.freeze({ factor: 1e3, unit: 'N*m' }),
   'KN-M': Object.freeze({ factor: 1e3, unit: 'N*m' }),
+  'N.MM': Object.freeze({ factor: 1e-3, unit: 'N*m' }),
+  'KG.M': Object.freeze({ factor: 9.80665, unit: 'N*m' }),
+  'KGF.M': Object.freeze({ factor: 9.80665, unit: 'N*m' }),
   'LB.IN': Object.freeze({ factor: 0.1129848290276167, unit: 'N*m' }),
   'IN.LB': Object.freeze({ factor: 0.1129848290276167, unit: 'N*m' }),
   'LBF.IN': Object.freeze({ factor: 0.1129848290276167, unit: 'N*m' }),
@@ -47,6 +55,7 @@ const STRESS_UNITS = Object.freeze({
   KPA: Object.freeze({ factor: 1e3, unit: 'Pa' }),
   MPA: Object.freeze({ factor: 1e6, unit: 'Pa' }),
   BAR: Object.freeze({ factor: 1e5, unit: 'Pa' }),
+  'KG/SQCM': Object.freeze({ factor: 98066.5, unit: 'Pa' }),
   PSI: Object.freeze({ factor: 6894.757293168, unit: 'Pa' }),
   KSI: Object.freeze({ factor: 6894757.293168, unit: 'Pa' }),
 });
@@ -66,6 +75,8 @@ const DENSITY_UNITS = Object.freeze({
   'KG/CUCM': Object.freeze({ factor: 1e6, unit: 'kg/m^3' }),
   'KG/M3': Object.freeze({ factor: 1, unit: 'kg/m^3' }),
   'LB/CUIN': Object.freeze({ factor: 27679.9047102, unit: 'kg/m^3' }),
+  'LB/CUFT': Object.freeze({ factor: 16.018463373960138, unit: 'kg/m^3' }),
+  'G/CUCM': Object.freeze({ factor: 1e3, unit: 'kg/m^3' }),
 });
 
 const UNIT_MAPS = Object.freeze({
@@ -120,7 +131,16 @@ export function normalizeCaesarUnitToken(rawUnit) {
     // these patterns, so folding them here is safe for every dimension.
     .replace(/^KG\.?[/.]?CU\.?CM$/u, 'KG/CUCM')
     .replace(/^KG\.?[/.]?M\^?3$/u, 'KG/M3')
-    .replace(/^LBS?\.?[/.]?CU\.?IN$/u, 'LB/CUIN');
+    .replace(/^KG\.?[/.]?CU\.?M$/u, 'KG/M3')
+    .replace(/^LBS?\.?[/.]?CU\.?IN$/u, 'LB/CUIN')
+    .replace(/^LBS?\.?[/.]?CU\.?FT$/u, 'LB/CUFT')
+    .replace(/^G\.?[/.]?CU\.?CM$/u, 'G/CUCM')
+    // Stress and pressure written as force per area, the way CAESAR's own
+    // unit files spell them: "lb./sq.in.", "N./sq.mm.", "kg./sq.cm.".
+    .replace(/^LBS?\.?[/.]?SQ\.?IN$/u, 'PSI')
+    .replace(/^N\.?[/.]?SQ\.?MM$/u, 'MPA')
+    .replace(/^N\.?[/.]?SQ\.?M$/u, 'PA')
+    .replace(/^KGF?\.?[/.]?SQ\.?CM$/u, 'KG/SQCM');
   if (!compact) throw new TypeError('CAESAR unit is required.');
   return compact;
 }

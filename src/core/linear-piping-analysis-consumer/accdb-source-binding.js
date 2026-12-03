@@ -4,7 +4,7 @@ import {
   childFeatureRecords,
 } from './accdb-source-child-features.js';
 import { INPUTXML_MODEL_HEALTH_SOURCE_SCHEMA } from '../geometry/adapters/inputxml-model-health-source.js';
-import { convertCaesarValue } from '../fea-benchmarks/caesar-accdb-units.js';
+import { accdbLengthToMetres } from '../geometry/adapters/accdb-unit-system.js';
 
 /**
  * Wrap ACCDB-derived canonical geometry in the same
@@ -40,7 +40,10 @@ export function parseAccdbModelHealthSource(tables, options) {
   const sifsByNode = groupByNode(tables.INPUT_SIFTEES.rows, 'NODE');
   const restraintsByNode = accdbRestraintsByNode(tables.INPUT_RESTRAINTS.rows, elementRows);
 
-  const lengthUnit = geometry.summary?.accdbUnits?.length ?? null;
+  // The same metres-per-unit the geometry adapter resolved (label, or the
+  // file's own conversion factor), so the closure check compares like with
+  // like whichever way the unit was read.
+  const lengthToMetres = accdbLengthToMetres(tables.INPUT_UNITS.rows[0]);
   const effectiveByField = new Map();
   const elementRecords = elementRows.map((row, sourceIndex) => {
     const sourceFeatureId = `PIPINGELEMENT[${sourceIndex}]`;
@@ -63,7 +66,7 @@ export function parseAccdbModelHealthSource(tables, options) {
       // with no unit conversion of its own) compares like with like. This
       // is a real, independent cross-check for ACCDB: node positions come
       // from INPUT_NODAL_COORDINATES, DELTA_X/Y/Z from a separate table.
-      rawDelta: rawDeltaFor(row, lengthUnit),
+      rawDelta: rawDeltaFor(row, lengthToMetres),
       rawAttributes: Object.freeze({ ...row }),
       childFeatures: Object.freeze(childFeatureRecords({
         sourceFeatureId, row, rigidsByPointer, reducersByPointer, restraintsByNode, sifsByNode,
@@ -211,23 +214,23 @@ function cleanNodeId(value) {
   return Number.isFinite(numeric) ? String(numeric) : text;
 }
 
-function rawDeltaFor(row, lengthUnit) {
+function rawDeltaFor(row, lengthToMetres) {
   return Object.freeze({
-    x: convertedDeltaAxis(row.DELTA_X, lengthUnit),
-    y: convertedDeltaAxis(row.DELTA_Y, lengthUnit),
-    z: convertedDeltaAxis(row.DELTA_Z, lengthUnit),
+    x: convertedDeltaAxis(row.DELTA_X, lengthToMetres),
+    y: convertedDeltaAxis(row.DELTA_Y, lengthToMetres),
+    z: convertedDeltaAxis(row.DELTA_Z, lengthToMetres),
   });
 }
 
-function convertedDeltaAxis(rawValue, lengthUnit) {
+function convertedDeltaAxis(rawValue, lengthToMetres) {
   // Sentinel/blank means "no declared offset on this axis" -- resolve to
   // zero before conversion, not after: converting the sentinel's raw
   // magnitude would land it far outside the closure check's own (much
   // tighter, InputXML-shaped) sentinel-detection tolerance.
   const numeric = numberOrNull(rawValue);
   if (numeric === null) return 0;
-  if (!lengthUnit) return null;
-  return convertCaesarValue(numeric, lengthUnit, 'LENGTH').value;
+  if (lengthToMetres === null) return null;
+  return numeric * lengthToMetres;
 }
 
 function sortedByElementId(rows) {

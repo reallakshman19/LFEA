@@ -1,0 +1,167 @@
+/**
+ * What a CAESAR II model declares that this tool does not read, said out loud.
+ *
+ * The ACCDB adapter turns pipe, bends, rigids, reducers, tees, restraints and
+ * weight, T1 and P1 into a model. A CAESAR model can carry more than that, and before
+ * this module the rest vanished without a word: a hanger, a specified
+ * displacement or a uniform load simply was not there, and the run looked
+ * complete. Every such feature now raises one finding per kind, naming the
+ * elements it sits on, so the gap is visible on the Source tab and in the
+ * pre-flight count.
+ *
+ * Most are disclosed omissions ('warn'): the run goes ahead without them,
+ * labelled ACCDB_UNREAD_FEATURE_OMITTED_V1 and NOT ENGINEER-REVIEWED, and the
+ * message says what that does to the results. Those that change the results
+ * of the cases that are run (hangers, displacements, uniform loads, nozzle
+ * flexibility) are CONDITIONAL: accepted like any other simplification before
+ * the run. Those that only mark the edge of what is run (wind, flange checks,
+ * conditions beyond T1/P1) are ADVISORY.
+ * Two stop the model instead ('error'), because no run without them describes
+ * the same piping system:
+ *
+ *   - an expansion joint, which the adapter would build as a length of solid
+ *     pipe, orders of magnitude stiffer than the bellows;
+ *   - a vertical axis other than +Y, since gravity here always acts along -Y.
+ *
+ * Only tables already in the eleven-table model contract are read: the
+ * pointer columns and the T/P fields of INPUT_BASIC_ELEMENT_DATA, and the
+ * feature counts and vertical axis of INPUT_CONTROL.
+ */
+export const ACCDB_UNREAD_FEATURE_LABELLED_DEFAULT = 'ACCDB_UNREAD_FEATURE_OMITTED_V1';
+const NOT_REVIEWED = 'NOT ENGINEER-REVIEWED (feature declared in the CAESAR model, not modelled here)';
+
+const SENTINEL = -1.01010000705719;
+const SENTINEL_TOLERANCE = 0.001;
+
+const POINTER_FEATURES = Object.freeze([
+  Object.freeze({
+    pointer: 'HGR_PTR', count: 'NOHGRS', severity: 'warn', disposition: 'CONDITIONAL', code: 'ACCDB_HANGER_NOT_MODELED', noun: 'spring hanger',
+    effect: 'The pipe is left unsupported at each hanger, so weight and operating results near them read as if the hanger were removed.',
+  }),
+  Object.freeze({
+    pointer: 'EXPJ_PTR', count: 'NUMEXPJNT', severity: 'error', code: 'ACCDB_EXPANSION_JOINT_NOT_SUPPORTED', noun: 'expansion joint',
+    effect: 'It would be built as solid pipe, far stiffer than the bellows, which changes every thermal result. The model stops here.',
+  }),
+  Object.freeze({
+    pointer: 'DISP_PTR', count: 'NUMDISP', severity: 'warn', disposition: 'CONDITIONAL', code: 'ACCDB_DISPLACEMENT_NOT_APPLIED', noun: 'specified displacement',
+    effect: 'Neither the movement nor the hold it implies is applied: those nodes are free in the directions CAESAR fixed or moved.',
+  }),
+  Object.freeze({
+    pointer: 'ULOAD_PTR', count: 'NUMUNFLOAD', severity: 'warn', disposition: 'CONDITIONAL', code: 'ACCDB_UNIFORM_LOAD_NOT_APPLIED', noun: 'uniform load',
+    effect: 'Only pipe, insulation and contents weight act on these elements; the extra distributed load is not applied.',
+  }),
+  Object.freeze({
+    pointer: 'WLOAD_PTR', count: 'NUMWIND', severity: 'warn', disposition: 'ADVISORY', code: 'ACCDB_WIND_LOAD_NOT_APPLIED', noun: 'wind load',
+    effect: 'No wind case is run here.',
+  }),
+  Object.freeze({
+    pointer: 'NOZ_PTR', count: 'NUMNOZ', severity: 'warn', disposition: 'CONDITIONAL', code: 'ACCDB_NOZZLE_FLEXIBILITY_NOT_MODELED', noun: 'nozzle flexibility',
+    effect: 'The nozzle connection is as stiff as whatever restraint the node carries, so nozzle loads read high and movements low.',
+  }),
+  Object.freeze({
+    pointer: 'FLANGE_PTR', count: 'NUMFLANGE', severity: 'warn', disposition: 'ADVISORY', code: 'ACCDB_FLANGE_CHECK_NOT_PERFORMED', noun: 'flange check',
+    effect: 'The flanges are modelled as the pipe or rigid they sit on; no flange leakage or stress check is made.',
+  }),
+]);
+
+/**
+ * Operating conditions the run never loads. Production cases use weight, T1
+ * and P1 only (generic-inputxml-solve-case.js); T2 and the hydrotest pressure
+ * are read into the geometry as evidence but no case applies them.
+ */
+const EXTRA_CONDITION_FIELDS = Object.freeze([
+  ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => `TEMP_EXP_C${n}`),
+  ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => `PRESSURE${n}`),
+  'HYDRO_PRESSURE',
+]);
+
+/** Append one diagnostic per unread feature kind to `diagnostics`. */
+export function diagnoseAccdbUnreadFeatures(tables, diagnostics) {
+  const elementRows = tables?.INPUT_BASIC_ELEMENT_DATA?.rows ?? [];
+  const control = tables?.INPUT_CONTROL?.rows?.[0] ?? null;
+  for (const feature of POINTER_FEATURES) {
+    const elementIds = elementRows
+      .filter((row) => positive(row[feature.pointer]))
+      .map((row) => String(row.ELEMENTID));
+    const declaredCount = control ? numberOrNull(control[feature.count]) : null;
+    if (elementIds.length === 0 && !(declaredCount > 0)) continue;
+    const count = Math.max(elementIds.length, declaredCount ?? 0);
+    push(diagnostics, feature.severity, feature.disposition, feature.code,
+      `The model declares ${count} ${feature.noun}(s)${elementIds.length > 0 ? ` on element(s) ${listed(elementIds)}` : ''}. ${feature.effect}`,
+      { sourceElementIds: elementIds, declaredCount, controlField: feature.count, pointerField: feature.pointer });
+  }
+  diagnoseExtraConditions(elementRows, diagnostics);
+  diagnoseVerticalAxis(control, diagnostics);
+  return diagnostics;
+}
+
+function diagnoseExtraConditions(elementRows, diagnostics) {
+  const fields = [];
+  for (const field of EXTRA_CONDITION_FIELDS) {
+    const rows = elementRows.filter((row) => nonzero(row[field]));
+    if (rows.length === 0) continue;
+    fields.push({
+      field,
+      elementCount: rows.length,
+      values: [...new Set(rows.map((row) => Number(row[field])))].sort((a, b) => a - b).slice(0, 6),
+    });
+  }
+  if (fields.length === 0) return;
+  const names = fields.map((entry) => `${shortName(entry.field)} (${entry.values.join(', ')})`);
+  push(diagnostics, 'warn', 'ADVISORY', 'ACCDB_EXTRA_OPERATING_CONDITIONS_NOT_ANALYSED',
+    `The model declares ${names.join('; ')}, in the file's own units. This tool runs weight, T1 and P1 only, so no case uses these conditions.`,
+    { fields });
+}
+
+function diagnoseVerticalAxis(control, diagnostics) {
+  if (!control) return;
+  const axis = ['VERT_I', 'VERT_J', 'VERT_K'].map((name) => numberOrNull(control[name]));
+  if (axis.every((value) => value === null)) return;
+  const [i, j, k] = axis.map((value) => value ?? 0);
+  if (i === 0 && j === 1 && k === 0) return;
+  push(diagnostics, 'error', null, 'ACCDB_VERTICAL_AXIS_NOT_SUPPORTED',
+    `The model's vertical axis is (${i}, ${j}, ${k}); this tool applies gravity along -Y only, so it would load the pipe sideways. The model stops here. Re-export with Y vertical.`,
+    { verticalAxis: { i, j, k } });
+}
+
+function push(diagnostics, severity, disposition, code, message, data) {
+  diagnostics.push({
+    severity,
+    // Stated, because pre-flight reads an adapter 'warn' with no disposition
+    // as PASS -- which would put these back out of sight.
+    ...(disposition ? { disposition } : {}),
+    code,
+    message,
+    data: {
+      ...data,
+      ...(severity === 'warn' ? { labelledDefault: ACCDB_UNREAD_FEATURE_LABELLED_DEFAULT, review: NOT_REVIEWED } : {}),
+    },
+  });
+}
+
+function shortName(field) {
+  if (field === 'HYDRO_PRESSURE') return 'hydrotest pressure';
+  if (field.startsWith('TEMP_EXP_C')) return `T${field.slice('TEMP_EXP_C'.length)}`;
+  return `P${field.slice('PRESSURE'.length)}`;
+}
+
+function listed(ids) {
+  return ids.length <= 8 ? ids.join(', ') : `${ids.slice(0, 8).join(', ')} and ${ids.length - 8} more`;
+}
+
+function numberOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  if (!Number.isFinite(number) || Math.abs(number - SENTINEL) < SENTINEL_TOLERANCE) return null;
+  return number;
+}
+
+function positive(value) {
+  const number = numberOrNull(value);
+  return number !== null && number > 0;
+}
+
+function nonzero(value) {
+  const number = numberOrNull(value);
+  return number !== null && number !== 0;
+}

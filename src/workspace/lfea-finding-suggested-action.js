@@ -19,6 +19,10 @@
 const SUGGESTED_ACTION = Object.freeze({
   // --- Blockers: the run cannot proceed until these are resolved ---
   ACCDB_RESTRAINT_TYPE_UNMAPPED: 'Identify this support type in the source model. It is deliberately not guessed at, because an assumed support changes every reaction downstream of it.',
+  ACCDB_RESTRAINT_TYPE_NOT_SUPPORTED: 'Replace this support in the source model with an anchor, X/Y/Z, guide, limit or one-way support if that is a fair model of it, then re-import. It is not swapped automatically, because a different support changes every reaction downstream of it.',
+  ACCDB_EXPANSION_JOINT_NOT_SUPPORTED: 'Analyse this line in a tool that models expansion joints, or remove the joint from the source model if it is not needed for the check you are making.',
+  ACCDB_VERTICAL_AXIS_NOT_SUPPORTED: 'Re-export the model from CAESAR with Y as the vertical axis.',
+  ACCDB_UNIT_LABEL_FACTOR_DISAGREE: 'Check the units file the model was saved with, correct the label or the factor, and re-export.',
   ACCDB_UNIT_DECLARATION_REQUIRED: 'Set the units in the source model to ones this tool recognises, then re-import.',
   ACCDB_UNIT_TOKEN_UNSUPPORTED: 'Set the units in the source model to ones this tool recognises, then re-import.',
   ACCDB_ELEMENT_OFFSET_NOT_SUPPORTED: 'Remove the end offset in the source model, or model it explicitly as a short element between two nodes.',
@@ -61,6 +65,14 @@ const SUGGESTED_ACTION = Object.freeze({
   ACCDB_SIF_TYPE_UNCLASSIFIED: 'Nothing is blocked. If you need a code stress check at this fitting, identify its type in the source model first.',
   MODEL_FEATURE_LIMITATION: 'Read the stated simplification and decide whether it affects the result you care about.',
   ACCDB_RESTRAINT_NODE_UNRESOLVED: 'This support is attached to a node no pipe uses, so it holds nothing. Check the node number in the source model.',
+  ACCDB_HANGER_NOT_MODELED: 'Weight and operating results near each hanger read as if it were removed: sag and stress there read high. Load the InputXML export of the same model instead: hangers there are carried, and ones CAESAR would size are designed here from a restrained-weight pass.',
+  ACCDB_DISPLACEMENT_NOT_APPLIED: 'Results at these nodes are not valid as they stand. If the displacement is a fixed point, model it as a restraint; if it is equipment growth, this run misses it.',
+  ACCDB_UNIFORM_LOAD_NOT_APPLIED: 'Sustained loads and stresses read low on these elements by the size of the missing load. Accept only if that load is small next to the pipe weight.',
+  ACCDB_WIND_LOAD_NOT_APPLIED: 'Nothing changes in the cases that are run. Check wind elsewhere if it governs.',
+  ACCDB_NOZZLE_FLEXIBILITY_NOT_MODELED: 'Nozzle loads read high and movements low, which is the conservative side for load checks. Accept for a first pass.',
+  ACCDB_FLANGE_CHECK_NOT_PERFORMED: 'Nothing changes in the results. Check flange leakage separately if it matters.',
+  ACCDB_EXTRA_OPERATING_CONDITIONS_NOT_ANALYSED: 'If a condition other than T1/P1 governs (a hotter or colder case, a hydrotest), this run does not cover it. Put that condition in T1/P1 in the source model to check it here.',
+  ACCDB_UNIT_FACTOR_FROM_FILE: 'Check that the converted values look right (a pipe diameter, a pressure). The factor is the one CAESAR itself uses, so a mistake here is unlikely.',
 
   // --- Notes: nothing to do ---
   ACCDB_BEND_ARC_GEOMETRY_RESOLVED: 'Nothing to do — the bend geometry was read successfully from the file.',

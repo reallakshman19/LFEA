@@ -16,6 +16,12 @@ instead:
   solve that fails its residual, equilibrium or energy gates.
 - Pre-flight `BLOCK` findings for physically invalid input. These cannot
   be authorized.
+- An ACCDB feature with no run that describes the same piping system: an
+  expansion joint (it would be built as solid pipe), an element offset, a
+  connected-node support, a restraint kind the solver does not model
+  (snubber, rotation stop, rod, bilinear "2" support, spring), or a vertical
+  axis other than +Y (gravity here acts along -Y). Each has its own finding
+  naming the element or node (see "ACCDB models other than BM4_L" below).
 
 ## What runs on a labelled basis instead
 
@@ -42,6 +48,8 @@ instead:
 | CAESAR specified displacements (InputXML `DISPLACEMENTS`, how a nozzle anchors a line) were not read at all, so a nozzle-anchored model solved as if free | Read (`inputxml-specified-displacement.js`): a DOF with a value in any vector is held in every case (a prescribed slot); vector 1 (D1) moves it in the temperature cases, CAESAR's W+D1+T1+P1 (`LFEA_SPECIFIED_DISPLACEMENT_D1_WITH_T1`); vectors 2–9 are counted, not applied; a DOF unset in every vector is free. Length in the model unit, rotation in degrees. A record on a node the model does not have is listed and ignored (`LFEA_DISPLACEMENT_NODE_ABSENT_IGNORED`). A DOF both displaced and restrained blocks. ACCDB displacement tables are not read yet. CI: BM4's anchor as an all-zero displacement reproduces the anchored solution exactly; D1 DZ = 5 mm moves the node 5 mm in WPT and not in W. | Pre-flight finding per record; load ledger "specified displacement". |
 | Thermal strain for carbon steel was a generic α = 1.17e-5 /K from 20 °C, which put BM4_L operating and expansion results 3.4% below CAESAR and BM4 (325 °C) 13.5% below | CAESAR's own strain, **back-calculated from CAESAR's output** (`scripts/lfea-caesar-thermal-strain-backcalc.mjs`; default in `src/workspace/lfea-thermal-default.js`, `LFEA_DEFAULT_THERMAL_CAESAR_BACKCALC`). In CAESAR's friction-free EXP case, weight and pressure cancel, so every straight element obeys stretch = εL + NL/(EA) whatever the supports did. ε per element comes from CAESAR's displacements and local axial force; the median per operating temperature is CAESAR's strain there. From 21 °C, A106 Grade B: **82 °C 0.00072931** (BM1, 1 span), **120 °C 0.00121097** (BM4_L: 44 spans, reproduces the independent 54-span record to 6e-8; BM1's 9 spans agree within 0.11%, its ambient being 21.1 °C), **325 °C 0.00406767** (BM4: 34 of 54 spans within 1e-6; the same 10 short elements stray in BM4 and BM4_L). Stored as the mean α from 21 °C (1.1956e-5, 1.2232e-5, 1.3381e-5 /K), read off linearly in temperature between the points and along the end slopes beyond them (`inputxml-thermal-default.js`); it extrapolates to 1.15e-5 at 20 °C. Used for A106 B (106) and A334 Gr 6 (360); other materials keep the generic project authority, and a model-interval authority, where given, still wins. Outside 82–325 °C it is an extrapolation. The CAESAR material database will replace it. CI (`lfea-caesar-thermal-strain-backcalc-check`) re-runs the back-calculation and holds every point to it. On app defaults: **BM4_L** expansion straight pipe 45/77 within 1%, 67/77 within 5% of CASE 14, median 0.34% (was 3.38% low); operating vs CASE 5 displacement ratio 0.999 (was 0.967), worst node 0.15 mm (was 0.42), 46/47 support loads within 5% (was 43). **BM4** expansion straight pipe 39/98 within 1%, 77/98 within 5% of CASE 21, median 2.0%, CAESAR/LFEA 0.998 (was 4/98 within 5%, 13.5% low); OPE vs CASE 20 displacement ratio 0.9994 (was 0.893), 25/30 supports within 5% (was 18), 29/30 counting lift-offs (was 22), all five gap closures where CAESAR has them (20030 DZ, 20390 DX, 21480 DX and DZ, 21640 DX). **BM1** (probe, not in CI) expansion displacement ratio 0.968 (was 0.937); the rest is CAESAR's friction at nodes 70 and 80. | Source facts, "Thermal basis": "N heated element(s) on the LFEA default (…): carbon-steel strain back-calculated from CAESAR output at 82, 120, 325 C, from 21 C, at T1 … C (… extrapolated); NOT ENGINEER-REVIEWED". |
 | Reducers ran as one uniform-section element at the large-end size (`GENERIC_APPROX_REDUCER_UNIFORM_SECTION`). The ten-cylinder condensation existed but stayed off, and a pressurized reducer would have been refused (`REDUCER_TAPERED_AXIAL_PRESSURE_BASIS_UNQUALIFIED`) rather than lose its pressure load | On by default since 2026-12-03 (`reducerExactMechanics`). Each reducer is ten midpoint-sampled cylinders condensed onto its two end nodes. Pressure elongation is carried cylinder by cylinder: each cylinder takes its own closed-end strain (1 − 2ν)·P·d²/(E·(D² − d²)), and the condensed element carries N = k_axial · Σ L_i·ε_i (`CLOSED_END_PRESSURE_AXIAL_STRAIN_TEN_CYLINDER_MIDPOINT_V1`, `reducer-condensation-augmentation.js`). NOT ENGINEER-REVIEWED: the conical wall's own pressure traction is not resolved. The basis is whole-model BM4_L parity (below), not a source rule. | Element limitation `UNQUALIFIED_SAMPLING_REDUCER_TEN_CYLINDER_MIDPOINT` on every reducer. |
+| ACCDB features the adapter does not read (hangers, specified displacements, uniform and wind loads, nozzle flexibility, flange checks, T2–T9, P2–P9, hydrotest pressure) disappeared without a word: the run looked complete | Each kind raises one named finding listing its elements (`src/core/geometry/adapters/accdb-unread-features.js`, `ACCDB_UNREAD_FEATURE_OMITTED_V1`, `NOT ENGINEER-REVIEWED (feature declared in the CAESAR model, not modelled here)`). CONDITIONAL where it changes the results of the cases that are run (hangers, displacements, uniform loads, nozzle flexibility); ADVISORY where it only marks the edge of what is run (wind, flange checks, conditions beyond T1/P1). The run goes ahead without the feature. | Pre-flight finding, e.g. "The model declares 1 spring hanger(s) on element(s) 22. The pipe is left unsupported at each hanger, …" |
+| ACCDB unit labels outside a short list (`lb./sq.in.`, `N./sq.mm.`, `kg./sq.cm.`, `kg.`, `kg.m.`, `kg./cu.m.`) stopped the import (`ACCDB_UNIT_TOKEN_UNSUPPORTED`) | CAESAR's own spellings are read (psi, MPa, kgf/cm², kgf, kgf·m, kg/m³, lb/ft³, g/cm³). A label still unknown is converted with the file's own factor from INPUT_UNITS (CLENGTH, CSTRESS, …: file units per inch, lbf, in·lbf, psi, lb/in³), `ACCDB_UNIT_FROM_FILE_CONVERSION_FACTOR_V1`, NOT ENGINEER-REVIEWED, CONDITIONAL (`src/core/geometry/adapters/accdb-unit-system.js`). Where the file gives both, they must agree to 0.1%; if not, nothing in that unit is converted and the model stops (`ACCDB_UNIT_LABEL_FACTOR_DISAGREE`). Temperature stays label-only (its factor has no offset). | Pre-flight finding: "… Converted with the file's own factor CSTRESS: 1 "…" = … SI, good to about five significant figures." |
 | Support friction (CAESAR `FRIC_COEF`) | **Not applied yet** (`GENERIC_APPROX_FRICTION_IGNORED`): supports slide freely. The record counts the friction coefficients not applied. | Same line: "N support friction coefficient(s) not applied: those supports slide freely." |
 
 Every assumed value stays in the sealed records (authority IDs, source IDs,
@@ -530,3 +538,50 @@ CAESAR "+Y" (one-way) support that lifts off reports zero, for example BM4
 node 20090. Before 2026-11-26 it was reported as two-way with about 290 N of
 uplift. To turn the iteration off, for example for comparison scripts, use
 `createLfeaNativeExecutionAuthority({ unilateralActiveSet: false })`.
+
+## ACCDB models other than BM4_L (2026-12-03)
+
+Until now the ACCDB adapter read BM4_L-shaped models only. Other models
+stopped on a restraint code or unit label it did not know, or ran with a
+hanger, a displacement or a uniform load silently missing. Three changes:
+
+- **Restraint types are read through CAESAR's own `RESTRAINT_TYPES` table**,
+  by label, never by number (`accdb-restraint-type-correspondence.js`). The
+  table (62 rows, 1 ANC … 62 −ZSNB) is identical in BM4_L (CAESAR 14.00) and
+  BM_CII (CAESAR 11.00). It is hard-coded because the model identity is the
+  eleven-table contract; `scripts/lfea-accdb-generality-check.mjs` re-reads
+  it from BM4_L on every run. Compiled: ANC, X, Y, Z, GUI, LIM and ±X/±Y/±Z,
+  exactly the set the restraint classifier accepts (the check ties the two).
+  ACCDB 4 is Z, InputXML 5; ACCDB 8/9 are GUI/LIM, InputXML 9/8. Any other
+  CAESAR kind stops with `ACCDB_RESTRAINT_TYPE_NOT_SUPPORTED` naming its
+  label; a code outside the table stops with `ACCDB_RESTRAINT_TYPE_UNMAPPED`.
+- **Unread features are named** (table above). Applied forces
+  (`ACCDB_FORCES_MOMENTS_PRESENT_NOT_COMPILED`) keep their existing note,
+  which points to the Load case step.
+- **Units**: CAESAR's spellings, then the file's own conversion factor (table
+  above).
+
+Evidence:
+
+- **BM4_L is unchanged.** A SHA-256 over every case's displacements and
+  reactions and every B31 stress is the same on main and on this change
+  (`f43811e9…`, 592 B31 checks). Its one new finding is ADVISORY: BM4_L
+  declares T2 = 85 °C, T3 = 5 °C and a hydrotest pressure, and no case here
+  runs them.
+- **BM4_L restated in kgf/cm²** (labels `kg.`, `kg.m.`, `kg./sq.cm.` with
+  matching factors, every value converted) gives bit-identical results.
+- **BM_CII** (CAESAR 11.00, 40 elements; ANC, X, Z, +Y, +Z, GUI, LIM and one
+  hanger; an external benchmark, not in this repository) stopped on X, Z and
+  +Z before. It now runs W, W+P and W+P+T as exported, with 236 B31 checks,
+  its hanger CONDITIONAL and its hydrotest pressure ADVISORY. **It is not
+  compared with CAESAR output.**
+- In-memory edits of BM4_L (`scripts/lfea-accdb-generality-check.mjs`): X, Z,
+  +X and −Y read; XSNB, RX, YSPR and code 99 stop; each unread feature raises
+  its finding with the element named and the stated disposition; Z vertical
+  and an expansion joint stop; an unknown stress label with a factor reads
+  within 1e-5 of the label value; a label that contradicts its factor stops.
+
+Not done yet: hangers (the InputXML export of the same model carries them,
+and hangers CAESAR would size are designed there), specified displacements,
+uniform and wind loads, expansion joints, element offsets, connected-node
+supports, Z-vertical models, and cases beyond T1/P1.

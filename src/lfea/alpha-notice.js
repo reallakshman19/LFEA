@@ -16,7 +16,8 @@ export const LFEA_ALPHA_LIMITATIONS = Object.freeze([
   'Support friction is not applied: supports slide freely.',
   'No occasional loads (wind, seismic). The code check covers sustained and expansion only.',
   'No material database: allowables are typed in as Sc and Sh. CAESAR-matched thermal strain exists for A106 B and A334 Gr 6 only, and each check uses one material.',
-  'Not read yet: ACCDB specified displacements, reducers in InputXML (checked as plain pipe), mitred bends (treated as smooth).',
+  'Not read yet: ACCDB hangers, specified displacements, uniform and wind loads, nozzle flexibility and conditions beyond T1/P1 (each is named on import); reducers in InputXML (checked as plain pipe); mitred bends (treated as smooth).',
+  'An ACCDB with an expansion joint, an element offset, a connected-node support, a snubber, rod, spring or rotation stop, or a vertical axis other than Y stops at import with the reason.',
   'Compared with CAESAR II on two real models so far (BM1, BM4 / BM4_L).',
   `Runs are saved in this browser (the last ${LFEA_SAVED_RUN_LIMIT}) and come back in History after a reload, as STALE until the model is re-imported and re-run. The imported model itself is not saved. Saved runs stay on this computer only; History has a Clear button.`,
 ]);
