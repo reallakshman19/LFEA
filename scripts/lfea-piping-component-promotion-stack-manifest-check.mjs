@@ -79,7 +79,10 @@ assert.deepEqual(blocked.get('S5')?.blockers, [
 
 assert.equal(PRODUCTION_CAPABILITY_PROFILE.bendExactMechanics, true);
 assert.equal(PRODUCTION_CAPABILITY_PROFILE.teeExactMechanics, true);
-assert.equal(PRODUCTION_CAPABILITY_PROFILE.reducerExactMechanics, false);
+// Like S5's pressure flags below, promoted on measured whole-model parity rather
+// than the stack's external evidence gate: ten-cylinder reducers with pressure
+// carried per cylinder lift BM4_L L2/L6/L5 to 99.79/99.22/99.58% (2026-12-03).
+assert.equal(PRODUCTION_CAPABILITY_PROFILE.reducerExactMechanics, true);
 // Bourdon is the largest single win measured so far: BM4_L's weight+pressure
 // median error falls 7.62% -> 1.31% and its pass rate rises 26 points, while
 // the weight-only case is byte-identical. It is an initial load, so it is

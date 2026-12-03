@@ -211,8 +211,10 @@ assert.deepEqual({
   pressureBourdon: true,
   pressureCodeStress: true,
 }, 'S6 must carry forward, not silently widen or revoke, the independently qualified pressure capability.');
-assert.equal(PRODUCTION_CAPABILITY_PROFILE.reducerExactMechanics, false,
-  'S6 must not widen the blocked S4 reducer capability.');
+// S4 reducers were promoted on their own whole-model parity (2026-12-03,
+// docs/PRACTICAL_ANALYSIS_POLICY.md), not by S6: S6 carries it forward.
+assert.equal(PRODUCTION_CAPABILITY_PROFILE.reducerExactMechanics, true,
+  'S6 must carry forward, not revoke, the parity-promoted S4 reducer capability.');
 
 console.log(JSON.stringify({
   check: 'lfea-s6-tee-production-authority',

@@ -210,7 +210,16 @@ if (existsSync(BM4L_ACCDB)) {
   assert.deepEqual(bm4l.unmapped.filter((key) => !synthetic(key)), [],
     'BM4_L: every end has a CAESAR row, besides synthetic arc nodes');
   assert.equal(bm4l.slpWithin0p1Pct, bm4l.checks, 'BM4_L pressure term equals CAESAR SLP everywhere');
-  assert.ok(bm4l.others.within1Pct >= 129 && bm4l.others.within5Pct === 138 && bm4l.others.maxPct <= 2.1, 'BM4_L sustained stress tolerance');
+  // Re-measured 2026-12-03 with ten-cylinder reducers in production and tee
+  // branch code points at the centreline junction: within 1% 129, all within
+  // 5%, worst 2.1% -> 3.7%. The worst is now reducer 22100-22110 I, 3.7% high:
+  // its moments match CAESAR's, its SIF does not (LFEA's labelled r2/L2
+  // defaults, 11.7% above CAESAR's undisclosed default; see the expansion
+  // comparison, where each reducer's stress ratio equals its SIF ratio). The
+  // branch end 20295-20296 I goes 1.8% -> 2.4% at the centreline, where its
+  // expansion stress goes from 7.9% low to 0.4%. Recorded in
+  // docs/PRACTICAL_ANALYSIS_POLICY.md.
+  assert.ok(bm4l.others.within1Pct >= 129 && bm4l.others.within5Pct === 138 && bm4l.others.maxPct <= 3.7, 'BM4_L sustained stress tolerance');
   assert.equal(bm4l.fittings.checks, 42);
   assert.equal(bm4l.fittings.within5Pct, 42, 'BM4_L: every reducer, tee and weldolet end within 5% of CAESAR');
   // Bends (2026-11-28), friction-free CASE 6: 40 ends at CAESAR nodes, 39

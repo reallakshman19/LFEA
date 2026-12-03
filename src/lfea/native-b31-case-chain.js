@@ -58,17 +58,18 @@ export function buildLfeaNativeB31CaseChains(
       throw lfeaNativeB31Error('LFEA_NATIVE_B31_ELEMENT_LEDGER_MISMATCH',
         `Case ${rawCase.caseId} element authority differs from the retained solve ledger.`);
     }
-    const codeRecovery = deriveCodeRecovery(
-      recovered.recovery,
-      preparation.structuralPreparation.compilation,
-      stationAuthority,
-      tolerance,
-    );
     const frameRows = [
       ...elements.frameElements,
       ...elements.pipingComponents.flatMap((component) =>
         component.elements.map((entry) => entry.frameElement)),
     ];
+    const codeRecovery = deriveCodeRecovery(
+      recovered.recovery,
+      preparation.structuralPreparation.compilation,
+      stationAuthority,
+      tolerance,
+      frameRows,
+    );
     return deepFreeze({
       caseId: rawCase.caseId,
       loadCase: physical.loadCase,
@@ -121,11 +122,35 @@ function requireCheckCaseCoverage(chains, checks) {
   }
 }
 
-function deriveCodeRecovery(baseRecoveryRecord, compilation, stationAuthority, tolerance) {
+/**
+ * B31.3 Fig. 319.4.4B takes a tee's branch moments at the intersection of the
+ * run and branch centrelines. A branch leg is solved with a rigid offset from
+ * that junction to the run surface, so its recovered LOCAL action sits at the
+ * surface. A code point names the junction node, so it uses the action at that
+ * node (offset moment transferred, as the GLOBAL record already is), rotated
+ * onto the element's own local axes. Ends without an offset are unchanged.
+ */
+function jointLocalActions(row, frame) {
+  const offsets = frame?.rigidOffsets ?? null;
+  if (offsets === null || (offsets.I === null && offsets.J === null)) return row.local;
+  const t = frame.transformation.matrix;
+  const rotate = (x, y, z) => [0, 1, 2].map((r) => t[r * 12] * x + t[r * 12 + 1] * y + t[r * 12 + 2] * z);
+  const atJoint = (end) => {
+    if (offsets[end] === null) return row.local[end];
+    const g = row.global[end];
+    const [fx, fy, fz] = rotate(g.fx, g.fy, g.fz);
+    const [mx, my, mz] = rotate(g.mx, g.my, g.mz);
+    return { fx, fy, fz, mx, my, mz };
+  };
+  return { I: atJoint('I'), J: atJoint('J') };
+}
+
+function deriveCodeRecovery(baseRecoveryRecord, compilation, stationAuthority, tolerance, frameRows) {
   const baseRecovery = requireResultRecovery(baseRecoveryRecord);
+  const frameById = new Map(frameRows.map((row) => [row.elementId, row]));
   const actionByElementId = new Map(baseRecovery.elementActions.map((row) => [
     row.elementId,
-    { local: row.local, global: row.global },
+    { local: jointLocalActions(row, frameById.get(row.elementId)), global: row.global },
   ]));
   const modelElementsById = new Map(compilation.model.elements.map((row) => [row.elementId, row]));
   const existingIds = new Set(baseRecovery.componentResultants.map((row) => row.componentId));

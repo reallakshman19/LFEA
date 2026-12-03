@@ -36,10 +36,10 @@ assert.deepEqual(productionAuthorizedPressureEffects(), {
 
 assert.equal(PRODUCTION_CAPABILITY_PROFILE.bendExactMechanics, true);
 assert.equal(PRODUCTION_CAPABILITY_PROFILE.teeExactMechanics, true);
-// False because it measures worse in production, not because it is unbuilt.
-// The mechanics are wired and authorized; the blocker is that production
-// straight pipe is Euler-Bernoulli and the condensation is Timoshenko.
-assert.equal(PRODUCTION_CAPABILITY_PROFILE.reducerExactMechanics, false);
+// On since 2026-12-03: on the current production base, with pressure elongation
+// carried cylinder by cylinder, it lifts BM4_L parity on every case (L2 96.76 ->
+// 99.79, L6 95.82 -> 99.22, L5 93.00 -> 99.58). Until then it measured worse.
+assert.equal(PRODUCTION_CAPABILITY_PROFILE.reducerExactMechanics, true);
 assert.equal(PRODUCTION_CAPABILITY_PROFILE.pressureStiffening, true);
 assert.equal(PRODUCTION_CAPABILITY_PROFILE.pressureAxialThrust, true);
 // Bourdon is the largest single win measured so far: BM4_L's weight+pressure
@@ -51,7 +51,7 @@ assert.equal(PRODUCTION_CAPABILITY_PROFILE.pressureCodeStress, true);
 
 assert.equal(productionComponentLimitation('BEND'), null);
 assert.equal(productionComponentLimitation('TEE'), null);
-assert.equal(productionComponentLimitation('REDUCER'), 'GENERIC_APPROX_REDUCER_UNIFORM_SECTION');
+assert.equal(productionComponentLimitation('REDUCER'), 'UNQUALIFIED_SAMPLING_REDUCER_TEN_CYLINDER_MIDPOINT');
 assert.equal(productionComponentLimitation('STRAIGHT_PIPE'), null);
 
 const unqualifiedBend = {

@@ -14,7 +14,8 @@
  * model under combined loads in one orientation: it can corroborate that the
  * implemented mathematics tracks CAESAR, and it cannot discriminate which rule
  * produced that agreement. Two different sampling rules could both land inside
- * tolerance here. `reducerExactMechanics` stays false on this evidence.
+ * tolerance here. This check alone did not turn `reducerExactMechanics` on;
+ * whole-model parity did (2026-12-03), under the UNQUALIFIED_SAMPLING label.
  *
  * WHAT IT DOES ASSERT
  * -------------------

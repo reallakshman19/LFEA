@@ -234,12 +234,16 @@ Main comparison scripts:
 `lfea-caesar-end-key.mjs` maps LFEA element ends to CAESAR rows.
 
 **Where accuracy stands (app defaults):**
-- **BM4_L:**
-  - Every sustained end is within 5%; 122/128 straight, reducer and tee
-    ends are within 1%.
-  - Expansion: median 1.1%; 137/156 ends are within 5%.
-  - Parity with CAESAR (share of values within 10%): L2 96.8%, L6 95.8%,
-    L5 93.0%.
+- **BM4_L** (friction-free; since 2026-12-03 reducers are ten cylinders in
+  production and tee branches are checked at the centreline):
+  - Parity with CAESAR (share of values within 10%): L2 99.79%, L6 99.22%,
+    L5 99.58%; median error about 0.1% on each.
+  - Sustained: all 178 ends within 5%, 168 within 1%, worst 3.7% (a reducer).
+  - Expansion: median 0.14%; 146/156 ends within 5%, 129 within 1%; straight
+    pipe 77/77 within 1%.
+  - What is left: reducer SIFs (CAESAR's default for r2/L2 when 0 is
+    unpublished; reducer stress = CAESAR's × LFEA/CAESAR SIF ratio, −10% to
+    +12%) and the two-leg tee at 20700 (P1.4).
 - **BM4 InputXML:**
   - Sustained against CASE 19: 100/111 straight-pipe ends within 1%.
   - Expansion straight pipe: median 2.0%.

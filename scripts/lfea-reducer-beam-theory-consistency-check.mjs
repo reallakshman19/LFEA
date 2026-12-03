@@ -13,10 +13,10 @@
  * discontinuity that first showed up as reducer elements 16, 67 and 75 blowing
  * up in the production parity harness while every other element was fine.
  *
- * Note what this does NOT establish: matching the formulations did not make the
- * ten-cylinder promotion pay off. Measured on a matched Timoshenko base it
- * still costs 1.5-2.1 points of parity, so reducerExactMechanics stays false
- * for a reason of its own. See production-capability-profile.js.
+ * Note what this does NOT establish: matching the formulations alone did not
+ * make the ten-cylinder promotion pay off (it still cost 1.5-2.1 points then).
+ * It paid off later, on a production base that had caught up, and has been on
+ * since 2026-12-03. See production-capability-profile.js.
  */
 import assert from 'node:assert';
 import {

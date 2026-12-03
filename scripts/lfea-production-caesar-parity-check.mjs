@@ -484,13 +484,18 @@ console.log(JSON.stringify({
   perCase,
 }, null, 2));
 
-// Pass marks (measured 2026-11-26, after ACCDB restraint code 3 became two-way
-// Y): share of compared values within 10% of CAESAR, per case and for node
-// displacements and support forces, and a ceiling on the median error.
+// Pass marks: share of compared values within 10% of CAESAR, per case and for
+// node displacements and support forces, and a ceiling on the median error.
+// Measured 2026-11-26 (after ACCDB restraint code 3 became two-way Y) at
+// L2 96.7 / 96.5 / 98.8 / 0.37, L6 95.8 / 96.5 / 100 / 0.36 and
+// L5 93.0 / 93.8 / 100 / 0.57. Raised 2026-12-03 with ten-cylinder reducers in
+// production, pressure elongation carried per cylinder (measured L2 99.79 /
+// 99.31 / 100 / 0.096, L6 99.22 / 99.66 / 100 / 0.096, L5 99.58 / 98.97 / 100 /
+// 0.082). What still fails is tiny in absolute terms (micrometres, ~10 N, ~0.1 N*m).
 const PASS_MARKS = Object.freeze({
-  L2: { passRatePercent: 96.7, displacement: 96.5, supportForce: 98.8, medianPercentError: 0.37 },
-  L6: { passRatePercent: 95.8, displacement: 96.5, supportForce: 100, medianPercentError: 0.36 },
-  L5: { passRatePercent: 93.0, displacement: 93.8, supportForce: 100, medianPercentError: 0.57 },
+  L2: { passRatePercent: 99.7, displacement: 99.3, supportForce: 100, medianPercentError: 0.10 },
+  L6: { passRatePercent: 99.2, displacement: 99.6, supportForce: 100, medianPercentError: 0.10 },
+  L5: { passRatePercent: 99.5, displacement: 98.9, supportForce: 100, medianPercentError: 0.09 },
 });
 for (const [caseId, marks] of Object.entries(PASS_MARKS)) {
   const measured = perCase.find((row) => row.caseId === caseId);

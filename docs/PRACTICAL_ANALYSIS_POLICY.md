@@ -41,6 +41,7 @@ instead:
 | A tee whose run legs were not collinear within 1 + cos θ ≤ 1e-9 (0.003°) blocked (`PIPING_COMPONENT_BRANCH_RUN_NOT_IDENTIFIED`); a real tee was 0.008° off | 1e-6, i.e. 0.08° (`LFEA_PRACTICAL_RUN_COLLINEARITY_V1`, `inputxml-production-branch-modifiers.js`). | Branch factor record. |
 | CAESAR specified displacements (InputXML `DISPLACEMENTS`, how a nozzle anchors a line) were not read at all, so a nozzle-anchored model solved as if free | Read (`inputxml-specified-displacement.js`): a DOF with a value in any vector is held in every case (a prescribed slot); vector 1 (D1) moves it in the temperature cases, CAESAR's W+D1+T1+P1 (`LFEA_SPECIFIED_DISPLACEMENT_D1_WITH_T1`); vectors 2–9 are counted, not applied; a DOF unset in every vector is free. Length in the model unit, rotation in degrees. A record on a node the model does not have is listed and ignored (`LFEA_DISPLACEMENT_NODE_ABSENT_IGNORED`). A DOF both displaced and restrained blocks. ACCDB displacement tables are not read yet. CI: BM4's anchor as an all-zero displacement reproduces the anchored solution exactly; D1 DZ = 5 mm moves the node 5 mm in WPT and not in W. | Pre-flight finding per record; load ledger "specified displacement". |
 | Thermal strain for carbon steel was a generic α = 1.17e-5 /K from 20 °C, which put BM4_L operating and expansion results 3.4% below CAESAR and BM4 (325 °C) 13.5% below | CAESAR's own strain, **back-calculated from CAESAR's output** (`scripts/lfea-caesar-thermal-strain-backcalc.mjs`; default in `src/workspace/lfea-thermal-default.js`, `LFEA_DEFAULT_THERMAL_CAESAR_BACKCALC`). In CAESAR's friction-free EXP case, weight and pressure cancel, so every straight element obeys stretch = εL + NL/(EA) whatever the supports did. ε per element comes from CAESAR's displacements and local axial force; the median per operating temperature is CAESAR's strain there. From 21 °C, A106 Grade B: **82 °C 0.00072931** (BM1, 1 span), **120 °C 0.00121097** (BM4_L: 44 spans, reproduces the independent 54-span record to 6e-8; BM1's 9 spans agree within 0.11%, its ambient being 21.1 °C), **325 °C 0.00406767** (BM4: 34 of 54 spans within 1e-6; the same 10 short elements stray in BM4 and BM4_L). Stored as the mean α from 21 °C (1.1956e-5, 1.2232e-5, 1.3381e-5 /K), read off linearly in temperature between the points and along the end slopes beyond them (`inputxml-thermal-default.js`); it extrapolates to 1.15e-5 at 20 °C. Used for A106 B (106) and A334 Gr 6 (360); other materials keep the generic project authority, and a model-interval authority, where given, still wins. Outside 82–325 °C it is an extrapolation. The CAESAR material database will replace it. CI (`lfea-caesar-thermal-strain-backcalc-check`) re-runs the back-calculation and holds every point to it. On app defaults: **BM4_L** expansion straight pipe 45/77 within 1%, 67/77 within 5% of CASE 14, median 0.34% (was 3.38% low); operating vs CASE 5 displacement ratio 0.999 (was 0.967), worst node 0.15 mm (was 0.42), 46/47 support loads within 5% (was 43). **BM4** expansion straight pipe 39/98 within 1%, 77/98 within 5% of CASE 21, median 2.0%, CAESAR/LFEA 0.998 (was 4/98 within 5%, 13.5% low); OPE vs CASE 20 displacement ratio 0.9994 (was 0.893), 25/30 supports within 5% (was 18), 29/30 counting lift-offs (was 22), all five gap closures where CAESAR has them (20030 DZ, 20390 DX, 21480 DX and DZ, 21640 DX). **BM1** (probe, not in CI) expansion displacement ratio 0.968 (was 0.937); the rest is CAESAR's friction at nodes 70 and 80. | Source facts, "Thermal basis": "N heated element(s) on the LFEA default (…): carbon-steel strain back-calculated from CAESAR output at 82, 120, 325 C, from 21 C, at T1 … C (… extrapolated); NOT ENGINEER-REVIEWED". |
+| Reducers ran as one uniform-section element at the large-end size (`GENERIC_APPROX_REDUCER_UNIFORM_SECTION`). The ten-cylinder condensation existed but stayed off, and a pressurized reducer would have been refused (`REDUCER_TAPERED_AXIAL_PRESSURE_BASIS_UNQUALIFIED`) rather than lose its pressure load | On by default since 2026-12-03 (`reducerExactMechanics`). Each reducer is ten midpoint-sampled cylinders condensed onto its two end nodes. Pressure elongation is carried cylinder by cylinder: each cylinder takes its own closed-end strain (1 − 2ν)·P·d²/(E·(D² − d²)), and the condensed element carries N = k_axial · Σ L_i·ε_i (`CLOSED_END_PRESSURE_AXIAL_STRAIN_TEN_CYLINDER_MIDPOINT_V1`, `reducer-condensation-augmentation.js`). NOT ENGINEER-REVIEWED: the conical wall's own pressure traction is not resolved. The basis is whole-model BM4_L parity (below), not a source rule. | Element limitation `UNQUALIFIED_SAMPLING_REDUCER_TEN_CYLINDER_MIDPOINT` on every reducer. |
 | Support friction (CAESAR `FRIC_COEF`) | **Not applied yet** (`GENERIC_APPROX_FRICTION_IGNORED`): supports slide freely. The record counts the friction coefficients not applied. | Same line: "N support friction coefficient(s) not applied: those supports slide freely." |
 
 Every assumed value stays in the sealed records (authority IDs, source IDs,
@@ -388,6 +389,59 @@ measured above and are only ever raised:
 | L2, W | 96.7% | 96.5% | 98.8% | 0.37% |
 | L6, W+P1 | 95.8% | 96.5% | 100% | 0.36% |
 | L5, W+T1+P1 | 93.0% | 93.8% | 100% | 0.57% |
+
+Ten-cylinder reducers and tee-branch centreline (2026-12-03). Two changes,
+friction-free (BM4_L), measured with the scripts named:
+
+1. **Reducers are ten cylinders in production** (see the labelled-basis table).
+   This once cost 1.5–2.1 points of parity, so it stayed off. On today's base,
+   with pressure carried per cylinder, it is the largest single win:
+
+   | Case | Values within 10%, before | Now | Displacements | Support forces | Median error, before | Now |
+   |---|---|---|---|---|---|---|
+   | L2, W | 96.8% | **99.79%** | 99.31% | 100% | 0.37% | **0.096%** |
+   | L6, W+P1 (SUS) | 95.8% | **99.22%** | 99.66% | 100% | 0.35% | **0.096%** |
+   | L5, W+T1+P1 (OPE) | 93.0% | **99.58%** | 98.97% | 100% | 0.57% | **0.082%** |
+
+   What still fails is tiny in absolute terms: micrometres, about 10 N and
+   about 0.1 N·m. The pass marks are raised to L2 99.7 / 99.3 / 100 / 0.10,
+   L6 99.2 / 99.6 / 100 / 0.10 and L5 99.5 / 98.9 / 100 / 0.09.
+2. **A tee branch is checked at the centreline junction.** B31.3
+   Fig. 319.4.4B takes branch moments where the run and branch centrelines
+   meet. Production solves the branch leg with a rigid offset from there to
+   the run surface, and the B31 code point used the moment at the surface end.
+   It now uses the junction-node action, rotated onto the leg's local axes
+   (`native-b31-case-chain.js`). Ends with no offset are unchanged.
+
+Expansion, BM4_L CASE 14 (`lfea-b31-expansion-caesar-comparison.mjs`):
+
+| Ends (CAESAR ≥ 1 MPa) | Ends | Within 1%, before → now | Within 5%, before → now | Median, before → now | Worst, now |
+|---|---|---|---|---|---|
+| All | 156 | 74 → **129** | 137 → **146** | 1.1% → **0.14%** | 36.3% (two-leg tee at 20700, unity) |
+| Straight pipe | 77 | — → **77** | 67 → **77** | 0.34% → **0.12%** | **0.6%** |
+| Welding tees | 6 | — → **6** | 6 → 6 | — → 0.26% | 4.2% → **0.4%** |
+| Weldolets | 8 | — → **8** | 8 → 8 | 1.9% → **0.02%** | 2.7% → **0.2%** |
+| Bends | 44 | 26 | 40 → **41** | 1.3% → **0.56%** | 17.2% (into the 20700 tee) |
+| **Reducers** | 8 | 0 | **4 → 2** | 6.7% → 11.65% | **7.1% → 11.8%** |
+
+**Recorded worsening: reducer ends.** The reducer moments now match CAESAR's:
+every reducer end's stress ratio equals its SIF ratio to within 0.43%, and the
+comparison asserts this to within 0.5%. What is left is the SIF alone. CAESAR
+left `ALPHA`, `R2` and `L2` at 0 on these reducers, and its own default rule
+is not published. LFEA's labelled defaults (cone angle from the geometry,
+r2 = 0.1·D2, L2 = 0.1·L) give −10.2% at 20280 and +11.7% at 22000/22100. No
+simple rule (r2 a multiple of D2 or T2, L2 a multiple of L or √(D2·T2), or the
+straight length beside the cone) brings all three CAESAR reducers within 5%;
+the best is 7.1%. The old 7.1% worst case came from the uniform-section
+element, whose wrong moments partly cancelled the SIF gap. The reducer
+tolerance is set to the measured 2 within 5%, worst 11.8%.
+
+**Recorded worsening: BM4_L sustained worst case, 2.1% → 3.7%**
+(`lfea-b31-sustained-caesar-comparison.mjs`). All 178 ends stay within 5%,
+and 129 non-bend ends stay within 1%. The worst is reducer 22100-22110 I,
+3.7% high, from the same SIF gap. The tee branch 20295-20296 I goes from
+1.8% to 2.4% at the centreline, while its expansion stress goes from 7.9%
+low to 0.4%.
 
 With gaps, the check holds BM4 at 57 within 1%, 99 within 5% and a worst case
 of 29.7%. Three more rows cross 5%. They are near supports that slide here but

@@ -89,7 +89,8 @@ const caesar = new Map(reader.getTable('OUTPUT_COMPONENT_STRESSES').getData()
   .filter((row) => Number(row.LCASE_NUM) === 14) // CASE 14 (EXP) L14 = L5 - L6
   .map((row) => [`${Math.round(row.FROM_NODE)}-${Math.round(row.TO_NODE)}`, row]));
 const structural = preFlight.preparation.structuralPreparation;
-const kinds = new Map([...lfeaB31EndFittings(preFlight).fittings].map(([key, row]) => [key, row.kind]));
+const endFittings = lfeaB31EndFittings(preFlight).fittings;
+const kinds = new Map([...endFittings].map(([key, row]) => [key, row.kind]));
 const caesarEndKey = createCaesarEndKey(preFlight, new Set(caesar.keys()));
 const rows = [];
 for (const row of b31.getState().application.results.filter((entry) => entry.codeResult.category === 'DISPLACEMENT_STRESS_RANGE')) {
@@ -107,6 +108,9 @@ for (const row of b31.getState().application.results.filter((entry) => entry.cod
     caesar: reference[`CODE_STRESS${side}`] / 1e3,
     allowable: row.codeResult.allowableStress / 1e6,
     caesarAllowable: reference[`ALLOW_STRESS${side}`] / 1e3,
+    // LFEA's displacement SIF over CAESAR's, where LFEA has a fitting factor set.
+    sifRatio: (endFittings.get(`${elementId}:${lfeaEnd}`)?.stressFactorSet.displacementSifs.outOfPlaneBending.value
+      ?? Number.NaN) / reference[`SIFIN${side}`],
   });
 }
 const rel = (a, b) => Math.abs(a - b) / b;
@@ -144,13 +148,21 @@ assert.equal(compared.length, 156);
 // within 1% 74, within 5% 133, median 1.1%. Then with tee legs mapped in-plane
 // to local my (the solved B31J tee frame) and split nodes paired (156 ends):
 // within 5% 137.
-assert.ok(summary.within1Pct >= 74 && summary.within5Pct >= 137 && summary.medianPct <= 1.1, 'BM4_L expansion stress tolerance');
-assert.ok(byKind.STRAIGHT_PIPE.within5Pct >= 67 && byKind.STRAIGHT_PIPE.medianPct <= 0.34, 'straight pipe');
+// Re-measured 2026-12-03 with ten-cylinder reducers in production (pressure
+// carried per cylinder) and tee-branch code points at the centreline junction:
+// within 1% 74 -> 129, within 5% 137 -> 146, median 1.1% -> 0.14%. Straight
+// pipe 77 of 77 within 1%, worst 0.6%.
+assert.ok(summary.within1Pct >= 129 && summary.within5Pct >= 146 && summary.medianPct <= 0.15, 'BM4_L expansion stress tolerance');
+assert.ok(byKind.STRAIGHT_PIPE.within1Pct === 77 && byKind.STRAIGHT_PIPE.within5Pct === 77
+  && byKind.STRAIGHT_PIPE.medianPct <= 0.13 && byKind.STRAIGHT_PIPE.maxPct <= 0.6, 'straight pipe');
 // Welding-tee ends, branches included since 2026-11-28: 6, all within 5%, worst
 // 4.2% (20295-20296 I, the branch at 20295; 20.9% low when its in-plane
 // moment was read from local mz, the structural axes, not the solved tee frame).
+// 2026-12-03: 6 of 6 within 1%, worst 0.4%. The branch end 20295-20296 I is
+// checked at the tee centreline (B31.3 Fig. 319.4.4B), not at the run surface
+// where its rigid offset ends; at the surface it was 7.9% low.
 assert.equal(byKind.WELDING_TEE.ends, 6);
-assert.ok(byKind.WELDING_TEE.within5Pct === 6 && byKind.WELDING_TEE.maxPct <= 4.2, 'welding-tee ends within 5%');
+assert.ok(byKind.WELDING_TEE.within1Pct === 6 && byKind.WELDING_TEE.maxPct <= 0.4, 'welding-tee ends within 1%');
 assert.ok(byKind.TEE.within5Pct >= 12, 'tee-element ends (the two-leg tee at 20700 stays at unity)');
 // Bends: B31J SIFs with the declared-pressure correction, equal to CAESAR's
 // (scripts/lfea-bend-caesar-sif-check.mjs); the leads' plain-pipe starts count here too. 39 of 43 within 5%. The worst
@@ -158,10 +170,25 @@ assert.ok(byKind.TEE.within5Pct >= 12, 'tee-element ends (the two-leg tee at 207
 // uses 1.5737 in and out of plane.
 // 43 -> 44 (2026-11-28): the 21429 station on CAESAR's split row 20296-21429 (2.0%);
 // 40 within 5%, median 1.3%.
-assert.ok(byKind.BEND.ends === 44 && byKind.BEND.within5Pct >= 40 && byKind.BEND.medianPct <= 1.3 && byKind.BEND.maxPct <= 17.2, 'bend ends');
-assert.ok(byKind.REDUCER.within5Pct >= 4 && byKind.REDUCER.maxPct <= 7.1, 'reducers (labelled r2/L2 defaults)');
+// 2026-12-03, ten-cylinder reducers: 41 within 5%, median 0.56%.
+assert.ok(byKind.BEND.ends === 44 && byKind.BEND.within5Pct >= 41 && byKind.BEND.medianPct <= 0.56 && byKind.BEND.maxPct <= 17.2, 'bend ends');
+// Reducers. With ten-cylinder mechanics (2026-12-03) the reducer moments match
+// CAESAR's, so what is left is the SIF alone: every end's stress ratio equals
+// its SIF ratio to within 0.5%. The SIFs differ because CAESAR left ALPHA, R2
+// and L2 at 0 and its own default rule is unpublished; LFEA's labelled defaults
+// give -10.2% (20280) to +11.7% (22000, 22100). This raw tolerance was 4 within
+// 5% and worst 7.1% on the uniform-section reducer, where wrong moments partly
+// cancelled the SIF gap; recorded in docs/PRACTICAL_ANALYSIS_POLICY.md.
+const reducerRows = compared.filter((row) => row.kind === 'REDUCER');
+assert.equal(reducerRows.length, 8);
+for (const row of reducerRows) {
+  assert.ok(Math.abs(row.lfea / row.caesar / row.sifRatio - 1) <= 0.005,
+    `${row.key}: stress ratio ${row.lfea / row.caesar} is not the SIF ratio ${row.sifRatio}`);
+}
+assert.ok(byKind.REDUCER.within5Pct >= 2 && byKind.REDUCER.maxPct <= 11.8, 'reducers (labelled alpha/r2/L2 defaults)');
 // Weldolet run ends: CAESAR's own SIFs (2.31-2.33, torsion 2.93-2.97) via
 // the fitted default. With Table D300 (about 1.5) they were 35-40% low.
 assert.equal(byKind.WELDOLET.ends, 8);
-assert.ok(byKind.WELDOLET.within5Pct === 8 && byKind.WELDOLET.maxPct <= 2.7 && byKind.WELDOLET.medianPct <= 2.0, 'weldolet run ends');
+// 2026-12-03, ten-cylinder reducers: all 8 within 1%, worst 0.2%.
+assert.ok(byKind.WELDOLET.within1Pct === 8 && byKind.WELDOLET.maxPct <= 0.2 && byKind.WELDOLET.medianPct <= 0.02, 'weldolet run ends');
 console.log('LFEA B31 expansion vs CAESAR comparison PASS');
