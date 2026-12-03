@@ -8,9 +8,7 @@ import {
   deriveB31JDirectionalBranchEndModifiers,
 } from '../linear-fea-piping-components/index.js';
 import { elementAuthorityError } from './inputxml-linear-element-authority-support.js';
-import {
-  requireInputXmlProductionBranchFactorAuthority,
-} from './inputxml-production-branch-factor-authority.js';
+import { requireInputXmlProductionBranchFactorAuthority } from './inputxml-production-branch-factor-authority.js';
 
 const WELDING_TEE_TYPE = 3;
 const MOMENT_DIRECTION_MAPPING = Object.freeze({ inPlaneField: 'my', outOfPlaneField: 'mz' });
