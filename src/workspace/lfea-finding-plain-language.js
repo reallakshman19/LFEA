@@ -24,6 +24,7 @@ const PLAIN_LANGUAGE = Object.freeze({
   ACCDB_UNIT_LABEL_FACTOR_DISAGREE: 'The file names one unit but its own conversion factor says another. Nothing says which is right, so values in that unit are not converted.',
   ACCDB_ELEMENT_OFFSET_NOT_SUPPORTED: 'An element uses an end offset, which shifts where it connects. This tool does not model that, so the geometry would be wrong.',
   ACCDB_RESTRAINT_CONNECTED_NODE_NOT_SUPPORTED: 'A support is tied to another node rather than to ground. This tool does not model that connection.',
+  ACCDB_CONNECTED_ANCHOR_JOINED: 'An anchor ties a node to another node at the same point, such as a nozzle to its vessel. The two are joined as one node.',
   ACCDB_FIELD_OVERRIDDEN_BY_ENGINEER: 'You changed this value by hand. The model was re-read with your value in place of the file’s.',
   INPUTXML_SOURCE_GEOMETRY_INVALID: 'The model geometry could not be read cleanly from the file, so nothing downstream can rely on it.',
 
@@ -81,6 +82,7 @@ const PLAIN_LANGUAGE = Object.freeze({
   ACCDB_SIF_TYPE_UNCLASSIFIED: 'A fitting has a stress intensification type this tool does not recognise. It is recorded rather than assumed.',
   MODEL_RESTRAINT_CONNECTING_NODE_UNSUPPORTED: 'This support is tied to another node instead of to ground. That connection is not modelled here.',
   INPUTXML_REDUCER_INFERRED_FROM_SIZE_CHANGE: 'Some short elements have no reducer record but end where the pipe changes size. Each is treated as a concentric reducer between the two sizes.',
+  TEE_FLEXIBILITY_AT_ONE_END_ONLY: 'Some elements have a welding tee at each end. Tee flexibility is applied at one end only; the other end joins its tee rigidly, a little stiffer than CAESAR.',
   INPUTXML_SIZE_CHANGE_NOT_INFERRED: 'The pipe changes size at these nodes with no reducer record, and the element there does not look like a reducer. Each side is treated as plain pipe at its own size.',
 
   // --- Solver ---

@@ -15,9 +15,9 @@ export const LFEA_ALPHA_LIMITATIONS = Object.freeze([
   'Results are NOT ENGINEER-REVIEWED. Every assumed basis is labelled where it is used.',
   'Support friction is not applied: supports slide freely.',
   'No occasional loads (wind, seismic). The code check covers sustained and expansion only.',
-  'No material database: allowables are typed in as Sc and Sh. CAESAR-matched thermal strain exists for A106 B and A334 Gr 6 only, and each check uses one material.',
+  'No material database: allowables are typed in as Sc and Sh. CAESAR-matched thermal strain exists for carbon and C-Mn steels only (back-calculated on A106 B), and each check uses one material.',
   'Not read yet: ACCDB hangers, specified displacements, uniform and wind loads, nozzle flexibility and conditions beyond T1/P1 (each is named on import); mitred bends (treated as smooth). An InputXML with no reducer records gets a reducer wherever a short element ends at a size change (named on import; its small-end wall is the next pipe’s).',
-  'An ACCDB with an expansion joint, an element offset, a connected-node support, a snubber, rod, spring or rotation stop, or a vertical axis other than Y stops at import with the reason.',
+  'An ACCDB with an expansion joint, an element offset, a connected-node support (other than an anchor to a node at the same point, which joins the two), a snubber, rod, spring or rotation stop, or a vertical axis other than Y stops at import with the reason.',
   'Compared with CAESAR II on two real models so far (BM1, BM4 / BM4_L).',
   `Runs are saved in this browser (the last ${LFEA_SAVED_RUN_LIMIT}) and come back in History after a reload, as STALE until the model is re-imported and re-run. The imported model itself is not saved. Saved runs stay on this computer only; History has a Clear button.`,
 ]);

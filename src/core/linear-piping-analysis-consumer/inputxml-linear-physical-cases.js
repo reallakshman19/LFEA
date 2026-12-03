@@ -160,8 +160,9 @@ export function compileInputXmlLinearPhysicalCases(
   const cases = buildCases(structural, loadCaseProfile, modelReference, primitives, forceSets);
   cases.sort((left, right) => compareAscii(left.caseId, right.caseId));
   const casesByPrimitive = indexPrimitiveCases(cases);
+  const thermalComplete = thermalCoverageComplete(primitives, structural);
   const finalizedLedger = ledger.map((row) => Object.freeze({
-    ...row,
+    ...withoutUnbuiltThermalCase(row, thermalComplete),
     caseIds: Object.freeze(uniqueAscii(
       row.primitiveIds.flatMap((primitiveId) => casesByPrimitive.get(primitiveId) ?? []),
     )),
@@ -171,7 +172,6 @@ export function compileInputXmlLinearPhysicalCases(
     ...finalizedLedger.map((row) => row.limitationCode),
     ...cases.flatMap((row) => row.loadCase.limitations.map((item) => item.code)),
   ]);
-  const thermalComplete = thermalCoverageComplete(primitives, structural);
 
   return sealInputXmlLinearPhysicalCasePreparation({
     schema: INPUTXML_LINEAR_PHYSICAL_CASE_PREPARATION_SCHEMA,
@@ -217,6 +217,17 @@ export function compileInputXmlLinearPhysicalCases(
 
 function temperatureCount(primitives) {
   return primitives.thermal.filter((row) => row.kind === 'TEMPERATURE').length;
+}
+
+/**
+ * Without a resolved temperature on every element no T1 case is built
+ * (operatingCaseAvailable false). The temperatures and movements that did
+ * resolve then reach no case, and are recorded as blocked rather than as
+ * compiled into a case that does not exist.
+ */
+function withoutUnbuiltThermalCase(row, thermalComplete) {
+  if (thermalComplete || row.primitiveIds.length === 0 || !/^IXLOAD:(THERMAL|DISPLACEMENT):/u.test(row.ledgerId)) return row;
+  return { ...row, disposition: 'BLOCKED', primitiveIds: [], limitationCode: 'THERMAL_CASE_NOT_BUILT_INCOMPLETE_COVERAGE' };
 }
 
 function thermalCoverageComplete(primitives, structural) {
