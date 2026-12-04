@@ -5,6 +5,8 @@ import {
   accdbRestraintTypeSourceLabel,
 } from './accdb-restraint-type-correspondence.js';
 import { diagnoseAccdbUnreadFeatures } from './accdb-unread-features.js';
+import { joinAccdbConnectedAnchors } from './accdb-connected-anchors.js';
+import { diagnoseTeesAtBothEnds } from './tee-at-both-ends.js';
 import { validateCanonicalGeometry } from '../validateCanonicalGeometry.js';
 import { checkDeclaredRadius, resolveBendArcCentre } from './inputxml-bend-arc.js';
 import { resolveAccdbUnitSystem } from './accdb-unit-system.js';
@@ -18,16 +20,13 @@ import { add, dot, norm, scale, subtract } from '../../shared-analysis-contract/
  * MODEL_TABLES a caller must have supplied before reaching this adapter,
  * so there is no options.unit fallback to accept.
  *
- * Scope boundary: this produces geometry, not a solve. Bend/tee/reducer
- * discretization into multiple stiffness elements (compilePipingComponent,
- * discretiseBend, B31 factor calculation) is solve-layer work that belongs
- * downstream of this adapter's output, exactly as it does for InputXML —
- * a bend is one segment here, the same way it is one PIPINGELEMENT/BEND
- * segment in inputXmlToCanonicalGeometry.js.
+ * Scope: geometry, not a solve. Bend/tee/reducer discretization and B31 factors
+ * are solve-layer work downstream, exactly as for InputXML: a bend is one segment.
  */
-export function accdbTablesToCanonicalGeometry(tables, options = {}) {
-  requireModelTables(tables);
+export function accdbTablesToCanonicalGeometry(sourceTables, options = {}) {
+  requireModelTables(sourceTables);
   const diagnostics = [];
+  const { tables } = joinAccdbConnectedAnchors(sourceTables, diagnostics); // CNODE anchors at one point
   const source = options.source || 'accdb';
   const units = resolveAccdbUnitSystem(tables.INPUT_UNITS.rows, diagnostics);
 
@@ -173,6 +172,7 @@ export function accdbTablesToCanonicalGeometry(tables, options = {}) {
     segments.push(segment);
   }
 
+  diagnoseTeesAtBothEnds(segments, diagnostics);
   for (const [nodeId, rows] of restraintsByNode) {
     const node = nodesById.get(nodeId);
     if (!node) {
@@ -203,8 +203,7 @@ export function accdbTablesToCanonicalGeometry(tables, options = {}) {
     }
   }
 
-  // Last, so the rows above keep their order: what the model declares but this
-  // adapter does not read (hangers, expansion joints, extra conditions, ...).
+  // Last, so the rows above keep their order: what the model declares but this adapter does not read.
   diagnoseAccdbUnreadFeatures(tables, diagnostics);
 
   const geometry = {

@@ -216,7 +216,8 @@ change". The plan as written:
 ### P2.3 Material library, allowables and multi-material checks — L 🔒(D4)
 
 - **Today:** Sc and Sh are typed in, one check set covers one material, and
-  CAESAR-matched thermal strain exists for A106 B and A334 Gr 6 only.
+  CAESAR-matched thermal strain exists for carbon and C-Mn steels only
+  (back-calculated on A106 B; any other material gets no T1 case).
 - **Recommended source order:**
   1. Allowables stored in the CAESAR ACCDB, where set (not the −1.0101
      "not set" value).

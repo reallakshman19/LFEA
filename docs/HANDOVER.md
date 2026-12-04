@@ -230,6 +230,11 @@ Main comparison scripts:
 - `lfea-weldolet-caesar-backcalc-check.mjs`
 - `lfea-caesar-thermal-strain-backcalc-check.mjs`
 - `lfea-accdb-source-import-check.mjs`
+- `lfea-accdb-sys-rdg-006-check.mjs`: **local only, not in CI** (about 4
+  minutes). A large third-party CAESAR export, kept out of git as client
+  data; it skips where the file is absent. Run it after changing the ACCDB
+  adapter, the tee stage or the thermal default. Its three labelled defaults
+  are held in CI on BM4_L by `lfea-cnode-tee-thermal-defaults-check.mjs`.
 
 `lfea-caesar-end-key.mjs` maps LFEA element ends to CAESAR rows.
 
@@ -285,7 +290,8 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
 - No occasional loads (wind or seismic). The code check covers sustained
   and expansion only.
 - No material database: Sc and Sh are typed in.
-  - CAESAR-matched thermal strain exists for A106 B and A334 Gr 6 only.
+  - CAESAR-matched thermal strain exists for carbon and C-Mn steels only
+    (48 CAESAR numbers, back-calculated on A106 B; since 2026-12-03).
   - Each check set covers one material.
 - Not read yet:
   - ACCDB hangers, specified displacements, uniform and wind loads, nozzle
@@ -295,7 +301,8 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
     record (the next element's wall stands in);
   - mitred bends (treated as smooth).
 - An ACCDB stops at import, with the reason, on an expansion joint, an
-  element offset, a connected-node support, a restraint kind the solver does
+  element offset, a connected-node support (other than a rigid anchor between
+  two nodes at the same point, which is joined), a restraint kind the solver does
   not model (snubber, rod, spring, rotation stop, bilinear), or a vertical
   axis other than Y.
 - Compared with CAESAR on two real models only: BM1, and BM4 (as InputXML

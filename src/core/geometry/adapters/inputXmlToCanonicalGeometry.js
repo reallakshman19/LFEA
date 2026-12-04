@@ -4,10 +4,8 @@ import { attributeValue, findAnyElements, findElements, firstElement } from './i
 import { checkDeclaredRadius, resolveBendArcCentre } from './inputxml-bend-arc.js';
 import { resolveInputXmlCornerBend } from './inputxml-bend-corner.js';
 import { resolveInputXmlReducers } from './inputxml-reducers.js';
-import {
-  resolveRestraintTypeMutation,
-  normalizeRestraintTypeMutationConfig,
-} from './inputxml-restraint-type-mutation.js';
+import { diagnoseTeesAtBothEnds } from './tee-at-both-ends.js';
+import { normalizeRestraintTypeMutationConfig, resolveRestraintTypeMutation } from './inputxml-restraint-type-mutation.js';
 import {
   convertInputXmlLengthToMetres,
   inputXmlStiffnessToSiFactor,
@@ -44,6 +42,7 @@ export function inputXmlToCanonicalGeometry(xmlText, options = {}) {
     diagnostics,
   );
   resolveInputXmlReducers(edges, segments, diagnostics);
+  diagnoseTeesAtBothEnds(segments, diagnostics);
   const geometry = {
     schemaVersion: CANONICAL_GEOMETRY_SCHEMA_VERSION,
     nodes,

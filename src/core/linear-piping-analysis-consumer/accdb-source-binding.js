@@ -1,4 +1,5 @@
 import { accdbTablesToCanonicalGeometry } from '../geometry/adapters/accdb-to-canonical-geometry.js';
+import { joinAccdbConnectedAnchors } from '../geometry/adapters/accdb-connected-anchors.js';
 import {
   accdbRestraintsByNode,
   childFeatureRecords,
@@ -30,8 +31,10 @@ import { accdbLengthToMetres } from '../geometry/adapters/accdb-unit-system.js';
  * downstream authority modules already read (element.fieldEvidence.MODULUS
  * etc.), not to re-derive a second, independently-computed value.
  */
-export function parseAccdbModelHealthSource(tables, options) {
+export function parseAccdbModelHealthSource(sourceTables, options) {
   const opts = options ?? {};
+  // One joined table set for the adapter and the raw-row readers below.
+  const { tables } = joinAccdbConnectedAnchors(sourceTables);
   const geometry = accdbTablesToCanonicalGeometry(tables, opts);
   const elementRows = sortedByElementId(tables.INPUT_BASIC_ELEMENT_DATA.rows);
   const segmentByFeatureId = new Map(geometry.segments.map((segment) => [segment.sourceComponentUid, segment]));

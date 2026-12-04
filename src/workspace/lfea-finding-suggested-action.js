@@ -27,6 +27,7 @@ const SUGGESTED_ACTION = Object.freeze({
   ACCDB_UNIT_TOKEN_UNSUPPORTED: 'Set the units in the source model to ones this tool recognises, then re-import.',
   ACCDB_ELEMENT_OFFSET_NOT_SUPPORTED: 'Remove the end offset in the source model, or model it explicitly as a short element between two nodes.',
   ACCDB_RESTRAINT_CONNECTED_NODE_NOT_SUPPORTED: 'Change this to a support to ground, or model the connection between the two nodes explicitly.',
+  ACCDB_CONNECTED_ANCHOR_JOINED: 'Accept if the anchor is a rigid connection, as a nozzle on a vessel shell usually is. If it is flexible, model a spring in the source instead. The anchor force is inside the joint, so it is not listed as a support load.',
   MODEL_RESTRAINT_CONNECTING_NODE_UNSUPPORTED: 'Change this to a support to ground, or model the connection between the two nodes explicitly.',
   INPUTXML_SOURCE_GEOMETRY_INVALID: 'The geometry could not be read cleanly. Re-export the model from CAESAR and re-import it.',
   TOPOLOGY_MODEL_EMPTY: 'No usable pipe was found. Check that the file exported correctly and contains piping elements.',
@@ -74,6 +75,7 @@ const SUGGESTED_ACTION = Object.freeze({
   ACCDB_EXTRA_OPERATING_CONDITIONS_NOT_ANALYSED: 'If a condition other than T1/P1 governs (a hotter or colder case, a hydrotest), this run does not cover it. Put that condition in T1/P1 in the source model to check it here.',
   ACCDB_UNIT_FACTOR_FROM_FILE: 'Check that the converted values look right (a pipe diameter, a pressure). The factor is the one CAESAR itself uses, so a mistake here is unlikely.',
   INPUTXML_REDUCER_INFERRED_FROM_SIZE_CHANGE: 'Accept if these elements are reducers in the model. The small-end wall is the next pipe’s; if the reducer’s own wall differs, the small-end stress is off by the wall ratio. Load the ACCDB export to use CAESAR’s reducer records instead.',
+  TEE_FLEXIBILITY_AT_ONE_END_ONLY: 'Accept: the difference is local stiffness at the second tee. Both tees are still checked with their B31J SIFs.',
   INPUTXML_SIZE_CHANGE_NOT_INFERRED: 'Nothing is blocked. If there is a reducer at one of these nodes, model it as its own short element in the source model, or load the ACCDB export.',
 
   // --- Notes: nothing to do ---

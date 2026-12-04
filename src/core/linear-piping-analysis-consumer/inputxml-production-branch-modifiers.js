@@ -8,9 +8,7 @@ import {
   deriveB31JDirectionalBranchEndModifiers,
 } from '../linear-fea-piping-components/index.js';
 import { elementAuthorityError } from './inputxml-linear-element-authority-support.js';
-import {
-  requireInputXmlProductionBranchFactorAuthority,
-} from './inputxml-production-branch-factor-authority.js';
+import { requireInputXmlProductionBranchFactorAuthority } from './inputxml-production-branch-factor-authority.js';
 
 const WELDING_TEE_TYPE = 3;
 const MOMENT_DIRECTION_MAPPING = Object.freeze({ inPlaneField: 'my', outOfPlaneField: 'mz' });
@@ -44,6 +42,7 @@ export function compileInputXmlProductionBranchModifiers(input) {
   const teeNodeIds = weldingTeeNodeIds(segments);
   const modifierByElementId = new Map();
   const junctions = [];
+  const rigidJoins = [];
 
   for (const junctionNodeId of teeNodeIds) {
     const incident = segments.filter((segment) =>
@@ -115,10 +114,9 @@ export function compileInputXmlProductionBranchModifiers(input) {
 
     for (const modifier of modifiers.modifiers) {
       const leg = legBySource.get(modifier.legId);
-      if (modifierByElementId.has(leg.elementId)) {
-        fail('BRANCH_ELEMENT_MULTIPLE_JUNCTIONS',
-          `Structural element ${leg.elementId} is incident to more than one exact tee junction.`);
-      }
+      // A welding tee at each end: the first junction keeps it, this one is rigid (tee-at-both-ends.js).
+      const first = modifierByElementId.get(leg.elementId);
+      if (first) { rigidJoins.push(Object.freeze({ elementId: leg.elementId, junctionNodeId, flexibleAtNodeId: first.junctionNodeId })); continue; }
       modifierByElementId.set(leg.elementId, Object.freeze({
         junctionNodeId,
         elementId: leg.elementId,
@@ -151,6 +149,7 @@ export function compileInputXmlProductionBranchModifiers(input) {
     factorAuthority,
     junctions: Object.freeze(junctions.sort((a, b) => compareAscii(a.junctionNodeId, b.junctionNodeId))),
     modifierByElementId,
+    rigidJoins: Object.freeze(rigidJoins),
     eligibleTeeJunctionCount: teeNodeIds.length,
     exactTeeJunctionCount: junctions.length,
   });
