@@ -3,7 +3,11 @@
 For a new agent or engineer who picks this repository up cold. Read this
 first, then `docs/PRACTICAL_ANALYSIS_POLICY.md` (what the app assumes and
 why) and `docs/NEXT-PHASES.md` (what to build next). Written 2026-11-30, at
-`main` = `45b14d2`.
+`main` = `45b14d2`; updated 2026-12-04, at `main` = `b7b2278`.
+
+**Latest session:** `docs/HANDOVER-REPORT-2026-12-04.md` (what changed since
+this file was written, the node-by-node CAESAR comparison, open findings) and
+`docs/NEXT-5-STEPS.md` (the next five coding steps, in order).
 
 ## 1. What LFEA is
 
@@ -71,7 +75,8 @@ fail in CI.
 ```powershell
 node scripts/run-ci-checks.mjs
 ```
-273 checks; locally it takes over 10 minutes, so run it in the background.
+278 checks (the list in `scripts/ci-checks.json`); locally it takes over 10
+minutes, so run it in the background.
 
 ```powershell
 npx eslint .
@@ -80,7 +85,9 @@ npx eslint .
 ```powershell
 $env:PLAYWRIGHT_BROWSER_CHANNEL='msedge'; $env:PLAYWRIGHT_SERVER_PORT='5199'; node scripts/run-playwright.mjs e2e/lfea-standalone.spec.js
 ```
-3 tests, about 4.5 minutes. Includes the BM4_L real-model journey.
+3 tests, about 4.5 minutes. Includes the BM4_L real-model journey. If the
+port is taken (on the owner's machine another project's Vite server often
+holds 5199), use any free port, e.g. 5201. Don't stop the other server.
 
 ```powershell
 git checkout -- reports/
@@ -204,7 +211,7 @@ The e2e and scripts drive the app through it.
 
 | Guard | Rule |
 |---|---|
-| Line limits | These files must be under 300 lines: `standalone-runtime.js`, `native-run-history.js`, `native-run-evidence-ledger.js`, `native-history-view.js`, and the B31, support and verification modules named in their checks. `standalone-runtime-api.js` must be under 120. Several older modules are over 300 (`unilateral-active-set.js` 357, `practical-b31-fittings.js` 426); don't grow them, split them. New modules: under 300. |
+| Line limits | These files must be under 300 lines: `standalone-runtime.js`, `native-run-history.js`, `native-run-evidence-ledger.js`, `native-history-view.js`, and the B31, support and verification modules named in their checks. `standalone-runtime-api.js` must be under 120. Several older modules are over 300 (`unilateral-active-set.js` 375, `practical-b31-fittings.js` 445); don't grow them, split them. New modules: under 300. |
 | `lfea-standalone-main-sync-check` | A PR may not change `.github/workflows/*` (unless `--allow-workflow`). To add an e2e spec to CI, `import` it from `e2e/lfea-standalone.spec.js`. |
 | `lfea-standalone-persistence-check` | `localStorage` is used only in `src/lfea/persistence.js`, and only for preferences. The **word** must not appear in any other `src/lfea` file, comments included. Engineering evidence goes to IndexedDB through `run-store.js` only. |
 | `lfea-standalone-boundary-check` | The app's import closure may not reach LAFEA or the combined AA3 shell. |
@@ -235,6 +242,10 @@ Main comparison scripts:
   data; it skips where the file is absent. Run it after changing the ACCDB
   adapter, the tee stage or the thermal default. Its three labelled defaults
   are held in CI on BM4_L by `lfea-cnode-tee-thermal-defaults-check.mjs`.
+- `lfea-accdb-sys-rdg-006-nodewise.mjs`: **local only, not in CI** (about 7
+  minutes). The same file, compared with CAESAR node by node: support loads
+  and displacements, IXP-WP against CASE 12 and IXP-WPT against CASE 10 (the
+  model's friction-free pair). Its pass marks are only raised.
 
 `lfea-caesar-end-key.mjs` maps LFEA element ends to CAESAR rows.
 
@@ -272,6 +283,12 @@ Main comparison scripts:
 
 | PR | What |
 |---|---|
+| (open) | `feature/sys-rdg-006-nodewise`: ACCDB restraint gaps reached the solver 1000× too large (3 mm read as 3 m); node-by-node comparison of the large CAESAR export (see the 2026-12-04 report) |
+| #29 | ACCDB: a CNODE anchor between coincident nodes is joined, carbon-steel thermal default covers 48 CAESAR steels, an element with a tee at each end is flexible at one; a large CAESAR export runs end to end |
+| #28 | InputXML reducers inferred from a size change; declared reducers solved as ten cylinders |
+| #27 | ACCDB generality: CAESAR's own restraint table, unread features named on import, unit fallback from the file's factors |
+| #26 | BM4_L friction-free: ten-cylinder reducers on in production, tee branch checked at the centreline |
+| #25 | This handover and `docs/NEXT-PHASES.md` |
 | #24 | Roadmap 0.1: recovery refuses a code station at an unknown node again (B34-T14 in CI) |
 | #23 | Runs kept across reloads (IndexedDB), restored as STALE, two-click Clear |
 | #22 | Alpha readiness: badge, limitations, report-issue link, unload guard, one findings tally, mock data dev-only, version `0.1.0-alpha.1`, BM4_L e2e in CI |
@@ -355,6 +372,18 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
     the structural chord axes.
   - CAESAR EXP = OPE − SUS.
   - BM1's output is B31.3-2018.
+- **ACCDB raw values keep the file's units.** An ACCDB source bundle says
+  `lengthUnit: 'm'` because node coordinates are converted, but each child
+  feature's `rawAttributes` (GAP, a reducer's DIAMETER2, ...) is in the file's
+  own unit, recorded as `unitSystem.declared.length` ("mm."). Convert raw
+  lengths with `sourceRawLengthToSiFactor(sourceBundle)`
+  (`restraint-spring-rate.js`), never with `lengthUnit`. Reading GAP against
+  'm' made every 3 mm gap 3 m until 2026-12-04.
+- **CAESAR's friction-free cases.** A model whose supports carry friction
+  usually also has a friction-free copy of SUS and OPE (BM4 CASE 19/20, BM4_L
+  CASE 6/5, the large export CASE 12/10). Compare LFEA with those until P1.1
+  lands. Test: at supports that are +Y only, a friction-free case has zero
+  lateral load.
 - **Allowables.** BM1 and BM4 leave `ALLOWABLESTRESS` at CAESAR's
   "not set" value (−1.0101). ASME tables are licensed, so LFEA ships none.
 - **TopoFix Oracle hook messages** at session start or compaction concern a
