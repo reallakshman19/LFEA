@@ -1,4 +1,8 @@
-import { springRateToSiFactor } from '../../linear-piping-analysis-consumer/restraint-spring-rate.js';
+import {
+  LBF_PER_INCH_IN_N_PER_M,
+  springRateToSiFactor,
+  stiffnessLabelToSiFactor,
+} from '../../linear-piping-analysis-consumer/source-raw-units.js';
 import { attributeValue, firstElement } from './inputxml-tag-scanner.js';
 
 const FACTOR_RELATIVE_TOLERANCE = 5e-4;
@@ -128,6 +132,7 @@ export function parseInputXmlUnitSystem(xmlText, fallbackLengthUnit, diagnostics
       pipeDensity: null,
       insulationDensity: null,
       fluidDensity: null,
+      translationalStiffness: null,
     });
   }
 
@@ -136,6 +141,7 @@ export function parseInputXmlUnitSystem(xmlText, fallbackLengthUnit, diagnostics
     declared: true,
     lengthUnit: length?.unit ?? fallbackLengthUnit ?? null,
     force: declaredUnit(units.inner, 'FORCE', DECLARATIONS.FORCE, diagnostics),
+    translationalStiffness: translationalStiffnessDeclaration(units.inner),
     momentInput: declaredUnit(units.inner, 'MOMENT-INPUT', DECLARATIONS.MOMENT, diagnostics),
     stress: declaredUnit(units.inner, 'STRESS', DECLARATIONS.STRESS, diagnostics),
     pressure: declaredUnit(units.inner, 'PRESSURE', DECLARATIONS.STRESS, diagnostics),
@@ -168,17 +174,42 @@ export function convertInputXmlScalar(value, declaration, quantityName) {
 }
 
 /**
- * Stiffness is force per length, and CAESAR declares it in the file's own
- * units -- N/mm, lb/in -- while the solver works in N/m. Neither the FORCE
- * declaration nor the LENGTH declaration alone converts it, which is how a
- * declared spring rate reached the solver unconverted: force and length are
- * each handled elsewhere, and the quotient belonged to neither.
- *
- * Returns null when the file declares no FORCE unit, so the caller can refuse
- * rather than silently assume the rate was already SI.
+ * N/m per unit of a declared spring rate. CAESAR declares stiffness in its own
+ * unit, <TRANS_STIFF>, which need not be FORCE over LENGTH: BM1 and BM4
+ * declare lengths in mm and stiffness in N/cm, so reading a rate as N/mm made
+ * it ten times too stiff. With no <TRANS_STIFF> (no CAESAR export lacks one)
+ * the rate is read as force over length, labelled
+ * LFEA_STIFFNESS_UNIT_FORCE_PER_LENGTH_DEFAULT. A <TRANS_STIFF> that does not
+ * resolve gives null, never the fallback, so the caller refuses the rate
+ * rather than silently assuming it was already SI.
  */
-export function inputXmlStiffnessToSiFactor(forceDeclaration, lengthUnit) {
+export function inputXmlStiffnessToSiFactor(forceDeclaration, lengthUnit, stiffnessDeclaration) {
+  if (stiffnessDeclaration) return stiffnessDeclaration.scale ?? null;
   return springRateToSiFactor(forceDeclaration, lengthUnit);
+}
+
+/**
+ * <TRANS_STIFF LABEL FACTOR>, resolved like the other units: by its label,
+ * which must agree with FACTOR (file units per lbf/in) when both are given;
+ * an unknown label falls back to FACTOR. Unlike them it raises no diagnostic:
+ * a model with no declared rate never uses it, and one that does is refused
+ * where the rate is compiled (INPUTXML_STRUCTURAL_SPRING_RATE_UNRESOLVED).
+ */
+function translationalStiffnessDeclaration(unitsInner) {
+  const tag = firstElement(unitsInner, ['TRANS_STIFF']);
+  if (!tag) return null;
+  const label = attributeValue(tag.attributes, 'LABEL');
+  const factor = Number(attributeValue(tag.attributes, 'FACTOR'));
+  const fromFactor = Number.isFinite(factor) && factor > 0 ? LBF_PER_INCH_IN_N_PER_M / factor : null;
+  const fromLabel = stiffnessLabelToSiFactor(label);
+  const agrees = fromLabel === null || fromFactor === null || factorMatches(fromFactor, fromLabel);
+  return Object.freeze({
+    tagName: 'TRANS_STIFF',
+    label,
+    factor: Number.isFinite(factor) ? factor : null,
+    scale: agrees ? fromLabel ?? fromFactor : null,
+    basis: !agrees ? null : fromLabel !== null ? 'LABEL' : fromFactor !== null ? 'FILE_CONVERSION_FACTOR' : null,
+  });
 }
 
 export function convertInputXmlLengthToMetres(value, sourceUnit) {

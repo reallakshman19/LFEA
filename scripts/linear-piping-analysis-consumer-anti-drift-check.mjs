@@ -154,7 +154,7 @@ assert.match(restraintInventory, /resolveSpringRate\(stiffness, stiffnessToSi\)/
  * CAESAR declares stiffness in the model's own force-per-length, and a rate
  * used raw is off by the length factor while still solving and balancing.
  */
-const springRate = source['restraint-spring-rate.js'];
+const springRate = source['source-raw-units.js'];
 assert.match(springRate, /forceDeclaration\.scale \/ lengthScale/u,
   'the spring rate must be converted by force-per-length, not passed through');
 assert.match(springRate, /stiffnessUnitsResolvable/u,

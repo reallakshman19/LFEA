@@ -57,10 +57,10 @@ export function inputXmlToCanonicalGeometry(xmlText, options = {}) {
       jobName,
       inputXmlUnitsDeclared: unitSystem.declared,
       inputXmlLengthUnit: unitSystem.lengthUnit,
-      // Force/length, for spring rates. Null when the file declares no FORCE
-      // unit, which the consumer treats as "refuse", not "assume SI".
-      inputXmlStiffnessToSiFactor:
-        inputXmlStiffnessToSiFactor(unitSystem.force, unitSystem.lengthUnit),
+      // N/m per declared spring-rate unit (<TRANS_STIFF>). Null when unresolved,
+      // which the consumer treats as "refuse", not "assume SI".
+      inputXmlStiffnessToSiFactor: inputXmlStiffnessToSiFactor(
+        unitSystem.force, unitSystem.lengthUnit, unitSystem.translationalStiffness),
     },
   };
   const validation = validateCanonicalGeometry(geometry, {

@@ -1,4 +1,5 @@
 import { convertCaesarValue, temperatureToKelvin } from '../../fea-benchmarks/caesar-accdb-units.js';
+import { LBF_PER_INCH_IN_N_PER_M, stiffnessLabelToSiFactor } from '../../linear-piping-analysis-consumer/source-raw-units.js';
 
 /**
  * The units an ACCDB model is written in, resolved once per model.
@@ -36,6 +37,7 @@ const ENGLISH_UNIT_SI = Object.freeze({
   MOMENT: 0.1129848290276167,
   STRESS: 6894.757293168,
   DENSITY: 27679.9047102,
+  TRANSLATIONAL_STIFFNESS: LBF_PER_INCH_IN_N_PER_M,
 });
 
 const DIMENSION_FIELDS = Object.freeze([
@@ -48,6 +50,8 @@ const DIMENSION_FIELDS = Object.freeze([
   Object.freeze({ key: 'pipeDensity', label: 'PIPE_DENSITY', factor: 'CPDENS', dimension: 'DENSITY' }),
   Object.freeze({ key: 'insulDensity', label: 'INSUL_DENSITY', factor: 'CIDENS', dimension: 'DENSITY' }),
   Object.freeze({ key: 'fluidDensity', label: 'FLUID_DENSITY', factor: 'CFDENS', dimension: 'DENSITY' }),
+  // A restraint STIFFNESS is in this unit, not FORCE over LENGTH: BM4_L is mm and N but N/cm here.
+  Object.freeze({ key: 'translationalStiffness', label: 'TRANS', factor: 'CTRANS', dimension: 'TRANSLATIONAL_STIFFNESS' }),
 ]);
 const FIELD_BY_KEY = Object.freeze(Object.fromEntries(DIMENSION_FIELDS.map((field) => [field.key, field])));
 
@@ -91,6 +95,28 @@ export function accdbLengthToMetres(unitsRow) {
 }
 
 /**
+ * SI per unit of the raw values an ACCDB keeps in the file's own units on its
+ * child features (GAP, DIAMETER2, STIFFNESS, a hanger's COLD_LOAD), resolved
+ * once, so no reader converts them with the 'm' its coordinates were
+ * converted to (source-raw-units.js). Length and force report their
+ * diagnostics through the adapter on first use. Stiffness has no adapter use,
+ * so its diagnostic is returned here, and only for a model that declares a
+ * rate: a label nobody converts with stops nothing.
+ */
+export function accdbRawUnitScales(unitsRow, { stiffnessDeclared = false } = {}) {
+  const scale = (key) => (unitsRow ? resolveAccdbUnitScale(unitsRow, key) : { factor: null, diagnostic: null });
+  const stiffness = scale('translationalStiffness');
+  return {
+    rawToSi: Object.freeze({
+      length: scale('length').factor,
+      force: scale('force').factor,
+      translationalStiffness: stiffness.factor,
+    }),
+    diagnostics: stiffnessDeclared && stiffness.diagnostic ? [stiffness.diagnostic] : [],
+  };
+}
+
+/**
  * SI factor for one dimension of an INPUT_UNITS row, with the diagnostic (if
  * any) its resolution raises. `basis` says which statement the factor came
  * from: the label, the file's own conversion factor, or neither.
@@ -103,7 +129,7 @@ export function resolveAccdbUnitScale(unitsRow, key) {
   let labelFactor = null;
   let labelError = null;
   try {
-    labelFactor = convertCaesarValue(1, rawUnit, field.dimension).value;
+    labelFactor = labelToSi(rawUnit, field.dimension);
   } catch (error) {
     labelError = error instanceof Error ? error.message : String(error);
   }
@@ -134,6 +160,13 @@ export function resolveAccdbUnitScale(unitsRow, key) {
     basis: null,
     diagnostic: diagnostic('error', 'ACCDB_UNIT_TOKEN_UNSUPPORTED', labelError, data),
   };
+}
+
+function labelToSi(rawUnit, dimension) {
+  if (dimension !== 'TRANSLATIONAL_STIFFNESS') return convertCaesarValue(1, rawUnit, dimension).value;
+  const factor = stiffnessLabelToSiFactor(rawUnit);
+  if (factor === null) throw new TypeError(`Unsupported CAESAR stiffness unit ${String(rawUnit)}.`);
+  return factor;
 }
 
 function fileConversionFactor(rawFactor, dimension) {

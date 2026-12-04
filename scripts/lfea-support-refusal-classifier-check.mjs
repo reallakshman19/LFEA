@@ -77,7 +77,7 @@ const hangerAttributes = attributesOf(
   'UnsupportedHanger.xml', 'HANGER', 'INCOMPLETE_HANGER_CONTROL',
 );
 if (breakHanger) hangerAttributes.COLD_LOAD = '4500.000000';
-const hanger = classifyPredefinedHanger(hangerAttributes, 1000, 'mm');
+const hanger = classifyPredefinedHanger(hangerAttributes, 1000, 1);
 const hangerDispositions = predefinedHangerDispositions(hanger);
 assertRefusal(hangerDispositions, 'MODEL_HANGER_PREDEFINED_DATA_INCOMPLETE', 'incomplete HANGER');
 

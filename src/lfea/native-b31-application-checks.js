@@ -1,7 +1,7 @@
 import { semanticHash } from '../core/shared-piping-model/canonical-json.js';
 import { codeStationFor } from './native-b31-code-stations.js';
 import { lfeaNativeB31Error } from './native-b31-authority-contract.js';
-import { declaredLengthToSiFactor } from '../core/linear-piping-analysis-consumer/restraint-spring-rate.js';
+import { declaredLengthToSiFactor } from '../core/linear-piping-analysis-consumer/source-raw-units.js';
 
 /** Validate reviewed code parents before the authority can become reviewable. */
 export function validateLfeaNativeB31CheckParents(preFlight, input, codeStationAuthority) {

@@ -3,6 +3,7 @@ import {
   requestedProfileFamily, capabilityAppliesToRequest, capabilityGatesSolve,
   scopedDisposition, severityForScopedDisposition,
 } from './inputxml-linear-prefea-profile-scope.js';
+import { stiffnessUnitDefaultDiagnostics } from './source-raw-units.js';
 
 export function collectFindings({
   sourceBundle,
@@ -14,7 +15,7 @@ export function collectFindings({
 }) {
   const requestedFamily = requestedProfileFamily(requestedProfileId);
   const rows = [];
-  for (const diagnostic of sourceBundle.geometry?.diagnostics ?? []) {
+  for (const diagnostic of [...(sourceBundle.geometry?.diagnostics ?? []), ...stiffnessUnitDefaultDiagnostics(sourceBundle)]) {
     rows.push(normalizeFinding(diagnostic, 'GEOMETRY', ['CANONICAL_GEOMETRY'], requestedFamily));
   }
   appendReportFindings(rows, topology, 'TOPOLOGY', ['STRUCTURAL_GRAPH'], requestedFamily);

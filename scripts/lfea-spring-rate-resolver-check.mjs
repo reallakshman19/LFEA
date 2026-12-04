@@ -3,7 +3,7 @@ import {
   declaredLengthToSiFactor,
   resolveSpringRate,
   springRateToSiFactor,
-} from '../src/core/linear-piping-analysis-consumer/restraint-spring-rate.js';
+} from '../src/core/linear-piping-analysis-consumer/source-raw-units.js';
 
 const breakRate = process.argv.includes('--deliberate-break')
   || process.argv.includes('--deliberate-break-rate');

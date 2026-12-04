@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readAccdbNamedTables } from '../src/core/fea-benchmarks/caesar-accdb-reader-core.js';
 import { createLfeaAccdbIntake, prepareLfeaAccdbPreFlight, readLfeaAccdbSource } from '../src/workspace/lfea-accdb-source.js';
-import { sourceRawLengthToSiFactor } from '../src/core/linear-piping-analysis-consumer/restraint-spring-rate.js';
+import { sourceRawLengthToSiFactor } from '../src/core/linear-piping-analysis-consumer/source-raw-units.js';
 import { lfeaUnilateralCandidates } from '../src/lfea/unilateral-active-set.js';
 
 // --- The factor --------------------------------------------------------------
