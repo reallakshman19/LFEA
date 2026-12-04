@@ -1,4 +1,4 @@
-import { declaredLengthToSiFactor } from '../core/linear-piping-analysis-consumer/restraint-spring-rate.js';
+import { sourceRawLengthToSiFactor } from '../core/linear-piping-analysis-consumer/restraint-spring-rate.js';
 
 /**
  * One-way and gapped supports, solved by active-set iteration.
@@ -256,7 +256,7 @@ function groundedSpringActions(constraints, displacements) {
 /** GAP in metres per restraint source feature; null where the length unit cannot be resolved. */
 function sourceGaps(sourceBundle) {
   const gaps = new Map();
-  const factor = declaredLengthToSiFactor(sourceBundle?.unitSystem?.lengthUnit);
+  const factor = sourceRawLengthToSiFactor(sourceBundle);
   for (const record of sourceBundle?.elementRecords ?? []) {
     for (const feature of record.childFeatures ?? []) {
       if (feature.kind !== 'RESTRAINT') continue;

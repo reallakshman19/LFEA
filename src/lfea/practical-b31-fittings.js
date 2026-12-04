@@ -7,7 +7,7 @@ import {
   reducerGeometry,
   weldingTeeGeometry,
 } from '../core/linear-fea-b31-factor-calculator/index.js';
-import { declaredLengthToSiFactor } from '../core/linear-piping-analysis-consumer/restraint-spring-rate.js';
+import { declaredLengthToSiFactor, sourceRawLengthToSiFactor } from '../core/linear-piping-analysis-consumer/restraint-spring-rate.js';
 import { LFEA_WELDOLET_DEFAULT, lfeaWeldoletRunFactors } from './lfea-weldolet-default.js';
 
 export { LFEA_WELDOLET_DEFAULT };
@@ -82,8 +82,7 @@ export function lfeaB31EndFittings(preFlight) {
   const elements = new Map(structural.compilation.model.elements.map((row) => [row.elementId, row]));
   const positions = new Map(structural.compilation.model.nodes.map((row) => [row.nodeId, row.position]));
   const sourceBundle = preFlight?.diagnostics?.sourceBundle ?? null;
-  const toMetres = declaredLengthToSiFactor(String(sourceBundle?.unitSystem?.declared?.length ?? sourceBundle?.unitSystem?.lengthUnit ?? '')
-    .replace(/\.$/u, '').toLowerCase());
+  const toMetres = sourceRawLengthToSiFactor(sourceBundle);
   const records = new Map((sourceBundle?.elementRecords ?? []).map((row) => [row.sourceFeatureId, row]));
   const section = (binding) => sections.get(binding.analysisSectionSemanticHash)?.dimensions ?? null;
   const at = (node) => structural.segmentBindings.filter((row) => row.startNodeId === node || row.endNodeId === node);

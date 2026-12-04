@@ -1,0 +1,154 @@
+#!/usr/bin/env node
+/**
+ * A large CAESAR II export, compared node by node with CAESAR's own output:
+ * support loads and displacements at every node both report. Local only, like
+ * lfea-accdb-sys-rdg-006-check.mjs: the model is client data, not in git, and
+ * this skips where it is absent.
+ *
+ *   node scripts/lfea-accdb-sys-rdg-006-nodewise.mjs            (about 6 minutes)
+ *   node scripts/lfea-accdb-sys-rdg-006-nodewise.mjs --rows out.json
+ *
+ * Every support in the model has friction (mu 0.3), and LFEA does not apply
+ * friction yet. CAESAR's friction-free pair is CASE 12 (SUS W+P1) and CASE 10
+ * (OPE W+T1+P1): at supports that are +Y only, their lateral load is zero,
+ * where CASE 8 and CASE 2 carry about 0.03 and 0.34 of the vertical load
+ * sideways. So LFEA's IXP-WP is compared with CASE 12 and IXP-WPT with CASE 10.
+ *
+ * Conventions:
+ *   - CAESAR's restraint summary is the load on the restraint; it is negated
+ *     into the reaction on the pipe, this repository's convention.
+ *   - CAESAR's node 70 row is the anchor that joins 70 to 71 (CNODE). LFEA
+ *     joins the two nodes, so that load is inside the joint: left out.
+ *   - A value is "outside" when it differs by more than 5% of CAESAR's value
+ *     and by more than a floor: 0.5% of the largest support load in the case,
+ *     or 1% of the largest translation.
+ *
+ * PASS_MARKS are only ever raised (docs/HANDOVER.md, rule 2).
+ */
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readAccdbNamedTables } from '../src/core/fea-benchmarks/caesar-accdb-reader-core.js';
+import { LinearPipingInputXmlSourceWorkflowController } from '../src/workspace/linear-piping-inputxml-source-workflow.js';
+import { authorizeLinearPipingInputXmlPreFlight } from '../src/workspace/linear-piping-inputxml-prefea.js';
+import { createLfeaNativeExecutionAuthority } from '../src/lfea/native-execution-authority.js';
+
+const MODEL = 'benchmarks/LFEA/CAESAR_ACCDB/SYS-RDG-006-2.accdb';
+if (!existsSync(MODEL)) {
+  console.log(JSON.stringify({ check: 'lfea-accdb-sys-rdg-006-nodewise', status: 'SKIPPED_MODEL_NOT_PRESENT', requiredModel: MODEL }));
+  process.exit(0);
+}
+const rowsOut = process.argv.includes('--rows') ? process.argv[process.argv.indexOf('--rows') + 1] : null;
+const PAIRS = Object.freeze([
+  Object.freeze({ caseId: 'IXP-WP', cii: 'CASE 12 (SUS)' }),
+  Object.freeze({ caseId: 'IXP-WPT', cii: 'CASE 10 (OPE)' }),
+]);
+const JOINING_ANCHOR_NODE = '70';
+
+/** Floors under which a case may not fall (counts of values inside tolerance). */
+export const PASS_MARKS = Object.freeze({
+  'IXP-WP': Object.freeze({ reactionsInside: 274, displacementsInside: 572 }),
+  'IXP-WPT': Object.freeze({ reactionsInside: 260, displacementsInside: 1060 }),
+});
+
+const bytes = readFileSync(MODEL);
+const started = Date.now();
+const controller = new LinearPipingInputXmlSourceWorkflowController({ append() {} }, { createElement() {} }, {});
+await controller.loadAccdbFile({
+  name: 'SYS-RDG-006-2.accdb',
+  arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+});
+assert.equal(controller.error ?? '', '', `The model must load: ${controller.error}`);
+let preFlight = controller.getPreFlight();
+assert.notEqual(preFlight.status, 'BLOCK');
+if (!preFlight.solveAuthorized) {
+  preFlight = authorizeLinearPipingInputXmlPreFlight(preFlight, {
+    approverIdentity: 'NOT ENGINEER-REVIEWED (LFEA check)', reason: 'Local node-by-node comparison with CAESAR.',
+  });
+}
+const state = createLfeaNativeExecutionAuthority().run(preFlight);
+assert.equal(state.currentness, 'CURRENT', `All cases must solve: ${state.error ?? state.reason ?? ''}`);
+const output = await readAccdbNamedTables(new Uint8Array(bytes), ['OUTPUT_RESTRAINTS_SUMMARY', 'OUTPUT_DISPLACEMENTS'], []);
+
+const label = (id) => String(id).match(/(\d+)\D*$/u)?.[1] ?? String(id);
+const nodeOf = (row) => String(Math.round(row.NODE));
+const byNode = (rows) => {
+  const map = new Map();
+  for (const row of rows) {
+    const node = label(row.nodeId);
+    if (!map.has(node)) map.set(node, {});
+    map.get(node)[row.dof] = (map.get(node)[row.dof] ?? 0) + row.value;
+  }
+  return map;
+};
+const inside = (row, floor) => Math.abs(row.ours - row.cii) <= Math.max(0.05 * Math.abs(row.cii), floor);
+const worst = (rows, count = 10) => [...rows].sort((a, b) => Math.abs(b.ours - b.cii) - Math.abs(a.ours - a.cii)).slice(0, count)
+  .map((row) => `${row.node} ${row.dof}: LFEA ${row.ours.toFixed(1)}, CAESAR ${row.cii.toFixed(1)}${row.type ? ` [${row.type}]` : ''}`);
+
+const report = {};
+const allRows = {};
+for (const { caseId, cii } of PAIRS) {
+  const execution = state.execution.caseExecutions.find((row) => row.caseId === caseId).execution;
+  const activeSet = state.execution.unilateralActiveSet?.cases.find((row) => row.caseId === caseId) ?? null;
+  const reactions = byNode(execution.reactions);
+  const displacements = byNode(execution.displacement);
+  const ciiRestraints = output.OUTPUT_RESTRAINTS_SUMMARY.rows.filter((row) => String(row.CASE).startsWith(cii));
+  const ciiDisplacements = output.OUTPUT_DISPLACEMENTS.rows.filter((row) => String(row.CASE).startsWith(cii));
+  assert.ok(ciiRestraints.length > 0 && ciiDisplacements.length > 0, `CAESAR ${cii} read.`);
+
+  const support = [];
+  for (const row of ciiRestraints) {
+    const node = nodeOf(row);
+    if (node === JOINING_ANCHOR_NODE) continue;
+    const ours = reactions.get(node) ?? {};
+    for (const [dof, field] of [['UX', 'FX'], ['UY', 'FY'], ['UZ', 'FZ']]) {
+      support.push({ node, type: row.TYPE, dof, ours: ours[dof] ?? 0, cii: -row[field] });
+    }
+  }
+  const supportFloor = 0.005 * Math.max(...support.map((row) => Math.abs(row.cii)));
+  const plusY = support.filter((row) => row.dof === 'UY' && /\+Y/u.test(row.type) && !/ANC/u.test(row.type));
+
+  const moved = [];
+  for (const row of ciiDisplacements) {
+    const ours = displacements.get(nodeOf(row));
+    if (!ours) continue;
+    for (const [dof, field] of [['UX', 'DX'], ['UY', 'DY'], ['UZ', 'DZ']]) {
+      moved.push({ node: nodeOf(row), dof, ours: (ours[dof] ?? 0) * 1000, cii: row[field] });
+    }
+  }
+  const movedFloor = 0.01 * Math.max(...moved.map((row) => Math.abs(row.cii)));
+  const supportInside = support.filter((row) => inside(row, supportFloor)).length;
+  const movedInside = moved.filter((row) => inside(row, movedFloor)).length;
+  const sum = (rows, key) => Math.round(rows.filter((row) => row.dof === 'UY').reduce((total, row) => total + row[key], 0));
+
+  report[caseId] = {
+    caesarCase: cii,
+    activeSet: activeSet && { status: activeSet.status, solves: activeSet.solveCount, liftedOff: activeSet.liftedOff.length },
+    supportLoads: {
+      values: support.length,
+      inside: supportInside,
+      floorN: Math.round(supportFloor),
+      verticalN: { lfea: sum(support, 'ours'), caesar: sum(support, 'cii') },
+      liftedOff: {
+        lfea: plusY.filter((row) => Math.abs(row.ours) < 0.5).map((row) => row.node),
+        caesar: plusY.filter((row) => Math.abs(row.cii) < 0.5).map((row) => row.node),
+      },
+      worst: worst(support),
+    },
+    displacements: {
+      nodes: new Set(moved.map((row) => row.node)).size,
+      caesarNodes: new Set(ciiDisplacements.map(nodeOf)).size,
+      values: moved.length,
+      inside: movedInside,
+      floorMm: +movedFloor.toFixed(3),
+      worst: worst(moved),
+    },
+  };
+  allRows[caseId] = { support, moved };
+  const marks = PASS_MARKS[caseId];
+  assert.ok(supportInside >= marks.reactionsInside, `${caseId}: ${supportInside} support values inside, mark ${marks.reactionsInside}.`);
+  assert.ok(movedInside >= marks.displacementsInside, `${caseId}: ${movedInside} displacements inside, mark ${marks.displacementsInside}.`);
+}
+if (rowsOut) writeFileSync(rowsOut, JSON.stringify(allRows));
+console.log(JSON.stringify({
+  check: 'lfea-accdb-sys-rdg-006-nodewise', status: 'PASS', seconds: Math.round((Date.now() - started) / 1000), cases: report,
+}, null, 1));
