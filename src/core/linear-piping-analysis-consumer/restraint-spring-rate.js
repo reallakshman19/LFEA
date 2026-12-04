@@ -18,6 +18,20 @@ export function declaredLengthToSiFactor(lengthUnit) {
   return LENGTH_SCALES[lengthUnit] ?? null;
 }
 
+/**
+ * Metres per unit of a source bundle's raw child-feature lengths (a restraint
+ * GAP, a reducer's DIAMETER2), or null when unresolved. An InputXML bundle
+ * writes them in its one declared unit. An ACCDB bundle declares 'm' because
+ * its node coordinates are converted, but its raw attributes stay in the
+ * file's own unit ("mm."), recorded as unitSystem.declared.length. Reading
+ * them as metres made a 3 mm guide gap 3 m, so no gap ever closed.
+ */
+export function sourceRawLengthToSiFactor(sourceBundle) {
+  const units = sourceBundle?.unitSystem;
+  const raw = typeof units?.declared?.length === 'string' ? units.declared.length : units?.lengthUnit;
+  return declaredLengthToSiFactor(String(raw ?? '').replace(/\.$/u, '').toLowerCase());
+}
+
 /** Force-per-length to N/m, or null when the file's units cannot resolve it. */
 export function springRateToSiFactor(forceDeclaration, lengthUnit) {
   if (!forceDeclaration || !Number.isFinite(forceDeclaration.scale)) return null;

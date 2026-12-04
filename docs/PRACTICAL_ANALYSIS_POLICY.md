@@ -621,6 +621,35 @@ Evidence (app defaults, Sc = Sh = 137.9 MPa, not the model's allowables):
 CI holds the three defaults on BM4_L edited in memory, and the tee stage on a
 two-tee model built in the check (`scripts/lfea-cnode-tee-thermal-defaults-check.mjs`).
 
+### Node by node (2026-12-04)
+
+`scripts/lfea-accdb-sys-rdg-006-nodewise.mjs` (local only) compares support
+loads (288 values) and displacements (1515 values) at every node both
+report. Every support carries friction (μ 0.3), so the comparison is with
+CAESAR's friction-free pair: IXP-WP against CASE 12 (SUS), IXP-WPT against
+CASE 10 (OPE). Inside means within 5% of CAESAR, or within 0.5% of the
+largest support load / 1% of the largest translation.
+
+**A bug it found.** ACCDB restraint gaps reached the gap solver 1000× too
+large: GAP is in the file's unit ("mm.") while the ACCDB bundle declares
+metres, so a 3 mm gap became 3 m and no gap ever closed. Lateral drift was
+22 mm (SUS) and 132 mm (OPE) where CAESAR moves 1.5 mm and 11 mm. Fixed by
+`sourceRawLengthToSiFactor` (`restraint-spring-rate.js`); CI:
+`scripts/lfea-accdb-gap-units-check.mjs`.
+
+| After the gap fix | SUS (CASE 12) | OPE (CASE 10) |
+|---|---|---|
+| Support values inside | 274 / 288 (was 274) | 260 / 288 (was 232) |
+| Displacements inside | 572 / 1515 | 1060 / 1515 |
+| Lift-off at +Y supports | LFEA also lifts 2030 | identical to CAESAR (4 supports) |
+
+These are the script's pass marks. **What is left is the Bourdon effect.**
+LFEA always applies pressure elongation and bend opening; this model was run
+in CAESAR without them (CAESAR's installation default). With both switched
+off in a probe, SUS support values inside go to 288 / 288 and OPE to 276 /
+288, with displacements inside at 1410 and 1192 of 1515. A per-model Bourdon
+setting is step 1 of `docs/NEXT-5-STEPS.md`.
+
 ## InputXML reducers inferred from a size change (2026-12-03)
 
 CAESAR's InputXML export can drop the reducer record and keep only the size
