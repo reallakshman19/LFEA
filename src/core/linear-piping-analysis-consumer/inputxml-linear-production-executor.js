@@ -10,7 +10,7 @@ import {
   inputXmlStiffnessFrameElementProfile,
   inputXmlStiffnessSolverProfile,
 } from './inputxml-linear-stiffness-profile.js';
-import { PRODUCTION_CAPABILITY_PROFILE } from './production-capability-profile.js';
+import { productionCapabilityProfileForHash } from './production-capability-profile.js';
 
 export const INPUTXML_LINEAR_RAW_EXECUTION_BATCH_SCHEMA =
   'fea-inputxml-linear-raw-execution-batch/v1';
@@ -29,7 +29,7 @@ export function executeInputXmlAuthorizedRawCases({
   const preflight = accepted.stiffnessPreflight;
 
   requireQualifiedProfileCustody(preflight, frameProfile, solverProfile);
-  requireCurrentCapabilityCustody(preflight);
+  const capabilityProfile = requireCurrentCapabilityCustody(preflight);
 
   const physicalCases = new Map((accepted.physicalPreparation?.physicalCases ?? [])
     .map((row) => [row.caseId, row]));
@@ -53,7 +53,7 @@ export function executeInputXmlAuthorizedRawCases({
         sourcePreparation: accepted.sourcePreparation,
         bendFactorAuthority: preflight.bendFactorAuthority,
         branchFactorAuthority: preflight.branchFactorAuthority,
-        capabilityProfile: PRODUCTION_CAPABILITY_PROFILE,
+        capabilityProfile,
       },
     );
     requireEffectiveStiffnessCustody(accepted, preflight, elements);
@@ -190,12 +190,14 @@ function requireQualifiedProfileCustody(preflight, frameProfile, solverProfile) 
   }
 }
 
+/** The profile the pre-flight sealed (its Bourdon setting), or stale. */
 function requireCurrentCapabilityCustody(preflight) {
-  const current = semanticHash(PRODUCTION_CAPABILITY_PROFILE);
-  if (preflight.productionCapabilityProfileHash !== current) {
+  const profile = productionCapabilityProfileForHash(preflight.productionCapabilityProfileHash);
+  if (profile === null) {
     throw executionError('INPUTXML_EXECUTION_CAPABILITY_PROFILE_STALE',
       'Production component capability changed after stiffness pre-flight; create a new pre-flight.');
   }
+  return profile;
 }
 
 function requireEffectiveStiffnessCustody(preparation, preflight, elements) {

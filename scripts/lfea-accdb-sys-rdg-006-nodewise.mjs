@@ -58,6 +58,10 @@ await controller.loadAccdbFile({
   arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
 });
 assert.equal(controller.error ?? '', '', `The model must load: ${controller.error}`);
+// This model was run in CAESAR with Bourdon NONE (its installation default),
+// chosen on the Model tab in the app (src/workspace/lfea-bourdon-setting.js).
+controller.setBourdonMode('NONE');
+assert.equal(controller.error ?? '', '', `Bourdon NONE must re-run the pre-flight: ${controller.error}`);
 let preFlight = controller.getPreFlight();
 assert.notEqual(preFlight.status, 'BLOCK');
 if (!preFlight.solveAuthorized) {

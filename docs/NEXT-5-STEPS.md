@@ -27,6 +27,12 @@ first.
 
 ## Step 1 — Bourdon setting per model — M 🔒(D7)
 
+**Status (2026-12-04): done on `feature/bourdon-setting`, D7 = TRANSLATION_AND_ROTATION.**
+The setting is `src/workspace/lfea-bourdon-setting.js`, with its row in the
+policy doc's labelled-basis table. The default gives BM4_L the same
+execution hashes as before; `scripts/lfea-bourdon-setting-check.mjs` is in CI.
+The two large-export scripts now run with NONE, the setting that model was run with.
+
 **Why.** LFEA always applies pressure elongation and bend opening
 (`pressureAxialThrust` and `pressureBourdon` in
 `src/core/linear-piping-analysis-consumer/production-capability-profile.js`).

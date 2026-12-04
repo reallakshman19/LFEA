@@ -6,6 +6,7 @@
  * remain fail-closed; e.g. a bend without a qualified tangent basis is not
  * promoted merely because bend mechanics exist in the compiler.
  */
+import { semanticHash } from '../shared-piping-model/canonical-json.js';
 import { ARC_BEARING_COMPONENT_TYPES, CORNER_INTERSECTION_TANGENT_BASES } from './bend-retopology-contract.js';
 
 export const PRODUCTION_CAPABILITY_PROFILE_SCHEMA = 'lfea-production-capability-profile/v1';
@@ -38,6 +39,65 @@ export const PRODUCTION_CAPABILITY_PROFILE = Object.freeze({
   pressureBourdon: true,
   pressureCodeStress: true,
 });
+
+/**
+ * CAESAR's Bourdon setting, which says which pressure effects become
+ * structural load. NONE: neither. TRANSLATION: pressure elongation of the
+ * pipe, no bend opening. TRANSLATION_AND_ROTATION: both, which is
+ * PRODUCTION_CAPABILITY_PROFILE itself, so its hash and every run on it are
+ * unchanged. The B31 pressure stress is a code stress and stays on in all three.
+ */
+export const BOURDON_MODES = Object.freeze(['NONE', 'TRANSLATION', 'TRANSLATION_AND_ROTATION']);
+
+const PROFILE_BY_BOURDON_MODE = Object.freeze({
+  NONE: Object.freeze({
+    ...PRODUCTION_CAPABILITY_PROFILE,
+    profileId: 'LFEA_PRODUCTION_CAPABILITY_R1_BOURDON_NONE',
+    pressureAxialThrust: false,
+    pressureBourdon: false,
+  }),
+  TRANSLATION: Object.freeze({
+    ...PRODUCTION_CAPABILITY_PROFILE,
+    profileId: 'LFEA_PRODUCTION_CAPABILITY_R1_BOURDON_TRANSLATION',
+    pressureBourdon: false,
+  }),
+  TRANSLATION_AND_ROTATION: PRODUCTION_CAPABILITY_PROFILE,
+});
+
+/** The production profile for a Bourdon setting; throws on an unknown one. */
+export function productionCapabilityProfileFor(bourdonMode) {
+  const profile = PROFILE_BY_BOURDON_MODE[bourdonMode];
+  if (!profile) {
+    const error = new TypeError(`Unknown Bourdon setting: ${String(bourdonMode)}.`);
+    error.code = 'PRODUCTION_BOURDON_SETTING_UNKNOWN';
+    throw error;
+  }
+  return profile;
+}
+
+let profilesByHash = null;
+
+/**
+ * The profile a stiffness pre-flight sealed, found by its hash, or null when
+ * no Bourdon setting gives that hash (a stale pre-flight). The executor,
+ * recovery and the publication case chains read the setting this way, so a
+ * run always uses the setting its pre-flight was prepared with.
+ */
+export function productionCapabilityProfileForHash(hash) {
+  profilesByHash ??= new Map(BOURDON_MODES.map((mode) => [semanticHash(PROFILE_BY_BOURDON_MODE[mode]), PROFILE_BY_BOURDON_MODE[mode]]));
+  return profilesByHash.get(hash) ?? null;
+}
+
+/** The sealed profile of a stiffness pre-flight; throws when it is stale. */
+export function sealedProductionCapabilityProfile(stiffnessPreflight) {
+  const profile = productionCapabilityProfileForHash(stiffnessPreflight?.productionCapabilityProfileHash);
+  if (profile === null) {
+    const error = new Error('Production capability changed after stiffness pre-flight; create a new pre-flight.');
+    error.code = 'PRODUCTION_CAPABILITY_PROFILE_STALE';
+    throw error;
+  }
+  return profile;
+}
 
 export const PRODUCTION_REPRESENTABLE_COMPONENT_KINDS = Object.freeze([
   'STRAIGHT_PIPE', 'RIGID', 'BEND', 'REDUCER', 'TEE',
