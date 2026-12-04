@@ -75,7 +75,7 @@ fail in CI.
 ```powershell
 node scripts/run-ci-checks.mjs
 ```
-279 checks (the list in `scripts/ci-checks.json`); locally it takes over 10
+280 checks (the list in `scripts/ci-checks.json`); locally it takes over 10
 minutes, so run it in the background.
 
 ```powershell
@@ -118,7 +118,7 @@ CI (`.github/workflows/ci.yml`) runs lint, `check:ci`, build plus
 | `src/workspace/` | Inherited LFEA pipeline UI: source workflow, pre-flight, diagnostics, model review, SVG, workbench, ACCDB intake, defaults (`lfea-thermal-default.js`, `lfea-hanger-design.js`, `lfea-default-case-selection.js`, `lfea-geometry-allowance.js`) |
 | `src/core/linear-fea-*` | The FEA engine: material, section, frame element, piping components (bend/reducer/tee/valve), model compiler, load case, solver, result recovery, B31 code engine, B31J factor calculator |
 | `src/core/geometry`, `piping-topology`, `shared-*`, `support-restraints` | Common geometry, InputXML/ACCDB adapters, topology, shared piping model, canonical JSON and semantic hashing |
-| `scripts/` | About 460 check scripts. `scripts/ci-checks.json` lists the 279 that CI runs. |
+| `scripts/` | About 460 check scripts. `scripts/ci-checks.json` lists the 280 that CI runs. |
 | `benchmarks/LFEA/` | `BM1/`, `BM4/` (`InputXML_BM4.xml`, `Output_BM4.xml`), `BM4/BM4_L/BM4_L.ACCDB`, `CAESAR_ACCDB/` profiles, `B31J/`, `B31_APPENDIX_D/`, `SPRING_DRAFT/` |
 | `e2e/` | Playwright specs. Only `lfea-standalone.spec.js` runs in CI; it **imports** `lfea-standalone-real-model.spec.js`. |
 | `docs/` | `ROADMAP.md`, `NEXT-PHASES.md`, `PRACTICAL_ANALYSIS_POLICY.md`, `AUDIT.md`, `DRIFT_REVIEW.md`, `UNWIRED_MODULES.md` |
