@@ -646,12 +646,17 @@ metres, so a 3 mm gap became 3 m and no gap ever closed. Lateral drift was
 | Displacements inside | 572 / 1515 | 1060 / 1515 |
 | Lift-off at +Y supports | LFEA also lifts 2030 | identical to CAESAR (4 supports) |
 
-These are the script's pass marks. **What is left is the Bourdon effect.**
-LFEA always applies pressure elongation and bend opening; this model was run
-in CAESAR without them (CAESAR's installation default). With both switched
-off in a probe, SUS support values inside go to 288 / 288 and OPE to 276 /
-288, with displacements inside at 1410 and 1192 of 1515. A per-model Bourdon
-setting is step 1 of `docs/NEXT-5-STEPS.md`.
+**What was left was the Bourdon effect.** LFEA always applied pressure
+elongation and bend opening; this model was run in CAESAR without them
+(CAESAR's installation default). Since the per-model Bourdon setting
+(2026-12-04, labelled-basis table), the scripts choose NONE, as the app's
+Model tab does, and the pass marks are:
+
+| Bourdon NONE | SUS (CASE 12) | OPE (CASE 10) |
+|---|---|---|
+| Support values inside | **288 / 288** (was 274) | **276 / 288** (was 260) |
+| Displacements inside | **1410 / 1515** (was 572) | **1192 / 1515** (was 1060) |
+| Lift-off at +Y supports | 1 | identical to CAESAR (4 supports) |
 
 ## ACCDB raw-unit audit (2026-12-04)
 

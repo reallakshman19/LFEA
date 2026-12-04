@@ -46,8 +46,9 @@ const JOINING_ANCHOR_NODE = '70';
 
 /** Floors under which a case may not fall (counts of values inside tolerance). */
 export const PASS_MARKS = Object.freeze({
-  'IXP-WP': Object.freeze({ reactionsInside: 274, displacementsInside: 572 }),
-  'IXP-WPT': Object.freeze({ reactionsInside: 260, displacementsInside: 1060 }),
+  // Raised 2026-12-04 with Bourdon NONE (was 274 / 572 and 260 / 1060 with it on).
+  'IXP-WP': Object.freeze({ reactionsInside: 288, displacementsInside: 1410 }),
+  'IXP-WPT': Object.freeze({ reactionsInside: 276, displacementsInside: 1192 }),
 });
 
 const bytes = readFileSync(MODEL);

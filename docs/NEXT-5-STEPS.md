@@ -31,7 +31,9 @@ first.
 The setting is `src/workspace/lfea-bourdon-setting.js`, with its row in the
 policy doc's labelled-basis table. The default gives BM4_L the same
 execution hashes as before; `scripts/lfea-bourdon-setting-check.mjs` is in CI.
-The two large-export scripts now run with NONE, the setting that model was run with.
+The two large-export scripts now run with NONE, the setting that model was run
+with: support values inside 288/288 (SUS) and 276/288 (OPE), displacements
+1410 and 1192 of 1515 (were 274, 260, 572 and 1060); pass marks raised.
 
 **Why.** LFEA always applies pressure elongation and bend opening
 (`pressureAxialThrust` and `pressureBourdon` in
