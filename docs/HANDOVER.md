@@ -75,7 +75,7 @@ fail in CI.
 ```powershell
 node scripts/run-ci-checks.mjs
 ```
-278 checks (the list in `scripts/ci-checks.json`); locally it takes over 10
+279 checks (the list in `scripts/ci-checks.json`); locally it takes over 10
 minutes, so run it in the background.
 
 ```powershell
@@ -118,7 +118,7 @@ CI (`.github/workflows/ci.yml`) runs lint, `check:ci`, build plus
 | `src/workspace/` | Inherited LFEA pipeline UI: source workflow, pre-flight, diagnostics, model review, SVG, workbench, ACCDB intake, defaults (`lfea-thermal-default.js`, `lfea-hanger-design.js`, `lfea-default-case-selection.js`, `lfea-geometry-allowance.js`) |
 | `src/core/linear-fea-*` | The FEA engine: material, section, frame element, piping components (bend/reducer/tee/valve), model compiler, load case, solver, result recovery, B31 code engine, B31J factor calculator |
 | `src/core/geometry`, `piping-topology`, `shared-*`, `support-restraints` | Common geometry, InputXML/ACCDB adapters, topology, shared piping model, canonical JSON and semantic hashing |
-| `scripts/` | About 460 check scripts. `scripts/ci-checks.json` lists the 273 that CI runs. |
+| `scripts/` | About 460 check scripts. `scripts/ci-checks.json` lists the 279 that CI runs. |
 | `benchmarks/LFEA/` | `BM1/`, `BM4/` (`InputXML_BM4.xml`, `Output_BM4.xml`), `BM4/BM4_L/BM4_L.ACCDB`, `CAESAR_ACCDB/` profiles, `B31J/`, `B31_APPENDIX_D/`, `SPRING_DRAFT/` |
 | `e2e/` | Playwright specs. Only `lfea-standalone.spec.js` runs in CI; it **imports** `lfea-standalone-real-model.spec.js`. |
 | `docs/` | `ROADMAP.md`, `NEXT-PHASES.md`, `PRACTICAL_ANALYSIS_POLICY.md`, `AUDIT.md`, `DRIFT_REVIEW.md`, `UNWIRED_MODULES.md` |
@@ -283,6 +283,7 @@ Main comparison scripts:
 
 | PR | What |
 |---|---|
+| (open) | `feature/accdb-raw-units` (step 3, on top of the branch below): every raw ACCDB value through `source-raw-units.js`; spring rates in CAESAR's own stiffness unit for both formats (an ACCDB rate was refused, an InputXML one ten times too stiff); `lfea-accdb-raw-units-check.mjs` |
 | (open) | `feature/sys-rdg-006-nodewise`: ACCDB restraint gaps reached the solver 1000× too large (3 mm read as 3 m); node-by-node comparison of the large CAESAR export (see the 2026-12-04 report) |
 | #29 | ACCDB: a CNODE anchor between coincident nodes is joined, carbon-steel thermal default covers 48 CAESAR steels, an element with a tee at each end is flexible at one; a large CAESAR export runs end to end |
 | #28 | InputXML reducers inferred from a size change; declared reducers solved as ten cylinders |
@@ -376,9 +377,16 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   `lengthUnit: 'm'` because node coordinates are converted, but each child
   feature's `rawAttributes` (GAP, a reducer's DIAMETER2, ...) is in the file's
   own unit, recorded as `unitSystem.declared.length` ("mm."). Convert raw
-  lengths with `sourceRawLengthToSiFactor(sourceBundle)`
-  (`restraint-spring-rate.js`), never with `lengthUnit`. Reading GAP against
-  'm' made every 3 mm gap 3 m until 2026-12-04.
+  values with the factors in `source-raw-units.js` (formerly
+  `restraint-spring-rate.js`): `sourceRawLengthToSiFactor`,
+  `sourceRawForceToSiFactor`, `sourceRawStiffnessToSiFactor`. The ACCDB
+  bundle carries them as `unitSystem.rawToSi`. Never use `lengthUnit` or an
+  inline factor. Reading GAP against 'm' made every 3 mm gap 3 m until
+  2026-12-04. The audit of every reader is in
+  `docs/PRACTICAL_ANALYSIS_POLICY.md` ("ACCDB raw-unit audit").
+- **CAESAR's stiffness unit is its own.** Spring rates are in `TRANS`
+  (ACCDB) or `<TRANS_STIFF>` (InputXML), not force over length: BM1, BM4 and
+  BM4_L are mm and N but N/cm for stiffness.
 - **CAESAR's friction-free cases.** A model whose supports carry friction
   usually also has a friction-free copy of SUS and OPE (BM4 CASE 19/20, BM4_L
   CASE 6/5, the large export CASE 12/10). Compare LFEA with those until P1.1

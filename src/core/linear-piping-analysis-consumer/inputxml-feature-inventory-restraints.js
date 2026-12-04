@@ -1,4 +1,4 @@
-import { resolveSpringRate } from './restraint-spring-rate.js';
+import { resolveSpringRate } from './source-raw-units.js';
 import {
   resolveRestraintTypeMutation,
   restraintTypeCodeLabel,

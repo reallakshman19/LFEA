@@ -1,5 +1,5 @@
 import { isCaesarUnsetSentinel } from '../geometry/adapters/caesar-unset-sentinel.js';
-import { declaredLengthToSiFactor } from './restraint-spring-rate.js';
+import { declaredLengthToSiFactor } from './source-raw-units.js';
 import {
   DISCLOSED_GENERIC_ANALYZER_APPROXIMATION_PROFILE as APPROXIMATE,
   STRICT_INPUTXML_LINEAR_STATIC_PROFILE as STRICT,

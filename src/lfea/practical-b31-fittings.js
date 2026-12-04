@@ -7,7 +7,7 @@ import {
   reducerGeometry,
   weldingTeeGeometry,
 } from '../core/linear-fea-b31-factor-calculator/index.js';
-import { declaredLengthToSiFactor, sourceRawLengthToSiFactor } from '../core/linear-piping-analysis-consumer/restraint-spring-rate.js';
+import { declaredLengthToSiFactor, sourceRawLengthToSiFactor } from '../core/linear-piping-analysis-consumer/source-raw-units.js';
 import { LFEA_WELDOLET_DEFAULT, lfeaWeldoletRunFactors } from './lfea-weldolet-default.js';
 
 export { LFEA_WELDOLET_DEFAULT };

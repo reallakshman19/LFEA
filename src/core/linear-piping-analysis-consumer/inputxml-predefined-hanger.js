@@ -1,8 +1,5 @@
 import { isCaesarUnsetSentinel } from '../geometry/adapters/caesar-unset-sentinel.js';
-import {
-  declaredLengthToSiFactor,
-  resolveSpringRate,
-} from './restraint-spring-rate.js';
+import { resolveSpringRate } from './source-raw-units.js';
 import {
   DISCLOSED_GENERIC_ANALYZER_APPROXIMATION_PROFILE as APPROXIMATE,
   STRICT_INPUTXML_LINEAR_STATIC_PROFILE as STRICT,
@@ -37,16 +34,17 @@ export function hangerDesignFor(hangerDesign, sourceFeatureId) {
   return null;
 }
 
-export function classifyPredefinedHanger(attributes, stiffnessToSi, lengthUnit, design) {
+/**
+ * stiffnessToSi converts SPRING_RATE (the file's stiffness unit) and forceToSi
+ * COLD_LOAD (its force unit), both from source-raw-units.js. The force factor is
+ * not stiffness times length: CAESAR's stiffness unit is its own (N/cm with mm).
+ */
+export function classifyPredefinedHanger(attributes, stiffnessToSi, forceToSi, design) {
   const nodeId = nodeAttribute(attributes, ['NODE']);
   const springRate = optionalNumber(attributes, ['SPRING_RATE']);
   const coldLoad = optionalNumber(attributes, ['COLD_LOAD']);
   const numberOfHangers = optionalNumber(attributes, ['NUM_HANGERS']);
   const rate = resolveSpringRate(springRate, stiffnessToSi);
-  const lengthScale = declaredLengthToSiFactor(lengthUnit);
-  const forceToSi = Number.isFinite(stiffnessToSi) && Number.isFinite(lengthScale)
-    ? stiffnessToSi * lengthScale
-    : null;
   const countValid = Number.isInteger(numberOfHangers) && numberOfHangers > 0;
   const coldLoadDeclared = finitePositive(coldLoad) ? coldLoad : null;
   const coldLoadPerHanger = coldLoadDeclared !== null && Number.isFinite(forceToSi)

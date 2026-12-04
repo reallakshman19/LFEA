@@ -14,6 +14,7 @@ import {
 } from './inputxml-predefined-hanger.js';
 import { isSifSlotUnfilled, isForcesMomentsSlotUnfilled } from './inputxml-feature-inventory-slots.js';
 import { mergeCoveredDuplicateRestraints } from './inputxml-restraint-duplicate-merge.js';
+import { sourceRawForceToSiFactor, sourceRawStiffnessToSiFactor } from './source-raw-units.js';
 import {
   classifySpecifiedDisplacement,
   specifiedDisplacementActive,
@@ -39,7 +40,7 @@ export function buildInputXmlFeatureInventory(sourceBundle, options) {
     || !Array.isArray(sourceBundle.geometry?.segments)) {
     throw new TypeError('InputXML feature inventory requires a retained source bundle.');
   }
-  const stiffnessToSi = sourceBundle.geometry.summary?.inputXmlStiffnessToSiFactor ?? null;
+  const rawToSi = { stiffness: sourceRawStiffnessToSiFactor(sourceBundle), force: sourceRawForceToSiFactor(sourceBundle) };
   const lengthUnit = sourceBundle.geometry.summary?.inputXmlLengthUnit
     ?? sourceBundle.geometry.unit
     ?? null;
@@ -74,7 +75,7 @@ export function buildInputXmlFeatureInventory(sourceBundle, options) {
 
     for (const feature of element.childFeatures ?? []) {
       rows.push(childInventory({
-        element, feature, segment, componentInventoryId, stiffnessToSi, lengthUnit, hangerDesign, modelNodeIds,
+        element, feature, segment, componentInventoryId, rawToSi, lengthUnit, hangerDesign, modelNodeIds,
       }));
     }
     rows.push(...fieldInventory(element, segment));
@@ -85,7 +86,7 @@ export function buildInputXmlFeatureInventory(sourceBundle, options) {
 }
 
 function childInventory({
-  element, feature, segment, componentInventoryId, stiffnessToSi, lengthUnit, hangerDesign, modelNodeIds,
+  element, feature, segment, componentInventoryId, rawToSi, lengthUnit, hangerDesign, modelNodeIds,
 }) {
   const kind = String(feature.kind ?? 'UNKNOWN').toUpperCase();
   const sourceFeatureId = String(feature.sourceFeatureId);
@@ -122,7 +123,7 @@ function childInventory({
   }
   if (kind === 'HANGER') {
     const classification = classifyPredefinedHanger(
-      feature.rawAttributes, stiffnessToSi, lengthUnit, hangerDesignFor(hangerDesign, sourceFeatureId),
+      feature.rawAttributes, rawToSi.stiffness, rawToSi.force, hangerDesignFor(hangerDesign, sourceFeatureId),
     );
     return inventoryRow({
       ...common,
@@ -145,7 +146,7 @@ function childInventory({
     return inventoryRow({ ...common, classification: { kind }, dispositions: both(exactDisposition()) });
   }
   if (kind === 'RESTRAINT') {
-    const classification = classifyRestraint(feature.rawAttributes, element, segment, stiffnessToSi);
+    const classification = classifyRestraint(feature.rawAttributes, element, segment, rawToSi.stiffness);
     return inventoryRow({
       ...common,
       active: classification.active,

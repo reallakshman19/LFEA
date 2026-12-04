@@ -176,6 +176,7 @@
     "scripts/lfea-accdb-generality-check.mjs",
     "scripts/lfea-cnode-tee-thermal-defaults-check.mjs",
     "scripts/lfea-accdb-gap-units-check.mjs",
+    "scripts/lfea-accdb-raw-units-check.mjs",
     "scripts/lfea-real-model-defaults-check.mjs",
     "scripts/lfea-unilateral-active-set-check.mjs",
     "scripts/lfea-preflight-phase1-indexed-model-check.mjs",

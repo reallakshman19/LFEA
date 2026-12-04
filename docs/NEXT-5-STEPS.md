@@ -116,6 +116,12 @@ within the friction-free counts of section 4.2 of the 2026-12-04 report.
 
 ## Step 3 — ACCDB raw-unit audit — S–M
 
+**Status (2026-12-04): done on `feature/accdb-raw-units`.** The audit table
+and four open findings are in `docs/PRACTICAL_ANALYSIS_POLICY.md` ("ACCDB
+raw-unit audit"). One correction to the design below: CAESAR's `TRANS` is its
+own unit, not force over length (BM4_L is mm and N, but N/cm for stiffness),
+and the same was wrong for InputXML `<TRANS_STIFF>`, so both are fixed.
+
 **Why.** The gap bug (3 mm read as 3 m) came from one trap: an ACCDB bundle
 declares `lengthUnit: 'm'` while its raw child attributes stay in the file's
 unit. `sourceRawLengthToSiFactor` now handles lengths. Other raw values have

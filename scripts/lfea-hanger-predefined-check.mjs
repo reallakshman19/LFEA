@@ -21,7 +21,7 @@ const baseAttributes = {
   NODE: '40.000000', HGR_TYPE: '1.000000', SPRING_RATE: '1750.000000',
   COLD_LOAD: '4500.000000', NUM_HANGERS: '1.000000',
 };
-const one = classifyPredefinedHanger(baseAttributes, 1000, 'mm');
+const one = classifyPredefinedHanger(baseAttributes, 1000, 1);
 assert.equal(one.springRatePerHanger, 1750000);
 assert.equal(one.springRateTotal, deliberateBreak ? 1750001 : 1750000,
   '1750 N/mm must compile as 1.75e6 N/m');
@@ -30,20 +30,20 @@ assert.equal(one.coldLoadTotal, 4500);
 assert.equal(one.numberOfHangers, 1);
 assert.equal(predefinedHangerDispositions(one)[PROFILE].disposition, 'IMPLEMENTED_EXACTLY');
 
-const two = classifyPredefinedHanger({ ...baseAttributes, NUM_HANGERS: '2.000000' }, 1000, 'mm');
+const two = classifyPredefinedHanger({ ...baseAttributes, NUM_HANGERS: '2.000000' }, 1000, 1);
 assert.equal(two.springRateTotal, 3500000, 'two hangers must double the per-hanger spring rate');
 assert.equal(two.coldLoadTotal, 9000, 'two hangers must double the per-hanger cold load');
 
-const unresolved = classifyPredefinedHanger(baseAttributes, null, 'mm');
+const unresolved = classifyPredefinedHanger(baseAttributes, null, 1);
 assert.equal(predefinedHangerDispositions(unresolved)[PROFILE].limitationCode,
   'MODEL_HANGER_UNITS_UNRESOLVED');
-const incomplete = classifyPredefinedHanger({ ...baseAttributes, COLD_LOAD: '-1.010100' }, 1000, 'mm');
+const incomplete = classifyPredefinedHanger({ ...baseAttributes, COLD_LOAD: '-1.010100' }, 1000, 1);
 assert.equal(predefinedHangerDispositions(incomplete)[PROFILE].limitationCode,
   'MODEL_HANGER_PREDEFINED_DATA_INCOMPLETE');
-const invalidCount = classifyPredefinedHanger({ ...baseAttributes, NUM_HANGERS: '0.000000' }, 1000, 'mm');
+const invalidCount = classifyPredefinedHanger({ ...baseAttributes, NUM_HANGERS: '0.000000' }, 1000, 1);
 assert.equal(predefinedHangerDispositions(invalidCount)[PROFILE].limitationCode,
   'MODEL_HANGER_COUNT_INVALID');
-const missingNode = classifyPredefinedHanger({ ...baseAttributes, NODE: '-1.010100' }, 1000, 'mm');
+const missingNode = classifyPredefinedHanger({ ...baseAttributes, NODE: '-1.010100' }, 1000, 1);
 assert.equal(missingNode.nodeId, null);
 assert.equal(predefinedHangerDispositions(missingNode)[PROFILE].limitationCode,
   'MODEL_HANGER_NODE_INVALID');

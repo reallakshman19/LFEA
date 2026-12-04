@@ -1,4 +1,4 @@
-import { sourceRawLengthToSiFactor } from '../core/linear-piping-analysis-consumer/restraint-spring-rate.js';
+import { sourceRawLengthToSiFactor } from '../core/linear-piping-analysis-consumer/source-raw-units.js';
 
 /**
  * One-way and gapped supports, solved by active-set iteration.

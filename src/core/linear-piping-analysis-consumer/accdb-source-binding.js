@@ -5,7 +5,7 @@ import {
   childFeatureRecords,
 } from './accdb-source-child-features.js';
 import { INPUTXML_MODEL_HEALTH_SOURCE_SCHEMA } from '../geometry/adapters/inputxml-model-health-source.js';
-import { accdbLengthToMetres } from '../geometry/adapters/accdb-unit-system.js';
+import { accdbRawUnitScales } from '../geometry/adapters/accdb-unit-system.js';
 
 /**
  * Wrap ACCDB-derived canonical geometry in the same
@@ -43,10 +43,15 @@ export function parseAccdbModelHealthSource(sourceTables, options) {
   const sifsByNode = groupByNode(tables.INPUT_SIFTEES.rows, 'NODE');
   const restraintsByNode = accdbRestraintsByNode(tables.INPUT_RESTRAINTS.rows, elementRows);
 
-  // The same metres-per-unit the geometry adapter resolved (label, or the
-  // file's own conversion factor), so the closure check compares like with
-  // like whichever way the unit was read.
-  const lengthToMetres = accdbLengthToMetres(tables.INPUT_UNITS.rows[0]);
+  // The same SI factors the geometry adapter resolved (label, or the file's
+  // own conversion factor): the closure check compares like with like, and
+  // every raw child-feature value is converted from rawToSi, never from the
+  // 'm' the coordinates were converted to (source-raw-units.js).
+  const { rawToSi, diagnostics: rawUnitDiagnostics } = accdbRawUnitScales(tables.INPUT_UNITS.rows[0], {
+    stiffnessDeclared: tables.INPUT_RESTRAINTS.rows.some((row) => (numberOrNull(row.STIFFNESS) ?? 0) > 0),
+  });
+  geometry.diagnostics.push(...rawUnitDiagnostics);
+  const lengthToMetres = rawToSi.length;
   const effectiveByField = new Map();
   const elementRecords = elementRows.map((row, sourceIndex) => {
     const sourceFeatureId = `PIPINGELEMENT[${sourceIndex}]`;
@@ -89,7 +94,7 @@ export function parseAccdbModelHealthSource(sourceTables, options) {
     jobName: tables.INPUT_BASIC_ELEMENT_DATA.rows[0]?.JOBNAME ?? null,
     modelFeatureId: null,
     modelAttributes: Object.freeze({}),
-    unitSystem: Object.freeze({ lengthUnit: geometry.unit, declared: geometry.summary?.accdbUnits ?? null }),
+    unitSystem: Object.freeze({ lengthUnit: geometry.unit, declared: geometry.summary?.accdbUnits ?? null, rawToSi }),
     // CAESAR stores ACCDB node coordinates as single-precision REALs -- every
     // one of the 576 coordinates in the real BM4_L.ACCDB is exactly a float32
     // value. Declaring that lets the topology closure check allow for the

@@ -51,6 +51,7 @@ instead:
 | Reducers ran as one uniform-section element at the large-end size (`GENERIC_APPROX_REDUCER_UNIFORM_SECTION`). The ten-cylinder condensation existed but stayed off, and a pressurized reducer would have been refused (`REDUCER_TAPERED_AXIAL_PRESSURE_BASIS_UNQUALIFIED`) rather than lose its pressure load | On by default since 2026-12-03 (`reducerExactMechanics`). Each reducer is ten midpoint-sampled cylinders condensed onto its two end nodes. Pressure elongation is carried cylinder by cylinder: each cylinder takes its own closed-end strain (1 − 2ν)·P·d²/(E·(D² − d²)), and the condensed element carries N = k_axial · Σ L_i·ε_i (`CLOSED_END_PRESSURE_AXIAL_STRAIN_TEN_CYLINDER_MIDPOINT_V1`, `reducer-condensation-augmentation.js`). NOT ENGINEER-REVIEWED: the conical wall's own pressure traction is not resolved. The basis is whole-model BM4_L parity (below), not a source rule. | Element limitation `UNQUALIFIED_SAMPLING_REDUCER_TEN_CYLINDER_MIDPOINT` on every reducer. |
 | ACCDB features the adapter does not read (hangers, specified displacements, uniform and wind loads, nozzle flexibility, flange checks, T2–T9, P2–P9, hydrotest pressure) disappeared without a word: the run looked complete | Each kind raises one named finding listing its elements (`src/core/geometry/adapters/accdb-unread-features.js`, `ACCDB_UNREAD_FEATURE_OMITTED_V1`, `NOT ENGINEER-REVIEWED (feature declared in the CAESAR model, not modelled here)`). CONDITIONAL where it changes the results of the cases that are run (hangers, displacements, uniform loads, nozzle flexibility); ADVISORY where it only marks the edge of what is run (wind, flange checks, conditions beyond T1/P1). The run goes ahead without the feature. | Pre-flight finding, e.g. "The model declares 1 spring hanger(s) on element(s) 22. The pipe is left unsupported at each hanger, …" |
 | ACCDB unit labels outside a short list (`lb./sq.in.`, `N./sq.mm.`, `kg./sq.cm.`, `kg.`, `kg.m.`, `kg./cu.m.`) stopped the import (`ACCDB_UNIT_TOKEN_UNSUPPORTED`) | CAESAR's own spellings are read (psi, MPa, kgf/cm², kgf, kgf·m, kg/m³, lb/ft³, g/cm³). A label still unknown is converted with the file's own factor from INPUT_UNITS (CLENGTH, CSTRESS, …: file units per inch, lbf, in·lbf, psi, lb/in³), `ACCDB_UNIT_FROM_FILE_CONVERSION_FACTOR_V1`, NOT ENGINEER-REVIEWED, CONDITIONAL (`src/core/geometry/adapters/accdb-unit-system.js`). Where the file gives both, they must agree to 0.1%; if not, nothing in that unit is converted and the model stops (`ACCDB_UNIT_LABEL_FACTOR_DISAGREE`). Temperature stays label-only (its factor has no offset). | Pre-flight finding: "… Converted with the file's own factor CSTRESS: 1 "…" = … SI, good to about five significant figures." |
+| A declared spring rate (restraint `STIFFNESS`, hanger `SPRING_RATE`) from an ACCDB had no conversion, so any ACCDB model with one stopped (`INPUTXML_STRUCTURAL_SPRING_RATE_UNRESOLVED`). From an InputXML it was read as the file's force over its length, but CAESAR states rates in its own stiffness unit: BM1, BM4 and BM4_L write lengths in mm and stiffness in N/cm, so a rate came out ten times too stiff. A hanger's `COLD_LOAD` was converted with stiffness × length, the same error inverted. | Since 2026-12-04 (`src/core/linear-piping-analysis-consumer/source-raw-units.js`, formerly `restraint-spring-rate.js`). The rate is converted with the file's stiffness unit, ACCDB `INPUT_UNITS.TRANS` or InputXML `<TRANS_STIFF>`: read from its label and checked against its factor (`CTRANS` / `FACTOR`, file units per lbf/in). If the two disagree, nothing is converted, so a declared rate is refused. An unknown label uses the factor (ACCDB: `ACCDB_UNIT_FROM_FILE_CONVERSION_FACTOR_V1`, as for the other units). An InputXML file with `<UNITS>` but no `<TRANS_STIFF>` (no CAESAR export lacks one) reads the rate as force over length, `LFEA_STIFFNESS_UNIT_FORCE_PER_LENGTH_DEFAULT`, NOT ENGINEER-REVIEWED. `COLD_LOAD` uses the file's force unit. Every raw ACCDB child-feature value is converted from the bundle's `rawToSi` (length, force, stiffness), never from the `m` its coordinates were converted to. | ACCDB with an unknown label: pre-flight finding "… Converted with the file's own factor CTRANS …". InputXML without `<TRANS_STIFF>`: ADVISORY finding `LFEA_STIFFNESS_UNIT_FORCE_PER_LENGTH_DEFAULT`, naming each spring it applies to. |
 | An InputXML exported without its reducer records (CAESAR drops them; BM4 has four, BM1 one) solved and checked each reducer as plain pipe at its own size: the cone's stiffness, weight and small-end pressure term were wrong, and a declared InputXML `<REDUCER>` was labelled ten-cylinder but solved as a uniform stick | Since 2026-12-03 (`src/core/geometry/adapters/inputxml-reducers.js`). Where exactly two elements meet at a node and their ODs differ by more than 1%, the element that ends there is a concentric reducer from its own size to the next element's, when it is plain pipe, the next element starts there, it is no longer than twice the larger OD (B16.9 reducers are at most about 1.6 times), and the next element declares a wall. Its small-end wall is the next element's. It is solved as ten cylinders and checked with the B31J reducer factors, cone angle, r2 and L2 from the reducer defaults above. A declared `<REDUCER>` now feeds the same solve (THICKNESS2 0 takes the joining element's declared wall). A size change the rule does not take stays plain pipe on both sides, named in `INPUTXML_SIZE_CHANGE_NOT_INFERRED` (ADVISORY). ACCDB models are not inferred: CAESAR's database keeps its reducer records. | Pre-flight `INPUTXML_REDUCER_INFERRED_FROM_SIZE_CHANGE` (CONDITIONAL), `sourceId: LFEA_REDUCER_INFERRED_FROM_SIZE_CHANGE`, `NOT ENGINEER-REVIEWED (reducer inferred from a size change, no reducer record in the file)`; the B31 note reads "inferred reducer …" |
 | An ACCDB anchor with a connected node (CAESAR `CNODE`, used to tie a nozzle to a vessel model or one pipe to another) stopped the model (`ACCDB_RESTRAINT_CONNECTED_NODE_NOT_SUPPORTED`) | Since 2026-12-03 (`src/core/geometry/adapters/accdb-connected-anchors.js`). A rigid anchor (no stiffness) between two element-end nodes within 0.1 mm of each other is a rigid joint, so the two nodes are joined as one, numbered as the anchor's node (where CAESAR reports the anchor), on every element, SIF and restraint row. The anchor row is dropped: its force is internal to the joint, though CAESAR still lists it among restraint loads. The geometry adapter and the model-health source read the same joined tables. A guide or stop with a CNODE, an anchor with a stiffness, or two nodes apart still stop. | Pre-flight `ACCDB_CONNECTED_ANCHOR_JOINED` (CONDITIONAL), `labelledDefault: LFEA_CONNECTED_ANCHOR_AS_RIGID_JOINT`, `NOT ENGINEER-REVIEWED (anchor to a connected node at the same point, joined as one node)`, naming each pair ("70 to 71") |
 | An element with a welding tee at each end (two tees back to back on a header) stopped the tee stage (`BRANCH_ELEMENT_MULTIPLE_JUNCTIONS`): the stage builds one set of B31J end springs and rigid offsets per element, in one local frame, and the two tees need not share a plane | Since 2026-12-03 (`src/core/geometry/adapters/tee-at-both-ends.js`, `inputxml-production-branch-modifiers.js`). The first tee in ASCII node order keeps its B31J flexibility on the element; at the other tee the element joins rigidly (slightly stiffer there than CAESAR). That tee's other two legs keep theirs, and both ends are still checked with B31J tee SIFs. The stage records each rigid join, and the import finding names the same elements and ends. | Pre-flight `TEE_FLEXIBILITY_AT_ONE_END_ONLY` (CONDITIONAL), `labelledDefault: LFEA_TEE_FLEXIBILITY_FIRST_END_ONLY`, `NOT ENGINEER-REVIEWED (tee flexibility at one end of an element that has a welding tee at each end)`, naming each element ("1030-1050") |
@@ -634,7 +635,7 @@ largest support load / 1% of the largest translation.
 large: GAP is in the file's unit ("mm.") while the ACCDB bundle declares
 metres, so a 3 mm gap became 3 m and no gap ever closed. Lateral drift was
 22 mm (SUS) and 132 mm (OPE) where CAESAR moves 1.5 mm and 11 mm. Fixed by
-`sourceRawLengthToSiFactor` (`restraint-spring-rate.js`); CI:
+`sourceRawLengthToSiFactor` (`restraint-spring-rate.js`, now `source-raw-units.js`); CI:
 `scripts/lfea-accdb-gap-units-check.mjs`.
 
 | After the gap fix | SUS (CASE 12) | OPE (CASE 10) |
@@ -649,6 +650,55 @@ in CAESAR without them (CAESAR's installation default). With both switched
 off in a probe, SUS support values inside go to 288 / 288 and OPE to 276 /
 288, with displacements inside at 1410 and 1192 of 1515. A per-model Bourdon
 setting is step 1 of `docs/NEXT-5-STEPS.md`.
+
+## ACCDB raw-unit audit (2026-12-04)
+
+Step 3 of `docs/NEXT-5-STEPS.md`. An ACCDB bundle says `lengthUnit: 'm'`
+because its coordinates are converted, while its child features' raw
+attributes stay in the file's units. The gap bug (3 mm read as 3 m) came from
+that. Every reader of a raw child-feature value, and how it converts:
+
+| Reader | Raw value | Dimension | Conversion | State |
+|---|---|---|---|---|
+| `unilateral-active-set.js` | restraint `GAP` | length | `sourceRawLengthToSiFactor` | fixed 2026-12-04 (the gap bug) |
+| `practical-b31-fittings.js` (`reducerRecord`) | reducer `DIAMETER2`, `THICKNESS2`, `R2`, `L2` | length | `sourceRawLengthToSiFactor` | correct (see open finding 2) |
+| `practical-b31-fittings.js` | reducer `ALPHA`; SIF `TYPE`, `NODE` | degrees; ids | none needed | correct |
+| `inputxml-feature-inventory-restraints.js` (`classifyRestraint`) | `TYPE`, `NODE`, cosines, `CNODE`; `GAP` and `FRIC_COEF` as flags only | ids, dimensionless | none needed | correct |
+| same | `STIFFNESS` | stiffness | was: ACCDB none (refused), InputXML force over length (10× too stiff in N/cm files); now `sourceRawStiffnessToSiFactor` | **fixed** |
+| `inputxml-predefined-hanger.js` | `SPRING_RATE`, `COLD_LOAD` | stiffness, force | was: the stiffness factor, and stiffness × length for force; now `sourceRawStiffnessToSiFactor`, `sourceRawForceToSiFactor` | **fixed** (InputXML; ACCDB hangers are not read yet) |
+| `inputxml-specified-displacement.js` | `DX`–`DZ`, `RX`–`RZ` | length, degrees | the InputXML length unit | correct for InputXML (see open finding 3) |
+| `inputxml-feature-inventory.js`, `topology-graph-diagnostics.js` | SIF `TYPE`, slot tests, attribute names | ids | none needed | correct |
+| `accdb-source-binding.js` | element `DELTA_X`–`DELTA_Z` | length | `rawToSi.length` (the same factor as before) | correct |
+| `accdb-to-canonical-geometry.js` | `RIGID_WGT`; `FX`–`MZ` | force; force and moment | the adapter's `units.force` and `units.moment`. The RIGID child feature's raw `WEIGHT` is not read. | correct, confirmed by the inch-pound case below |
+| `accdb-field-overrides.js` | an override's `rawValue` | file units | written into the raw row before the adapter converts it | correct |
+
+CI: `scripts/lfea-accdb-raw-units-check.mjs`.
+- A 175 N/mm rate (`TRANS` "N./mm.") on a BM4_L support compiles at
+  175,000 N/m. Under BM4_L's own `TRANS` "N./cm.", the same 175 compiles at
+  17,500 N/m.
+- BM4_L with a 3 mm gap and that spring added, restated in inches, lbf,
+  in·lbf, psi, lb/in³ and °F (over 1,000 values, `INPUT_UNITS` changed to
+  match), solves IXP-WPT to the millimetre model's displacements and
+  reactions within 2.5e-9 of the largest value of each kind. The check allows
+  1e-6.
+- Nothing changes on BM4_L, BM4, BM1 or the large export, because none
+  declares a spring rate. The large export's gaps still read 0.001 m per mm.
+
+**Open findings** (no model in hand is affected):
+1. An anchor with a declared `STIFFNESS` applies the translational rate
+   (N/m) to its three rotations too. CAESAR uses its rotational stiffness
+   unit there (`ROT_STIFF`, N·m/deg). This affects both formats and was there
+   before.
+2. CAESAR labels `DIAMETER` and `THICKNESS` separately from `LENGTH`. Both
+   adapters convert sizes with `LENGTH`. Every model in hand has all three in
+   mm, but a file with lengths in ft and sizes in inches would be mis-sized.
+3. ACCDB specified displacements (`INPUT_DISPLMNT`) and hangers are not read
+   yet (they are named on import). When they are, displacements must use
+   `sourceRawLengthToSiFactor`, not `geometry.unit` ('m'), and hangers must
+   use the two new factors.
+4. The benchmark harness `fea-benchmarks/caesar-accdb-linear-solve.js`
+   assumes N and mm for `RIGID_WGT` and `INSUL_THICK`. It is not on the app's
+   path, and it runs on BM4_L only, which is in N and mm.
 
 ## InputXML reducers inferred from a size change (2026-12-03)
 
