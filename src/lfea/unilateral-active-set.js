@@ -1,4 +1,15 @@
-import { sourceRawLengthToSiFactor } from '../core/linear-piping-analysis-consumer/source-raw-units.js';
+import {
+  LFEA_UNILATERAL_ACTIVE_SET_ITERATION_CAP,
+  LFEA_UNILATERAL_ACTIVE_SET_REVIEWER,
+  LFEA_UNILATERAL_ACTIVE_SET_SCHEMA,
+  LFEA_UNILATERAL_ACTIVE_SET_SOURCE,
+  LFEA_UNILATERAL_ACTIVE_SET_STATUS,
+} from './unilateral-active-set-contract.js';
+import { TRANSLATIONS, compareAscii, lfeaUnilateralCandidates } from './unilateral-candidates.js';
+
+export * from './unilateral-active-set-contract.js';
+export { lfeaUnilateralCandidates } from './unilateral-candidates.js';
+export { lfeaUnilateralActiveSetLabel } from './unilateral-active-set-label.js';
 
 /**
  * One-way and gapped supports, solved by active-set iteration.
@@ -30,75 +41,13 @@ import { sourceRawLengthToSiFactor } from '../core/linear-piping-analysis-consum
  * FRIC_COEF) is not applied yet: supports slide freely, and the count of
  * friction coefficients not applied is recorded and shown.
  */
-export const LFEA_UNILATERAL_ACTIVE_SET_SOURCE = 'LFEA_UNILATERAL_ACTIVE_SET_ITERATION';
-export const LFEA_UNILATERAL_ACTIVE_SET_REVIEWER = 'NOT ENGINEER-REVIEWED (LFEA unilateral active set)';
-export const LFEA_UNILATERAL_ACTIVE_SET_SCHEMA = 'lfea-unilateral-active-set/v2';
-export const LFEA_UNILATERAL_ACTIVE_SET_ITERATION_CAP = 20;
-export const LFEA_UNILATERAL_ACTIVE_SET_STATUS = Object.freeze({
-  NOT_APPLICABLE: 'NOT_APPLICABLE',
-  CONVERGED: 'CONVERGED',
-  NOT_CONVERGED_ITERATION_CAP: 'NOT_CONVERGED_ITERATION_CAP',
-  NOT_CONVERGED_CYCLE: 'NOT_CONVERGED_CYCLE',
-  STOPPED_RELEASE_UNSOLVABLE: 'STOPPED_RELEASE_UNSOLVABLE',
-  NOT_EVALUATED: 'NOT_EVALUATED',
-});
-
 /** Relative tolerances: a force or movement smaller than this share of the case's largest is treated as zero. */
 const RELATIVE_FORCE_TOLERANCE = 1e-9;
 const RELATIVE_GAP_TOLERANCE = 1e-9;
-const TRANSLATIONS = Object.freeze(['UX', 'UY', 'UZ']);
-const GAP_CLOSED_CODE = 'GENERIC_APPROX_GAP_CLOSED';
-const FRICTION_IGNORED_CODE = 'GENERIC_APPROX_FRICTION_IGNORED';
 const OPEN = 'OPEN';
 const LINEAR = 'LINEAR';
 const closedOn = (side) => (side > 0 ? 'CLOSED+' : 'CLOSED-');
 const sideOf = (state) => (state === 'CLOSED+' ? 1 : state === 'CLOSED-' ? -1 : 0);
-
-/**
- * Contact candidates. `sourceBundle` (the pre-flight's InputXML source bundle)
- * supplies GAP values.
- */
-export function lfeaUnilateralCandidates(preparation, sourceBundle = null) {
-  const structural = preparation?.structuralPreparation;
-  const constraints = structural?.compilation?.model?.constraints ?? [];
-  const byId = new Map(constraints.map((row) => [row.constraintId, row]));
-  const gaps = sourceGaps(sourceBundle);
-  const candidates = [];
-  const linearized = { oneWaySpring: 0, gapUnresolved: 0, frictionNotApplied: 0 };
-  for (const binding of structural?.constraintBindings ?? []) {
-    const action = binding.unilateralAction ?? null;
-    const codes = binding.limitationCodes ?? [];
-    const gapped = codes.includes(GAP_CLOSED_CODE);
-    if (codes.includes(FRICTION_IGNORED_CODE)) linearized.frictionNotApplied += 1;
-    if (!action && !gapped) continue;
-    const dof = action?.dof ?? (binding.targetDofs?.length === 1 ? binding.targetDofs[0] : null);
-    const constraint = (binding.declarationIds ?? []).map((id) => byId.get(id))
-      .find((row) => row?.behavior === 'FIXED' && row.dof === dof && TRANSLATIONS.includes(dof));
-    if (!constraint) {
-      if (action) linearized.oneWaySpring += 1;
-      if (gapped) linearized.gapUnresolved += 1;
-      continue;
-    }
-    const gap = gapped ? (gaps.get(binding.sourceFeatureId) ?? null) : 0;
-    if (gap === null) {
-      linearized.gapUnresolved += 1;
-      if (!action) continue;
-    }
-    candidates.push(Object.freeze({
-      constraintId: constraint.constraintId,
-      nodeId: constraint.nodeId,
-      dof,
-      kind: action ? (gap ? 'ONE_WAY_GAPPED' : 'ONE_WAY') : 'GAPPED',
-      gap: gap ?? 0,
-      sides: Object.freeze(action ? [-action.resistedSign] : [1, -1]),
-      resistedSign: action?.resistedSign ?? null,
-      sourceNodeId: String(binding.sourceNodeId),
-      sourceFeatureId: binding.sourceFeatureId,
-    }));
-  }
-  candidates.sort((left, right) => compareAscii(left.constraintId, right.constraintId));
-  return Object.freeze({ candidates: Object.freeze(candidates), linearized: Object.freeze(linearized) });
-}
 
 /**
  * Run the iteration and return the final governed batch.
@@ -253,20 +202,6 @@ function groundedSpringActions(constraints, displacements) {
   return actions;
 }
 
-/** GAP in metres per restraint source feature; null where the length unit cannot be resolved. */
-function sourceGaps(sourceBundle) {
-  const gaps = new Map();
-  const factor = sourceRawLengthToSiFactor(sourceBundle);
-  for (const record of sourceBundle?.elementRecords ?? []) {
-    for (const feature of record.childFeatures ?? []) {
-      if (feature.kind !== 'RESTRAINT') continue;
-      const gap = Number(feature.rawAttributes?.GAP);
-      gaps.set(feature.sourceFeatureId, Number.isFinite(gap) && gap > 0 && typeof factor === 'number' ? gap * factor : null);
-    }
-  }
-  return gaps;
-}
-
 function provisionalRecord(caseId, context, state) {
   return {
     schema: LFEA_UNILATERAL_ACTIVE_SET_SCHEMA,
@@ -327,42 +262,9 @@ function activeSetRecord(cases, found) {
   };
 }
 
-/** One line for the Results basis, or null when no record exists. */
-export function lfeaUnilateralActiveSetLabel(record) {
-  if (!record) return null;
-  const friction = record.frictionNotAppliedCount
-    ? ` ${record.frictionNotAppliedCount} support friction coefficient(s) not applied: those supports slide freely.`
-    : '';
-  if (record.status === LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_APPLICABLE) {
-    return `No rigid one-way or gapped supports in the model (${LFEA_UNILATERAL_ACTIVE_SET_SOURCE}).${friction}`;
-  }
-  const gapText = (row) => {
-    const all = row.gaps ?? [];
-    if (all.length === 0) return '';
-    const closed = all.filter((gap) => gap.state !== OPEN);
-    return `, gaps ${closed.length} closed${closed.length
-      ? ` (${closed.map((gap) => `${gap.sourceNodeId} ${gap.dof} ${gap.state === 'CLOSED+' ? '+' : '-'}${formatMm(gap.gap)} mm`).join(', ')})`
-      : ''} / ${all.length - closed.length} open`;
-  };
-  const perCase = record.cases.map((row) => `${row.caseId}: ${row.liftedOff.length} lifted off`
-    + `${row.liftedOff.length ? ` (${row.liftedOff.map((lift) => lift.sourceNodeId).join(', ')})` : ''}`
-    + `${gapText(row)}, ${row.solveCount} solve(s), ${row.status}`).join('; ');
-  const linear = [
-    record.linearizedSpringCount ? `${record.linearizedSpringCount} one-way spring(s) kept linear` : '',
-    record.linearizedGapCount ? `${record.linearizedGapCount} gap(s) with unresolved length unit kept closed` : '',
-  ].filter(Boolean).join('; ');
-  const warning = record.status === LFEA_UNILATERAL_ACTIVE_SET_STATUS.CONVERGED
-    ? '' : ' Did not converge: the last solved state is shown.';
-  return `One-way and gapped supports solved by active-set iteration (${LFEA_UNILATERAL_ACTIVE_SET_SOURCE}): `
-    + `${record.candidateCount} one-way, ${record.gapCandidateCount ?? 0} gapped; ${perCase}. `
-    + 'Lifted-off supports and open gaps carry zero; closed gaps hold the pipe at the gap distance.'
-    + `${linear ? ` ${linear}.` : ''}${friction}${warning} ${LFEA_UNILATERAL_ACTIVE_SET_REVIEWER}.`;
-}
-
 function signature(state) {
   return [...state].sort(([left], [right]) => compareAscii(left, right)).map(([id, value]) => `${id}=${value}`).join('|');
 }
-function formatMm(metres) { return String(Math.round(metres * 1e4) / 10); }
 function sumByKey(rows) {
   const map = new Map();
   for (const row of rows ?? []) {
@@ -372,4 +274,3 @@ function sumByKey(rows) {
   return map;
 }
 function maxAbs(rows) { return rows.reduce((max, row) => Math.max(max, Math.abs(row.value)), 0); }
-function compareAscii(left, right) { return left < right ? -1 : left > right ? 1 : 0; }
