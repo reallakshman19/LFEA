@@ -9,7 +9,7 @@ import {
   inputXmlStiffnessFrameElementProfile,
   inputXmlStiffnessSolverProfile,
 } from '../core/linear-piping-analysis-consumer/inputxml-linear-stiffness-profile.js';
-import { PRODUCTION_CAPABILITY_PROFILE } from '../core/linear-piping-analysis-consumer/production-capability-profile.js';
+import { sealedProductionCapabilityProfile } from '../core/linear-piping-analysis-consumer/production-capability-profile.js';
 import { deepFreeze } from '../core/shared-piping-model/immutable.js';
 import {
   lfeaNativeSupportError,
@@ -50,7 +50,7 @@ export function buildLfeaNativeSupportCaseChains(
         sourcePreparation: preparation.sourcePreparation,
         bendFactorAuthority: preparation.stiffnessPreflight.bendFactorAuthority,
         branchFactorAuthority: preparation.stiffnessPreflight.branchFactorAuthority,
-        capabilityProfile: PRODUCTION_CAPABILITY_PROFILE,
+        capabilityProfile: sealedProductionCapabilityProfile(preparation.stiffnessPreflight),
       },
     );
     const requestBase = {

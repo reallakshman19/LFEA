@@ -70,6 +70,7 @@ export function prepareInputXmlLinearSolve(sourceBundle, analysisProfileId, opti
     analysisProfileId,
     thermalIntervalAuthority: options.thermalIntervalAuthority ?? null,
     thermalDefaultBasis: options.thermalDefaultBasis ?? null,
+    capabilityProfile: options.capabilityProfile,
   });
   const caseAvailability = buildCaseAvailability(authorities.loadBindings);
   const limitations = uniqueAscii([

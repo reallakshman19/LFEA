@@ -8,7 +8,7 @@ import { semanticHash } from '../core/shared-piping-model/canonical-json.js';
 import { deepFreeze } from '../core/shared-piping-model/immutable.js';
 import { compileInputXmlExecutionElementAuthorities } from '../core/linear-piping-analysis-consumer/inputxml-linear-execution-elements.js';
 import { inputXmlStiffnessFrameElementProfile } from '../core/linear-piping-analysis-consumer/inputxml-linear-stiffness-profile.js';
-import { PRODUCTION_CAPABILITY_PROFILE } from '../core/linear-piping-analysis-consumer/production-capability-profile.js';
+import { sealedProductionCapabilityProfile } from '../core/linear-piping-analysis-consumer/production-capability-profile.js';
 import { requireLfeaNativeStraightCodeStationAuthority } from './native-b31-code-stations.js';
 import { lfeaNativeB31Error } from './native-b31-authority-contract.js';
 
@@ -51,7 +51,7 @@ export function buildLfeaNativeB31CaseChains(
         sourcePreparation: preparation.sourcePreparation,
         bendFactorAuthority: preparation.stiffnessPreflight.bendFactorAuthority,
         branchFactorAuthority: preparation.stiffnessPreflight.branchFactorAuthority,
-        capabilityProfile: PRODUCTION_CAPABILITY_PROFILE,
+        capabilityProfile: sealedProductionCapabilityProfile(preparation.stiffnessPreflight),
       },
     );
     if (semanticHash(rawCase.elementLedger) !== semanticHash(elements.elementLedger)) {

@@ -15,6 +15,7 @@ import {
 import { renderLinearPipingInputXmlDiagnostics } from './linear-piping-inputxml-diagnostics-view.js';
 import { LFEA_DEFAULT_CASE_SELECTION_SOURCE, lfeaDefaultRequestedCaseIds } from './lfea-default-case-selection.js';
 import { lfeaThermalBasisLabel } from './lfea-thermal-default.js';
+import { lfeaBourdonSelection, lfeaBourdonSetting, setLfeaBourdonSelection } from './lfea-bourdon-setting.js';
 import { lfeaFindingTally, lfeaFindingTallyText } from './lfea-finding-tally.js';
 import { prepareLfeaPreFlightWithHangerDesign } from './lfea-hanger-design.js';
 import {
@@ -331,6 +332,26 @@ export class LinearPipingInputXmlSourceWorkflowController {
   }
 
   /**
+   * Set the loaded model's Bourdon mode (null: the labelled default) from the
+   * Model tab, and re-run the pre-flight: the mode is sealed into it, so any
+   * prior authorization goes, as for a case-selection change.
+   */
+  setBourdonMode(mode) {
+    if ((mode ?? null) === this.bourdonMode()) return this.getSnapshot();
+    setLfeaBourdonSelection(this.inspection?.contentSha256 ?? null, mode);
+    if (this.sourceInput) {
+      try {
+        this.prepareSource(this.fallbackUnit);
+        this.message = `Bourdon setting changed; native pre-flight was regenerated and any prior authorization was invalidated. ${this.message}`;
+      } catch (error) {
+        this.message = `Bourdon setting changed and prior authorization was invalidated. ${error?.message ?? ''}`;
+      }
+    }
+    this.render();
+    return this.getSnapshot();
+  }
+
+  /**
    * Swap the weight-only first pass for the LFEA default case set (see
    * lfea-default-case-selection.js), unless that set would block a model the
    * weight-only pass did not block.
@@ -358,16 +379,20 @@ export class LinearPipingInputXmlSourceWorkflowController {
 
   /** Pre-flight one intake; hangers CAESAR would size get the two-pass LFEA design (lfea-hanger-design.js). */
   prepareIntake(intake) {
+    const bourdonMode = this.bourdonMode();
     return prepareLfeaPreFlightWithHangerDesign({
       intake,
       prepare: (sealed, options) => (this.accdbSource
-        ? prepareLfeaAccdbPreFlight(this.accdbSource, sealed, options)
-        : prepareLinearPipingInputXmlPreFlight(sealed, options)),
+        ? prepareLfeaAccdbPreFlight(this.accdbSource, sealed, { ...options, bourdonMode })
+        : prepareLinearPipingInputXmlPreFlight(sealed, { ...options, bourdonMode })),
       weightIntake: () => this.createIntake(this.fallbackUnit, intake.requestedProfileId, [LINEAR_PIPING_INPUTXML_DEFAULT_CASE_ID]),
       weightCaseId: LINEAR_PIPING_INPUTXML_DEFAULT_CASE_ID,
       onNote: (text) => { this.hangerDesignNote = text; },
     });
   }
+
+  /** The Bourdon mode chosen for the loaded model (by its SHA-256), or null for the default. */
+  bourdonMode() { return lfeaBourdonSelection(this.inspection?.contentSha256 ?? null); }
 
   /** Read a CAESAR ACCDB File and run the same pre-flight as InputXML. */
   async loadAccdbFile(file) {
@@ -604,6 +629,7 @@ function renderSourceSummary(doc, root, controller) {
     rows.push(['Available cases', controller.preFlight.sourceSummary.availableCaseIds.join(', ') || 'None']);
     const thermalBasis = lfeaThermalBasisLabel(controller.preFlight);
     if (thermalBasis) rows.push(['Thermal basis', thermalBasis]);
+    rows.push(['Bourdon', lfeaBourdonSetting(controller.bourdonMode()).label]);
     rows.push(['Pre-FEA authorization', controller.preFlight.solveAuthorized
       ? controller.preFlight.authorization.semanticHash
       : 'NOT AUTHORIZED']);

@@ -190,6 +190,7 @@
     "scripts/lfea-preflight-phase1-virtualization-v3-check.mjs",
     "scripts/lfea-production-caesar-parity-check.mjs",
     "scripts/lfea-production-capability-profile-check.mjs",
+    "scripts/lfea-bourdon-setting-check.mjs",
     "scripts/lfea-ray-topology-check.mjs",
     "scripts/lfea-reducer-beam-theory-consistency-check.mjs",
     "scripts/lfea-reducer-pressure-control-volume-check.mjs",

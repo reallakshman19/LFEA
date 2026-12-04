@@ -39,6 +39,11 @@ test.describe('LFEA standalone real CAESAR II model (BM4_L)', () => {
     const reviewText = (await reviewTally.textContent()).match(TALLY)[0];
     expect(reviewText).toBe(sourceText);
 
+    // The Bourdon setting is on the Model tab: the labelled default until chosen.
+    await page.locator('button[data-view-id="model"]').click();
+    await expect(page.locator('[data-role="lfea-bourdon-mode"]')).toHaveValue('');
+    await expect(page.locator('[data-role="lfea-bourdon-label"]')).toContainText("CAESAR's own default is NONE");
+
     await page.locator('button[data-view-id="analysis"]').click();
     const run = page.getByRole('button', { name: 'Run native analysis' });
     await expect(run).toBeEnabled({ timeout: 60000 });

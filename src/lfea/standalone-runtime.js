@@ -65,7 +65,7 @@ class LfeaStandaloneRuntime {
       onSelectRun: (runId) => this.selectHistoryRun(runId), onClearSaved: () => this.clearSavedRuns(),
     });
     this.loadCaseView = mountLfeaNativeLoadCaseView(this.layout.loadCaseRoot,
-      { onApplyCaseSelection: (caseIds) => this.sourceController.setRequestedCaseIds(caseIds) });
+      { onApplyCaseSelection: (caseIds) => this.sourceController.setRequestedCaseIds(caseIds), getBourdonMode: () => this.sourceController.bourdonMode(), onSetBourdonMode: (mode) => this.sourceController.setBourdonMode(mode) });
     this.b31AuthoringView = mountLfeaNativeB31AuthoringView(this.layout.codeRoot, {
       onStage: (input) => this.stageNativeB31Authority(input), onAuthorize: (approval) => this.authorizeNativeB31Authority(approval),
       onPublish: () => this.publishNativeB31Application(), onQuickRun: (allowables) => runLfeaPracticalB31Check(this, allowables),

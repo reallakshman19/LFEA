@@ -17,6 +17,7 @@ import {
   lfeaBendFactorAuthorityForIntake,
   lfeaBranchFactorAuthorityForIntake,
 } from './lfea-bend-factor-authority-control.js';
+import { lfeaBourdonPreparationOptions } from './lfea-bourdon-setting.js';
 import { lfeaProximityOptionsForSourceUnit } from './lfea-geometry-allowance.js';
 import { LFEA_THERMAL_DEFAULT_BASIS } from './lfea-thermal-default.js';
 import { requireLinearPipingInputXmlIntake } from './linear-piping-inputxml-intake.js';
@@ -67,7 +68,8 @@ export function prepareLinearPipingInputXmlPreFlight(value, options) {
   const branchFactorAuthority = options.branchFactorAuthority === undefined
     ? lfeaBranchFactorAuthorityForIntake(intake)
     : options.branchFactorAuthority;
-  const preparationOptions = options.preparationOptions ?? {};
+  // The Bourdon setting (lfea-bourdon-setting.js): options.bourdonMode, or the labelled default.
+  const preparationOptions = lfeaBourdonPreparationOptions(options.preparationOptions, options.bourdonMode);
   const authorityOptions = preparationOptions.authorityOptions ?? {};
   const preparation = prepareInputXmlLinearPreFea(
     diagnostics,

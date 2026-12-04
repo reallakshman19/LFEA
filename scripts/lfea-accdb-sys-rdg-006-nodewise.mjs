@@ -46,8 +46,9 @@ const JOINING_ANCHOR_NODE = '70';
 
 /** Floors under which a case may not fall (counts of values inside tolerance). */
 export const PASS_MARKS = Object.freeze({
-  'IXP-WP': Object.freeze({ reactionsInside: 274, displacementsInside: 572 }),
-  'IXP-WPT': Object.freeze({ reactionsInside: 260, displacementsInside: 1060 }),
+  // Raised 2026-12-04 with Bourdon NONE (was 274 / 572 and 260 / 1060 with it on).
+  'IXP-WP': Object.freeze({ reactionsInside: 288, displacementsInside: 1410 }),
+  'IXP-WPT': Object.freeze({ reactionsInside: 276, displacementsInside: 1192 }),
 });
 
 const bytes = readFileSync(MODEL);
@@ -58,6 +59,10 @@ await controller.loadAccdbFile({
   arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
 });
 assert.equal(controller.error ?? '', '', `The model must load: ${controller.error}`);
+// This model was run in CAESAR with Bourdon NONE (its installation default),
+// chosen on the Model tab in the app (src/workspace/lfea-bourdon-setting.js).
+controller.setBourdonMode('NONE');
+assert.equal(controller.error ?? '', '', `Bourdon NONE must re-run the pre-flight: ${controller.error}`);
 let preFlight = controller.getPreFlight();
 assert.notEqual(preFlight.status, 'BLOCK');
 if (!preFlight.solveAuthorized) {

@@ -1,3 +1,5 @@
+import { createLfeaBourdonControl } from '../workspace/lfea-bourdon-setting.js';
+
 /**
  * Real load-case authoring: the requested physical case set is currently a
  * hidden default (weight-only) inside the source controller. This surfaces
@@ -7,7 +9,7 @@
  * lets a person choose which subset to request before analysis, instead of
  * always solving weight-only.
  */
-export function mountLfeaNativeLoadCaseView(root, { onApplyCaseSelection } = {}) {
+export function mountLfeaNativeLoadCaseView(root, { onApplyCaseSelection, getBourdonMode, onSetBourdonMode } = {}) {
   if (!root?.ownerDocument) throw new TypeError('Native load case root is required.');
   const doc = root.ownerDocument;
   let checked = new Set();
@@ -35,6 +37,10 @@ export function mountLfeaNativeLoadCaseView(root, { onApplyCaseSelection } = {})
     section.append(requestedTable(doc, preFlight));
     section.append(candidateTable(doc, cases, requested));
     section.append(applyButton(doc, cases));
+    // The model's Bourdon setting (lfea-bourdon-setting.js): changing it re-runs the pre-flight.
+    if (preFlight && onSetBourdonMode) {
+      section.append(createLfeaBourdonControl(doc, { mode: getBourdonMode?.() ?? null, onChanged: onSetBourdonMode }));
+    }
     root.replaceChildren(section);
   }
 

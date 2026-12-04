@@ -81,6 +81,8 @@ export function prepareInputXmlLinearPreFea(diagnostics, options) {
       approximationEligible: false, authorizationRequired: false,
     }));
   }
+  // Labelled analysis-basis notes (the Bourdon setting): ADVISORY, so shown and never gating.
+  findings.push(...(options.basisFindings?.(sourcePreparation) ?? []));
   findings.push(...preflightFindings(stiffnessPreflight, accepted.requestedCaseIds));
   const folded = foldReadiness(findings, accepted.requestedCaseIds);
   const requestedCases = caseRecords.filter((row) => accepted.requestedCaseIds.includes(row.caseId));

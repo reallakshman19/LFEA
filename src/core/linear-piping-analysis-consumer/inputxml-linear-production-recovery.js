@@ -10,7 +10,7 @@ import { requireInputXmlLinearPreFeaPreparation } from './inputxml-linear-prefea
 import { rawExecutionSemanticProjection } from './inputxml-linear-production-executor.js';
 import { inputXmlProductionRecoveryProfile } from './inputxml-linear-recovery-profile.js';
 import { inputXmlStiffnessFrameElementProfile } from './inputxml-linear-stiffness-profile.js';
-import { PRODUCTION_CAPABILITY_PROFILE } from './production-capability-profile.js';
+import { productionCapabilityProfileForHash } from './production-capability-profile.js';
 
 export const INPUTXML_LINEAR_RECOVERY_BATCH_SCHEMA =
   'fea-inputxml-linear-recovery-batch/v1';
@@ -73,7 +73,7 @@ function recoverCase({ accepted, row, physical, frameProfile, recoveryProfile })
       sourcePreparation: accepted.sourcePreparation,
       bendFactorAuthority: accepted.stiffnessPreflight.bendFactorAuthority,
       branchFactorAuthority: accepted.stiffnessPreflight.branchFactorAuthority,
-      capabilityProfile: PRODUCTION_CAPABILITY_PROFILE,
+      capabilityProfile: productionCapabilityProfileForHash(accepted.stiffnessPreflight.productionCapabilityProfileHash),
     },
   );
   requireEffectiveStiffnessCustody(accepted, elements);
@@ -131,8 +131,7 @@ function requireProfileCustody(raw, preparation, frameProfile) {
     throw recoveryError('INPUTXML_RECOVERY_FRAME_PROFILE_STALE',
       'Recovery frame-element profile is not the profile qualified and used by raw execution.');
   }
-  const currentCapability = semanticHash(PRODUCTION_CAPABILITY_PROFILE);
-  if (preflight.productionCapabilityProfileHash !== currentCapability) {
+  if (productionCapabilityProfileForHash(preflight.productionCapabilityProfileHash) === null) {
     throw recoveryError('INPUTXML_RECOVERY_CAPABILITY_PROFILE_STALE',
       'Production component capability changed after the solved pre-flight.');
   }

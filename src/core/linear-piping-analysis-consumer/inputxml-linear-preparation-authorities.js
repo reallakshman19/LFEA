@@ -19,6 +19,7 @@ export function prepareInputXmlElementAuthorities({
   analysisProfileId,
   thermalIntervalAuthority,
   thermalDefaultBasis,
+  capabilityProfile,
 }) {
   const elementBySegment = new Map(
     sourceBundle.elementRecords
@@ -146,6 +147,7 @@ export function prepareInputXmlElementAuthorities({
       installationTemperature,
       modelId,
       sourceBundleSemanticHash,
+      capabilityProfile,
     }));
   }
 
