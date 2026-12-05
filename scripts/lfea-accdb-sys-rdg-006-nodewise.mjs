@@ -5,14 +5,16 @@
  * lfea-accdb-sys-rdg-006-check.mjs: the model is client data, not in git, and
  * this skips where it is absent.
  *
- *   node scripts/lfea-accdb-sys-rdg-006-nodewise.mjs            (about 6 minutes)
+ *   node scripts/lfea-accdb-sys-rdg-006-nodewise.mjs            (about 12 minutes)
  *   node scripts/lfea-accdb-sys-rdg-006-nodewise.mjs --rows out.json
  *
- * Every support in the model has friction (mu 0.3), and LFEA does not apply
- * friction yet. CAESAR's friction-free pair is CASE 12 (SUS W+P1) and CASE 10
- * (OPE W+T1+P1): at supports that are +Y only, their lateral load is zero,
- * where CASE 8 and CASE 2 carry about 0.03 and 0.34 of the vertical load
- * sideways. So LFEA's IXP-WP is compared with CASE 12 and IXP-WPT with CASE 10.
+ * Every support in the model has friction (mu 0.3). CAESAR gives both pairs:
+ *   - friction-free, CASE 12 (SUS W+P1) and CASE 10 (OPE W+T1+P1): LFEA runs
+ *     with its support friction switched off, as on the Model tab
+ *     (src/workspace/lfea-support-friction-setting.js);
+ *   - with friction, CASE 8 (SUS) and CASE 2 (OPE): LFEA runs with friction on,
+ *     its default (src/lfea/support-friction.js). At +Y supports these carry
+ *     about 0.03 and 0.34 of the vertical load sideways.
  *
  * Conventions:
  *   - CAESAR's restraint summary is the load on the restraint; it is negated
@@ -39,8 +41,10 @@ if (!existsSync(MODEL)) {
 }
 const rowsOut = process.argv.includes('--rows') ? process.argv[process.argv.indexOf('--rows') + 1] : null;
 const PAIRS = Object.freeze([
-  Object.freeze({ caseId: 'IXP-WP', cii: 'CASE 12 (SUS)' }),
-  Object.freeze({ caseId: 'IXP-WPT', cii: 'CASE 10 (OPE)' }),
+  Object.freeze({ key: 'IXP-WP', caseId: 'IXP-WP', cii: 'CASE 12 (SUS)', friction: false }),
+  Object.freeze({ key: 'IXP-WPT', caseId: 'IXP-WPT', cii: 'CASE 10 (OPE)', friction: false }),
+  Object.freeze({ key: 'IXP-WP friction', caseId: 'IXP-WP', cii: 'CASE 8 (SUS)', friction: true }),
+  Object.freeze({ key: 'IXP-WPT friction', caseId: 'IXP-WPT', cii: 'CASE 2 (OPE)', friction: true }),
 ]);
 const JOINING_ANCHOR_NODE = '70';
 
@@ -49,6 +53,9 @@ export const PASS_MARKS = Object.freeze({
   // Raised 2026-12-04 with Bourdon NONE (was 274 / 572 and 260 / 1060 with it on).
   'IXP-WP': Object.freeze({ reactionsInside: 288, displacementsInside: 1410 }),
   'IXP-WPT': Object.freeze({ reactionsInside: 276, displacementsInside: 1192 }),
+  // Set 2026-12-05 with support friction (step 2 of docs/NEXT-5-STEPS.md).
+  'IXP-WP friction': Object.freeze({ reactionsInside: 286, displacementsInside: 1478 }),
+  'IXP-WPT friction': Object.freeze({ reactionsInside: 247, displacementsInside: 1375 }),
 });
 
 const bytes = readFileSync(MODEL);
@@ -70,8 +77,13 @@ if (!preFlight.solveAuthorized) {
     approverIdentity: 'NOT ENGINEER-REVIEWED (LFEA check)', reason: 'Local node-by-node comparison with CAESAR.',
   });
 }
-const state = createLfeaNativeExecutionAuthority().run(preFlight);
-assert.equal(state.currentness, 'CURRENT', `All cases must solve: ${state.error ?? state.reason ?? ''}`);
+// CASE 12 and CASE 10 are friction-free: support friction off, as on the Model tab.
+// CASE 8 and CASE 2 carry friction: on, the default.
+const states = new Map([false, true].map((supportFriction) => {
+  const state = createLfeaNativeExecutionAuthority({ supportFriction }).run(preFlight);
+  assert.equal(state.currentness, 'CURRENT', `All cases must solve: ${state.error ?? state.reason ?? ''}`);
+  return [supportFriction, state];
+}));
 const output = await readAccdbNamedTables(new Uint8Array(bytes), ['OUTPUT_RESTRAINTS_SUMMARY', 'OUTPUT_DISPLACEMENTS'], []);
 
 const label = (id) => String(id).match(/(\d+)\D*$/u)?.[1] ?? String(id);
@@ -91,7 +103,8 @@ const worst = (rows, count = 10) => [...rows].sort((a, b) => Math.abs(b.ours - b
 
 const report = {};
 const allRows = {};
-for (const { caseId, cii } of PAIRS) {
+for (const { key, caseId, cii, friction } of PAIRS) {
+  const state = states.get(friction);
   const execution = state.execution.caseExecutions.find((row) => row.caseId === caseId).execution;
   const activeSet = state.execution.unilateralActiveSet?.cases.find((row) => row.caseId === caseId) ?? null;
   const reactions = byNode(execution.reactions);
@@ -125,9 +138,13 @@ for (const { caseId, cii } of PAIRS) {
   const movedInside = moved.filter((row) => inside(row, movedFloor)).length;
   const sum = (rows, key) => Math.round(rows.filter((row) => row.dof === 'UY').reduce((total, row) => total + row[key], 0));
 
-  report[caseId] = {
+  report[key] = {
     caesarCase: cii,
     activeSet: activeSet && { status: activeSet.status, solves: activeSet.solveCount, liftedOff: activeSet.liftedOff.length },
+    friction: activeSet?.friction && {
+      status: activeSet.friction.status, solves: activeSet.friction.solveCount,
+      stick: activeSet.friction.stickCount, slip: activeSet.friction.slipCount,
+    },
     supportLoads: {
       values: support.length,
       inside: supportInside,
@@ -148,10 +165,10 @@ for (const { caseId, cii } of PAIRS) {
       worst: worst(moved),
     },
   };
-  allRows[caseId] = { support, moved };
-  const marks = PASS_MARKS[caseId];
-  assert.ok(supportInside >= marks.reactionsInside, `${caseId}: ${supportInside} support values inside, mark ${marks.reactionsInside}.`);
-  assert.ok(movedInside >= marks.displacementsInside, `${caseId}: ${movedInside} displacements inside, mark ${marks.displacementsInside}.`);
+  allRows[key] = { support, moved };
+  const marks = PASS_MARKS[key];
+  assert.ok(supportInside >= marks.reactionsInside, `${key}: ${supportInside} support values inside, mark ${marks.reactionsInside}.`);
+  assert.ok(movedInside >= marks.displacementsInside, `${key}: ${movedInside} displacements inside, mark ${marks.displacementsInside}.`);
 }
 if (rowsOut) writeFileSync(rowsOut, JSON.stringify(allRows));
 console.log(JSON.stringify({

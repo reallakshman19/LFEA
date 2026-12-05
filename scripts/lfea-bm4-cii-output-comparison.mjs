@@ -28,12 +28,18 @@ export const BM4_CII_OUTPUT_PATH = fileURLToPath(new URL('../benchmarks/LFEA/BM4
 /**
  * Our sustained/operating cases, paired with the CAESAR case each mirrors.
  * CASE 19 and CASE 20 are CAESAR's friction-free pair (FRICTION_MULTIPLIER 0,
- * user-verified in benchmarks/LFEA/CAESAR_ACCDB/bm4nl-l19-l20-linear-solve.profile.json);
- * CASE 17 and CASE 2 carry friction, which LFEA does not apply yet.
+ * user-verified in benchmarks/LFEA/CAESAR_ACCDB/bm4nl-l19-l20-linear-solve.profile.json),
+ * compared with LFEA's support friction switched off. CASE 17 and CASE 2 are
+ * the same loads with friction (coefficient 0.3 at 26 supports), compared
+ * with it on, as LFEA runs by default (LFEA_SUPPORT_FRICTION_COULOMB_ITERATION).
  */
 export const BM4_CASE_PAIRS = Object.freeze([
   Object.freeze({ caseId: 'IXP-WP', ciiLoadCase: 'CASE 19 (SUS) W+P1' }),
   Object.freeze({ caseId: 'IXP-WPT', ciiLoadCase: 'CASE 20 (OPE) W+T1+P1' }),
+]);
+export const BM4_FRICTION_CASE_PAIRS = Object.freeze([
+  Object.freeze({ caseId: 'IXP-WP', ciiLoadCase: 'CASE 17 (SUS) W+P1' }),
+  Object.freeze({ caseId: 'IXP-WPT', ciiLoadCase: 'CASE 2 (OPE) W+T1+P1' }),
 ]);
 
 const TRANSLATION_DOFS = Object.freeze([['UX', 'DX'], ['UY', 'DY'], ['UZ', 'DZ']]);
@@ -92,18 +98,22 @@ export function parseCiiRestraints(xml, loadCase) {
   return rows;
 }
 
+/** Rows by source node and DOF; a node's reaction rows on one DOF (a restraint and a spring) add. */
 function byNode(rows) {
   const out = new Map();
   for (const row of rows) {
     const node = String(row.nodeId).replace(/^.*\.N/u, '');
     if (!out.has(node)) out.set(node, {});
-    out.get(node)[row.dof] = row.value;
+    out.get(node)[row.dof] = (out.get(node)[row.dof] ?? 0) + row.value;
   }
   return out;
 }
 
-/** Solve BM4 through the same production path the LFEA tab uses. */
-export function solveBm4(caseIds) {
+/**
+ * Solve BM4 through the same production path the LFEA tab uses;
+ * `supportFriction: false` switches support friction off.
+ */
+export function solveBm4(caseIds, { supportFriction } = {}) {
   const content = readFileSync(BM4_REPAIRED_PATH, 'utf8');
   let preFlight = prepareLinearPipingInputXmlPreFlight(
     createLinearPipingInputXmlIntake({ fileName: 'InputXML_BM4.repaired.xml', content }, { requestedCaseIds: caseIds }),
@@ -117,7 +127,7 @@ export function solveBm4(caseIds) {
       reason: 'Comparison-only acceptance of the disclosed conditional limitation set.',
     });
   }
-  const state = createLfeaNativeExecutionAuthority().run(preFlight, { requestedCaseIds: caseIds });
+  const state = createLfeaNativeExecutionAuthority({ supportFriction }).run(preFlight, { requestedCaseIds: caseIds });
   return { preFlight, batch: state.execution };
 }
 
@@ -127,10 +137,18 @@ function percent(ours, cii) {
 
 export function buildBm4CiiComparison() {
   const xml = readFileSync(BM4_CII_OUTPUT_PATH, 'utf8');
-  const caseIds = BM4_CASE_PAIRS.map((row) => row.caseId);
-  const { batch } = solveBm4(caseIds);
+  return {
+    schema: 'lfea-bm4-cii-output-comparison/v2',
+    cases: compareCases(xml, BM4_CASE_PAIRS, false),
+    frictionCases: compareCases(xml, BM4_FRICTION_CASE_PAIRS, true),
+    limitations: BM4_COMPARISON_LIMITATIONS,
+  };
+}
+
+function compareCases(xml, pairs, supportFriction) {
+  const { batch } = solveBm4(pairs.map((row) => row.caseId), { supportFriction });
   const cases = {};
-  for (const { caseId, ciiLoadCase } of BM4_CASE_PAIRS) {
+  for (const { caseId, ciiLoadCase } of pairs) {
     const execution = batch.caseExecutions.find((row) => row.caseId === caseId);
     const activeSetCase = batch.unilateralActiveSet?.cases.find((row) => row.caseId === caseId) ?? null;
     cases[caseId] = {
@@ -141,17 +159,19 @@ export function buildBm4CiiComparison() {
         solveCount: activeSetCase.solveCount,
         liftedOffNodes: activeSetCase.liftedOff.map((row) => row.sourceNodeId),
         gaps: activeSetCase.gaps.map((row) => ({ nodeId: row.sourceNodeId, dof: row.dof, gapMm: row.gap * 1000, state: row.state })),
+        friction: {
+          status: activeSetCase.friction.status,
+          solveCount: activeSetCase.friction.solveCount,
+          stickCount: activeSetCase.friction.stickCount,
+          slipCount: activeSetCase.friction.slipCount,
+        },
       },
       diagnostics: solverDiagnosticSummary(execution.execution.diagnostics),
       restraint: compareRestraints(execution, parseCiiRestraints(xml, ciiLoadCase)),
       displacement: compareDisplacements(execution, parseCiiDisplacements(xml, ciiLoadCase)),
     };
   }
-  return {
-    schema: 'lfea-bm4-cii-output-comparison/v1',
-    cases,
-    limitations: BM4_COMPARISON_LIMITATIONS,
-  };
+  return cases;
 }
 
 function solverDiagnosticSummary(diagnostics) {
@@ -189,7 +209,23 @@ function compareRestraints(execution, cii) {
     totalUY: { ours: ourTotalUY, cii: ciiTotalUY, percentDifference: percent(ourTotalUY, ciiTotalUY) },
     unilateralTensionNodes: unilateralTensionNodes(matched),
     zeroReactionMatches: zeroReactionMatches(matched),
+    horizontal: horizontalAgreement(matched),
   };
+}
+
+/**
+ * Friction shows in the horizontal reactions. Where CAESAR reports more than
+ * HORIZONTAL_REACTION_FLOOR_NEWTONS on UX or UZ, ours agrees when within 5% or
+ * HORIZONTAL_REACTION_MATCH_NEWTONS, whichever is larger.
+ */
+export const HORIZONTAL_REACTION_FLOOR_NEWTONS = 100;
+export const HORIZONTAL_REACTION_MATCH_NEWTONS = 50;
+function horizontalAgreement(matched) {
+  const rows = matched.flatMap((row) => ['UX', 'UZ']
+    .filter((dof) => Math.abs(row[dof].cii) > HORIZONTAL_REACTION_FLOOR_NEWTONS)
+    .map((dof) => ({ nodeId: row.nodeId, dof, ...row[dof] })));
+  const agree = (row) => Math.abs(row.difference) <= Math.max(0.05 * Math.abs(row.cii), HORIZONTAL_REACTION_MATCH_NEWTONS);
+  return { compared: rows.length, agreeing: rows.filter(agree).length, outside: rows.filter((row) => !agree(row)) };
 }
 
 /**
@@ -243,7 +279,7 @@ function compareDisplacements(execution, cii) {
 }
 
 export const BM4_COMPARISON_LIMITATIONS = Object.freeze([
-  'CAESAR solved BM4 with its nonlinear restraint treatment active: unilateral (+Y) supports lift off, and gapped GUIDE/LIM supports stay open until their gap closes. This consumer solves the rigid one-way and gapped supports by active-set iteration (LFEA_UNILATERAL_ACTIVE_SET_ITERATION), so they lift off and their gaps open and close as in CAESAR, but it does not apply support friction yet (GENERIC_APPROX_FRICTION_IGNORED): supports slide freely. CAESAR CASE 17 (SUS) carries friction, so sustained deviations at sliding supports are attributable to that declared approximation, not to a solver defect; CASE 20 (OPE) is the friction-free CAESAR operating case.',
+  'CAESAR solved BM4 with its nonlinear restraint treatment active: unilateral (+Y) supports lift off, gapped GUIDE/LIM supports stay open until their gap closes, and 26 supports carry friction (coefficient 0.3). This consumer solves the rigid one-way and gapped supports by active-set iteration (LFEA_UNILATERAL_ACTIVE_SET_ITERATION) and support friction with the CAESAR friction law and its default friction stiffness (LFEA_SUPPORT_FRICTION_COULOMB_ITERATION). CASE 19 (SUS) and CASE 20 (OPE) are the friction-free CAESAR pair, compared with friction switched off; CASE 17 (SUS) and CASE 2 (OPE) carry friction, compared with it on. Friction makes the solution depend on the path taken, so where both states hold (a gap held closed, or held open by friction) the two solvers can settle differently.',
   'CAESAR reports 112 displacement nodes against this model\'s 97: CAESAR inserts its own intermediate bend nodes. Only the 97 nodes declared by the source model are compared; no approximate station matching is used.',
   'reaction values are the reaction applied BY the restraint TO the structure (this repository\'s standing convention). CAESAR\'s RESTRAINT_REPORT exports the equal-and-opposite force applied BY the pipe TO the restraint hardware, so every CAESAR reaction is negated before differencing.',
   'The comparison runs on InputXML_BM4.repaired.xml, whose three corrected backtracking elements are documented in benchmarks/LFEA/BM4/PROVENANCE.md and reproducible via scripts/lfea-bm4-collinear-repair.mjs. The as-received model BLOCKs on TOPOLOGY_COLLINEAR_SEGMENT_OVERLAP and cannot be solved at all.',

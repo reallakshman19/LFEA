@@ -9,7 +9,8 @@ const OPEN = 'OPEN';
 /** One line for the Results basis, or null when no record exists. */
 export function lfeaUnilateralActiveSetLabel(record) {
   if (!record) return null;
-  const friction = record.frictionNotAppliedCount
+  // Support friction has its own line (support-friction-label.js) once the record carries it.
+  const friction = !record.supportFriction && record.frictionNotAppliedCount
     ? ` ${record.frictionNotAppliedCount} support friction coefficient(s) not applied: those supports slide freely.`
     : '';
   if (record.status === LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_APPLICABLE) {

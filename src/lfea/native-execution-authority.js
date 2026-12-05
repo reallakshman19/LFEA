@@ -12,11 +12,17 @@ export const LFEA_NATIVE_EXECUTION_CURRENTNESS = Object.freeze({ NONE: 'NONE', C
  * (src/lfea/unilateral-active-set.js), on by default; every iteration solve
  * still passes the full governed gateway. `unilateralActiveSet: false` keeps
  * the single linear solve with every support two-way and every gap closed.
+ *
+ * Support friction (LFEA_SUPPORT_FRICTION_COULOMB_ITERATION, support-friction.js)
+ * is solved inside that iteration in every weight case, on by default
+ * (owner decision D1). `supportFriction: false`, given here or per run, switches
+ * it off (the Model-tab switch); the record seals which it was.
  */
 export function createLfeaNativeExecutionAuthority(options = {}) {
   const executeAuthorizedCases = options.executeAuthorizedCases ?? executeInputXmlAuthorizedRawCases;
   if (typeof executeAuthorizedCases !== 'function') throw new TypeError('LFEA native execution requires an executor function.');
   const unilateralActiveSetEnabled = options.unilateralActiveSet !== false;
+  const supportFrictionDefault = options.supportFriction;
   let state = emptyState();
 
   function run(preFlightRecord, options = {}) {
@@ -36,6 +42,9 @@ export function createLfeaNativeExecutionAuthority(options = {}) {
     const execution = unilateralActiveSetEnabled
       ? solveWithLfeaUnilateralActiveSet(preFlight.preparation, requestedCaseIds, solve, {
         sourceBundle: preFlight.diagnostics?.sourceBundle ?? null,
+        // Unset (here and per run) is the labelled default, on.
+        supportFriction: options.supportFriction ?? supportFrictionDefault,
+        supportFrictionSettingSourceId: options.supportFrictionSettingSourceId,
       })
       : solve(requestedCaseIds, null);
     state = Object.freeze({
@@ -47,7 +56,8 @@ export function createLfeaNativeExecutionAuthority(options = {}) {
     return state;
   }
 
-  function reconcile(preFlightRecord) {
+  /** `runOptions.supportFriction`, when given, is the setting a run would use now: a run made with the other is STALE. */
+  function reconcile(preFlightRecord, runOptions = {}) {
     if (state.execution === null) return state;
     if (preFlightRecord === null || preFlightRecord === undefined) {
       state = staleState(state, ['SOURCE_OR_PREFLIGHT_CLEARED']);
@@ -74,6 +84,9 @@ export function createLfeaNativeExecutionAuthority(options = {}) {
       const allowed = new Set(preFlight.authorization.authorizedPhysicalCaseIds);
       if (state.execution.requestedCaseIds.some((caseId) => !allowed.has(caseId))) reasons.push('EXECUTED_CASE_NO_LONGER_AUTHORIZED');
     }
+    const frictionRun = state.execution.unilateralActiveSet?.supportFriction?.enabled;
+    if (typeof frictionRun === 'boolean' && typeof runOptions?.supportFriction === 'boolean'
+      && frictionRun !== runOptions.supportFriction) reasons.push('SUPPORT_FRICTION_SETTING_CHANGED');
     state = reasons.length > 0 ? staleState(state, reasons) : Object.freeze({
       currentness: LFEA_NATIVE_EXECUTION_CURRENTNESS.CURRENT,
       execution: state.execution,

@@ -5,11 +5,40 @@ import {
   LFEA_UNILATERAL_ACTIVE_SET_SOURCE,
   LFEA_UNILATERAL_ACTIVE_SET_STATUS,
 } from './unilateral-active-set-contract.js';
-import { TRANSLATIONS, compareAscii, lfeaUnilateralCandidates } from './unilateral-candidates.js';
+import { lfeaUnilateralCandidates } from './unilateral-candidates.js';
+import {
+  OPEN,
+  RELATIVE_FORCE_TOLERANCE,
+  RELATIVE_GAP_TOLERANCE,
+  applyContactChanges,
+  contactChanges,
+  contactHistoryEntry,
+  contactSignature,
+  contactSolverInputs,
+  initialContactState,
+  trySolve,
+  withGapsOpen,
+} from './contact-state.js';
+import {
+  LFEA_SUPPORT_FRICTION_CONTACT_TOLERANCE,
+  LFEA_SUPPORT_FRICTION_RELATIVE_TOLERANCE,
+  LFEA_SUPPORT_FRICTION_REVIEWER,
+  LFEA_SUPPORT_FRICTION_SCHEMA,
+  LFEA_SUPPORT_FRICTION_SETTING_DEFAULT,
+  LFEA_SUPPORT_FRICTION_SETTING_EXPLICIT,
+  LFEA_SUPPORT_FRICTION_SOLVE_CAP,
+  LFEA_SUPPORT_FRICTION_SOURCE,
+  LFEA_SUPPORT_FRICTION_STATUS,
+  iterateLfeaSupportFriction,
+  lfeaFrictionCaseIds,
+  lfeaFrictionRestraints,
+  lfeaSupportFrictionSkipped,
+} from './support-friction.js';
 
 export * from './unilateral-active-set-contract.js';
 export { lfeaUnilateralCandidates } from './unilateral-candidates.js';
 export { lfeaUnilateralActiveSetLabel } from './unilateral-active-set-label.js';
+export { lfeaSupportFrictionLabel } from './support-friction-label.js';
 
 /**
  * One-way and gapped supports, solved by active-set iteration.
@@ -37,17 +66,17 @@ export { lfeaUnilateralActiveSetLabel } from './unilateral-active-set-label.js';
  * the raw execution batch. It never blocks: if a case does not settle, or a
  * change cannot be solved (for example a mechanism), the last solved state is
  * published with a status that says so. One-way springs and gaps whose length
- * cannot be resolved stay linear and are counted. Support friction (CAESAR
- * FRIC_COEF) is not applied yet: supports slide freely, and the count of
- * friction coefficients not applied is recorded and shown.
+ * cannot be resolved stay linear and are counted.
+ *
+ * Support friction (CAESAR FRIC_COEF) is solved next, per weight case,
+ * starting from this case's contact state with its gaps open again
+ * (support-friction.js). Friction can hold the pipe back from a gap or shift
+ * load off a one-way support, so the friction iteration applies the same
+ * contact rules, one change at a time.
+ * `supportFriction: false` switches friction off, and the coefficients are
+ * then counted as not applied; `supportFrictionSettingSourceId` says where the
+ * setting came from (the record seals both).
  */
-/** Relative tolerances: a force or movement smaller than this share of the case's largest is treated as zero. */
-const RELATIVE_FORCE_TOLERANCE = 1e-9;
-const RELATIVE_GAP_TOLERANCE = 1e-9;
-const OPEN = 'OPEN';
-const LINEAR = 'LINEAR';
-const closedOn = (side) => (side > 0 ? 'CLOSED+' : 'CLOSED-');
-const sideOf = (state) => (state === 'CLOSED+' ? 1 : state === 'CLOSED-' ? -1 : 0);
 
 /**
  * Run the iteration and return the final governed batch.
@@ -60,167 +89,108 @@ export function solveWithLfeaUnilateralActiveSet(preparation, requestedCaseIds, 
   const context = {
     candidates: found.candidates,
     constraints: preparation.structuralPreparation.compilation.model.constraints,
+    friction: lfeaFrictionRestraints(preparation, options.sourceBundle ?? null, found.candidates),
+    frictionOn: options.supportFriction !== false,
+    frictionSettingSourceId: options.supportFrictionSettingSourceId
+      ?? (options.supportFriction === undefined ? LFEA_SUPPORT_FRICTION_SETTING_DEFAULT : LFEA_SUPPORT_FRICTION_SETTING_EXPLICIT),
+    frictionCases: lfeaFrictionCaseIds(preparation),
   };
-  const cases = requestedCaseIds.map((caseId) => (found.candidates.length === 0
-    ? caseRecord(caseId, LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_APPLICABLE, initialState(context), context, 0, [])
-    : iterateCase(caseId, context, solve)));
-  return solve(requestedCaseIds, activeSetRecord(cases, found));
+  const cases = requestedCaseIds.map((caseId) => withFriction(found.candidates.length === 0
+    ? { caseId, status: LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_APPLICABLE, state: initialContactState(context), solveCount: 0, history: [] }
+    : iterateCase(caseId, context, solve), context, solve));
+  return solve(requestedCaseIds, activeSetRecord(cases, found, context));
 }
 
-function initialState(context) {
-  return new Map(context.candidates.map((row) => [row.constraintId, row.gap > 0 ? LINEAR : closedOn(row.sides[0])]));
+/**
+ * The case's record: its contact state, then friction (support-friction.js)
+ * from there. Friction solves may change contacts, one at a time.
+ */
+function withFriction(contact, context, solve) {
+  const skipped = !context.frictionOn ? LFEA_SUPPORT_FRICTION_STATUS.SWITCHED_OFF
+    : context.friction.restraints.length === 0 ? LFEA_SUPPORT_FRICTION_STATUS.NOT_APPLICABLE
+      : !context.frictionCases.has(contact.caseId) ? LFEA_SUPPORT_FRICTION_STATUS.NOT_A_WEIGHT_CASE : null;
+  const friction = skipped !== null ? { ...lfeaSupportFrictionSkipped(skipped), contactState: contact.state, contactChanges: [] }
+    : iterateLfeaSupportFriction({
+      friction: context.friction,
+      constraints: context.constraints,
+      contact: {
+        initial: contact.state,
+        start: withGapsOpen(context, contact.state),
+        key: contactSignature,
+        inputs: (state) => contactSolverInputs(context, state),
+        next: (state, execution) => {
+          const [change] = contactChanges(execution, context, state);
+          return change ? applyContactChanges(state, [change]) : null;
+        },
+      },
+      solveCase: (inputs) => trySolve((input) => {
+        const batch = solve([contact.caseId], provisionalRecord(contact.caseId, input));
+        return batch?.caseExecutions?.find((row) => row.caseId === contact.caseId) ?? null;
+      }, inputs),
+    });
+  const { supportForces, supportSprings, contactState, contactChanges: changed, ...summary } = friction;
+  const history = [...contact.history, ...changed.map((row) => contactHistoryEntry(row.solve === 0 ? 'friction start' : `friction ${row.solve}`, row.from, row.to))];
+  return Object.freeze({
+    ...caseRecord(contact.caseId, contact.status, contactState, context, contact.solveCount, history),
+    supportForces,
+    supportSprings,
+    friction: Object.freeze(summary),
+  });
 }
 
 function iterateCase(caseId, context, solve) {
   const solveCase = (state) => {
-    const batch = solve([caseId], provisionalRecord(caseId, context, state));
+    const batch = solve([caseId], provisionalRecord(caseId, contactSolverInputs(context, state)));
     return batch?.caseExecutions?.find((row) => row.caseId === caseId) ?? null;
   };
-  let state = initialState(context);
-  let current = solveCase(state);
-  if (!current?.execution) {
-    return caseRecord(caseId, LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_EVALUATED, state, context, 1, []);
-  }
-  const seen = new Set([signature(state)]);
+  const result = (status, state, solveCount, history) => ({ caseId, status, state, solveCount, history });
+  let state = initialContactState(context);
+  let current = trySolve(solveCase, state);
+  if (!current) return result(LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_EVALUATED, state, 1, []);
+  const seen = new Set([contactSignature(state)]);
   const history = [];
   let solveCount = 1;
   for (;;) {
-    const changes = evaluate(current.execution, context, state);
-    if (changes.length === 0) {
-      return caseRecord(caseId, LFEA_UNILATERAL_ACTIVE_SET_STATUS.CONVERGED, state, context, solveCount, history);
-    }
+    const changes = contactChanges(current.execution, context, state);
+    if (changes.length === 0) return result(LFEA_UNILATERAL_ACTIVE_SET_STATUS.CONVERGED, state, solveCount, history);
     if (solveCount >= LFEA_UNILATERAL_ACTIVE_SET_ITERATION_CAP) {
-      return caseRecord(caseId, LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_CONVERGED_ITERATION_CAP, state, context, solveCount, history);
+      return result(LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_CONVERGED_ITERATION_CAP, state, solveCount, history);
     }
     // Changing several supports at once can leave a span free to move; then
     // apply only the most severe change, the conservative single step.
-    const attempts = [applyChanges(state, changes)];
-    if (changes.length > 1) attempts.push(applyChanges(state, changes.slice(0, 1)));
+    const attempts = [applyContactChanges(state, changes)];
+    if (changes.length > 1) attempts.push(applyContactChanges(state, changes.slice(0, 1)));
     let accepted = null;
     for (const attempt of attempts) {
-      if (seen.has(signature(attempt))) continue;
+      if (seen.has(contactSignature(attempt))) continue;
       solveCount += 1;
       const solved = trySolve(solveCase, attempt);
       if (solved) { accepted = { state: attempt, solved }; break; }
     }
     if (!accepted) {
-      const cycled = attempts.every((attempt) => seen.has(signature(attempt)));
-      return caseRecord(caseId, cycled
+      const cycled = attempts.every((attempt) => seen.has(contactSignature(attempt)));
+      return result(cycled
         ? LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_CONVERGED_CYCLE
-        : LFEA_UNILATERAL_ACTIVE_SET_STATUS.STOPPED_RELEASE_UNSOLVABLE, state, context, solveCount, history);
+        : LFEA_UNILATERAL_ACTIVE_SET_STATUS.STOPPED_RELEASE_UNSOLVABLE, state, solveCount, history);
     }
-    history.push(historyEntry(solveCount, state, accepted.state));
+    history.push(contactHistoryEntry(solveCount, state, accepted.state));
     state = accepted.state;
-    seen.add(signature(state));
+    seen.add(contactSignature(state));
     current = accepted.solved;
   }
 }
 
-function trySolve(solveCase, state) {
-  try {
-    const row = solveCase(state);
-    return row?.execution && row.executionStatus !== 'BLOCKED' ? row : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Every contact change the current solve calls for, most severe first. */
-function evaluate(execution, context, state) {
-  const reactions = sumByKey(execution.reactions);
-  const displacements = sumByKey(execution.displacement);
-  const springActions = groundedSpringActions(context.constraints, displacements);
-  const forceScale = Math.max(maxAbs(execution.reactions.filter((row) => TRANSLATIONS.includes(row.dof))), Number.MIN_VALUE);
-  const gapScale = Math.max(
-    maxAbs(execution.displacement.filter((row) => TRANSLATIONS.includes(row.dof))),
-    ...context.candidates.map((row) => row.gap),
-    Number.MIN_VALUE,
-  );
-  const changes = [];
-  for (const candidate of context.candidates) {
-    const key = `${candidate.nodeId}:${candidate.dof}`;
-    const contact = state.get(candidate.constraintId);
-    if (contact === LINEAR) {
-      changes.push({ id: candidate.constraintId, to: OPEN, severity: Number.POSITIVE_INFINITY });
-      continue;
-    }
-    if (contact === OPEN) {
-      const movement = displacements.get(key) ?? 0;
-      const side = candidate.sides.find((value) => movement * value > candidate.gap + RELATIVE_GAP_TOLERANCE * gapScale);
-      if (side !== undefined) {
-        changes.push({ id: candidate.constraintId, to: closedOn(side), severity: (movement * side - candidate.gap) / gapScale });
-      }
-      continue;
-    }
-    // Closed on side s: the stop must push the pipe back toward -s. Its own
-    // reaction is the node's total less any grounded spring sharing the DOF.
-    const own = (reactions.get(key) ?? 0) - (springActions.get(key) ?? 0);
-    const pull = own * sideOf(contact);
-    if (pull > RELATIVE_FORCE_TOLERANCE * forceScale) {
-      changes.push({ id: candidate.constraintId, to: OPEN, severity: pull / forceScale });
-    }
-  }
-  changes.sort((left, right) => right.severity - left.severity || compareAscii(left.id, right.id));
-  return changes;
-}
-
-function applyChanges(state, changes) {
-  const next = new Map(state);
-  for (const change of changes) next.set(change.id, change.to);
-  return next;
-}
-
-function solverInputs(context, state) {
-  const releasedConstraintIds = [];
-  const constraintOffsets = [];
-  for (const candidate of context.candidates) {
-    const contact = state.get(candidate.constraintId);
-    if (contact === OPEN) releasedConstraintIds.push(candidate.constraintId);
-    else if (sideOf(contact) !== 0 && candidate.gap > 0) {
-      constraintOffsets.push({ constraintId: candidate.constraintId, value: sideOf(contact) * candidate.gap });
-    }
-  }
-  return { releasedConstraintIds, constraintOffsets };
-}
-
-function groundedSpringActions(constraints, displacements) {
-  const actions = new Map();
-  const add = (key, value) => actions.set(key, (actions.get(key) ?? 0) + value);
-  for (const constraint of constraints) {
-    if (constraint.behavior !== 'LINEAR_SPRING' || constraint.connectedNodeId) continue;
-    if (!Array.isArray(constraint.direction)) {
-      const key = `${constraint.nodeId}:${constraint.dof}`;
-      add(key, -constraint.stiffness * (displacements.get(key) ?? 0));
-      continue;
-    }
-    const u = TRANSLATIONS.map((dof) => displacements.get(`${constraint.nodeId}:${dof}`) ?? 0);
-    const extension = constraint.direction.reduce((sum, component, index) => sum + component * u[index], 0);
-    constraint.direction.forEach((component, index) => {
-      add(`${constraint.nodeId}:${TRANSLATIONS[index]}`, -constraint.stiffness * extension * component);
-    });
-  }
-  return actions;
-}
-
-function provisionalRecord(caseId, context, state) {
+function provisionalRecord(caseId, inputs) {
   return {
     schema: LFEA_UNILATERAL_ACTIVE_SET_SCHEMA,
     sourceId: LFEA_UNILATERAL_ACTIVE_SET_SOURCE,
     provisional: true,
-    cases: [{ caseId, ...solverInputs(context, state) }],
+    cases: [{ caseId, ...inputs }],
   };
 }
 
-function historyEntry(solve, before, after) {
-  const changes = [];
-  for (const [id, to] of after) {
-    if (before.get(id) !== to) changes.push(Object.freeze({ constraintId: id, from: before.get(id), to }));
-  }
-  return Object.freeze({ solve, changes: Object.freeze(changes) });
-}
-
 function caseRecord(caseId, status, state, context, solveCount, history) {
-  const inputs = solverInputs(context, state);
+  const inputs = contactSolverInputs(context, state);
   const view = (row) => ({ constraintId: row.constraintId, nodeId: row.nodeId, sourceNodeId: row.sourceNodeId, dof: row.dof });
   return Object.freeze({
     caseId,
@@ -238,7 +208,7 @@ function caseRecord(caseId, status, state, context, solveCount, history) {
   });
 }
 
-function activeSetRecord(cases, found) {
+function activeSetRecord(cases, found, context) {
   const statuses = cases.map((row) => row.status);
   const status = statuses.every((value) => value === LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_APPLICABLE)
     ? LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_APPLICABLE
@@ -256,21 +226,20 @@ function activeSetRecord(cases, found) {
     gapCandidateCount: found.candidates.filter((row) => row.gap > 0).length,
     linearizedSpringCount: found.linearized.oneWaySpring,
     linearizedGapCount: found.linearized.gapUnresolved,
-    frictionNotAppliedCount: found.linearized.frictionNotApplied,
+    frictionNotAppliedCount: context.frictionOn ? context.friction.notApplied.length : found.linearized.frictionNotApplied,
+    supportFriction: {
+      schema: LFEA_SUPPORT_FRICTION_SCHEMA,
+      sourceId: LFEA_SUPPORT_FRICTION_SOURCE,
+      reviewerIdentity: LFEA_SUPPORT_FRICTION_REVIEWER,
+      enabled: context.frictionOn,
+      settingSourceId: context.frictionSettingSourceId,
+      solveCap: LFEA_SUPPORT_FRICTION_SOLVE_CAP,
+      relativeTolerance: LFEA_SUPPORT_FRICTION_RELATIVE_TOLERANCE,
+      contactTolerance: LFEA_SUPPORT_FRICTION_CONTACT_TOLERANCE,
+      restraintCount: context.friction.restraints.length,
+      notApplied: context.friction.notApplied,
+    },
     status,
     cases,
   };
 }
-
-function signature(state) {
-  return [...state].sort(([left], [right]) => compareAscii(left, right)).map(([id, value]) => `${id}=${value}`).join('|');
-}
-function sumByKey(rows) {
-  const map = new Map();
-  for (const row of rows ?? []) {
-    const key = `${row.nodeId}:${row.dof}`;
-    map.set(key, (map.get(key) ?? 0) + row.value);
-  }
-  return map;
-}
-function maxAbs(rows) { return rows.reduce((max, row) => Math.max(max, Math.abs(row.value)), 0); }

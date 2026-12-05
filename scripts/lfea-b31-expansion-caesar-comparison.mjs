@@ -72,7 +72,8 @@ const prepared = prepareLinearPipingAccdbPreFlight(session.intake, session.sourc
 const preFlight = authorizeLinearPipingInputXmlPreFlight(prepared, {
   approverIdentity: 'NOT ENGINEER-REVIEWED (LFEA auto-accept)', reason: 'B31 expansion comparison.',
 });
-const executionAuthority = createLfeaNativeExecutionAuthority();
+// L5 and L6 are friction-free, so LFEA's support friction is switched off (lfea-support-friction-setting.js).
+const executionAuthority = createLfeaNativeExecutionAuthority({ supportFriction: false });
 const executionState = executionAuthority.run(preFlight, { requestedCaseIds: CASES });
 const resultsState = createLfeaNativeResultsAuthority().recover(preFlight, executionState);
 const b31 = createLfeaNativeB31PublicationAuthority();

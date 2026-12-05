@@ -41,7 +41,8 @@ function run(preFlight, cases) {
   const authorized = preFlight.solveAuthorized ? preFlight : authorizeLinearPipingInputXmlPreFlight(preFlight, {
     approverIdentity: 'NOT ENGINEER-REVIEWED (LFEA auto-accept)', reason: 'Real-model defaults check.',
   });
-  const state = createLfeaNativeExecutionAuthority().run(authorized, { requestedCaseIds: cases });
+  // Support friction off: these defaults are compared with each other, and the hanger design's weight pass is frictionless.
+  const state = createLfeaNativeExecutionAuthority({ supportFriction: false }).run(authorized, { requestedCaseIds: cases });
   return new Map(state.execution.caseExecutions.map((row) => {
     assert.equal(row.executionStatus, 'QUALIFIED', `${row.caseId} qualified`);
     return [row.caseId, row.execution];

@@ -3,6 +3,7 @@
 > **2026-12-04:** the next five coding steps, in order, are in
 > `docs/NEXT-5-STEPS.md`. They come before the rest of this plan: a
 > per-model Bourdon setting, then support friction (P1.1).
+> **2026-12-05:** both are done; P1.1's status is below.
 
 Written 2026-11-30, at `main` = `45b14d2` (v0.1.0-alpha.1). This plan
 supersedes the ordering in `docs/ROADMAP.md`; that file stays as the
@@ -39,7 +40,16 @@ decision before work starts (listed at the end).
 
 ### P1.1 Support friction — L 🔒(D1)
 
-- **Today.** `GENERIC_APPROX_FRICTION_IGNORED`: supports slide freely, and
+**Status (2026-12-05): done** (`docs/NEXT-5-STEPS.md` step 2 has the results).
+D1 = on in every weight case, with a Model-tab switch. The iteration is a
+secant iteration on CAESAR's friction law, with its default friction
+stiffness and Anderson's acceleration, at most 60 solves per case, not the
+rigid stick-then-slip design below. The acceptance below is met; step 2's
+added large-export acceptance is met in SUS and 13 support values short in OPE
+(247 of 288, asked 260). Not done: derived support loads leave out the friction force (it is in the node
+reactions), and `lfea-m047-stage2-friction` is not reviewed.
+
+- **Before (to 2026-12-04).** `GENERIC_APPROX_FRICTION_IGNORED`: supports slide freely, and
   the count is recorded in `unilateral-active-set.js`. This is BM4's
   largest sustained error. For example, node 20030 moves −0.58 mm in Z
   here, while CAESAR holds it with FX −2086 N of friction. BM1's

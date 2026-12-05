@@ -23,7 +23,7 @@ test.describe('LFEA standalone real CAESAR II model (BM4_L)', () => {
     await expect(notice).toContainText('ALPHA');
     await expect(notice).toContainText('not for design sign-off');
     await notice.locator('[data-role="lfea-alpha-limitations"] > summary').click();
-    await expect(notice).toContainText('Support friction is not applied');
+    await expect(notice).toContainText('Support friction (a friction coefficient on a support) acts in the weight cases only');
     await expect(notice.locator('[data-role="lfea-alpha-report-issue"]'))
       .toHaveAttribute('href', /github\.com\/reallakshman19\/LFEA\/issues/u);
 
@@ -43,6 +43,9 @@ test.describe('LFEA standalone real CAESAR II model (BM4_L)', () => {
     await page.locator('button[data-view-id="model"]').click();
     await expect(page.locator('[data-role="lfea-bourdon-mode"]')).toHaveValue('');
     await expect(page.locator('[data-role="lfea-bourdon-label"]')).toContainText("CAESAR's own default is NONE");
+    // Support friction is on by default, with a switch on the same tab.
+    await expect(page.locator('[data-role="lfea-support-friction-mode"]')).toHaveValue('');
+    await expect(page.locator('[data-role="lfea-support-friction-label"]')).toContainText('LFEA_SUPPORT_FRICTION_DEFAULT_ON');
 
     await page.locator('button[data-view-id="analysis"]').click();
     const run = page.getByRole('button', { name: 'Run native analysis' });
@@ -60,6 +63,10 @@ test.describe('LFEA standalone real CAESAR II model (BM4_L)', () => {
     await expect(report.locator('[data-role="lfea-results-report-max"]')).toBeVisible();
     await report.getByRole('button', { name: 'Restraint loads' }).click();
     await expect(report).toHaveAttribute('data-report-id', 'RESTRAINT_LOADS');
+    // BM4_L's supports carry friction coefficients: the weight cases solve with friction.
+    await results.locator('[data-role="lfea-results-evidence"] > summary').click();
+    await expect(results.locator('[data-role="lfea-results-unilateral-basis"]'))
+      .toContainText('LFEA_SUPPORT_FRICTION_COULOMB_ITERATION');
 
     await page.locator('button[data-view-id="code"]').click();
     await page.locator('[data-role="lfea-b31-sc-input"]').fill('138');

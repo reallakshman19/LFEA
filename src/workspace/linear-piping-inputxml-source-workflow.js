@@ -16,6 +16,9 @@ import { renderLinearPipingInputXmlDiagnostics } from './linear-piping-inputxml-
 import { LFEA_DEFAULT_CASE_SELECTION_SOURCE, lfeaDefaultRequestedCaseIds } from './lfea-default-case-selection.js';
 import { lfeaThermalBasisLabel } from './lfea-thermal-default.js';
 import { lfeaBourdonSelection, lfeaBourdonSetting, setLfeaBourdonSelection } from './lfea-bourdon-setting.js';
+import {
+  lfeaSupportFrictionRunOptions, lfeaSupportFrictionSelection, lfeaSupportFrictionSetting, setLfeaSupportFrictionSelection,
+} from './lfea-support-friction-setting.js';
 import { lfeaFindingTally, lfeaFindingTallyText } from './lfea-finding-tally.js';
 import { prepareLfeaPreFlightWithHangerDesign } from './lfea-hanger-design.js';
 import {
@@ -394,6 +397,25 @@ export class LinearPipingInputXmlSourceWorkflowController {
   /** The Bourdon mode chosen for the loaded model (by its SHA-256), or null for the default. */
   bourdonMode() { return lfeaBourdonSelection(this.inspection?.contentSha256 ?? null); }
 
+  /** The support friction setting chosen for the loaded model ('ON', 'OFF'), or null for the default (on). */
+  supportFrictionSelection() { return lfeaSupportFrictionSelection(this.inspection?.contentSha256 ?? null); }
+
+  /** The run options for that setting (lfea-support-friction-setting.js). */
+  supportFrictionRunOptions() { return lfeaSupportFrictionRunOptions(this.supportFrictionSelection()); }
+
+  /**
+   * Set the loaded model's support friction from the Model tab. It is a run
+   * option, so the pre-flight stays; a run made with the other setting turns
+   * STALE.
+   */
+  setSupportFriction(selection) {
+    if ((selection ?? null) === this.supportFrictionSelection()) return this.getSnapshot();
+    const setting = setLfeaSupportFrictionSelection(this.inspection?.contentSha256 ?? null, selection);
+    this.message = `Support friction ${setting.enabled ? 'on' : 'off'}; it takes effect at the next Run.`;
+    this.render();
+    return this.getSnapshot();
+  }
+
   /** Read a CAESAR ACCDB File and run the same pre-flight as InputXML. */
   async loadAccdbFile(file) {
     this.error = '';
@@ -630,6 +652,7 @@ function renderSourceSummary(doc, root, controller) {
     const thermalBasis = lfeaThermalBasisLabel(controller.preFlight);
     if (thermalBasis) rows.push(['Thermal basis', thermalBasis]);
     rows.push(['Bourdon', lfeaBourdonSetting(controller.bourdonMode()).label]);
+    rows.push(['Support friction', lfeaSupportFrictionSetting(controller.supportFrictionSelection()).label]);
     rows.push(['Pre-FEA authorization', controller.preFlight.solveAuthorized
       ? controller.preFlight.authorization.semanticHash
       : 'NOT AUTHORIZED']);

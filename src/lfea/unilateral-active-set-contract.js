@@ -1,7 +1,7 @@
 /** Labels, schema and statuses of the one-way and gapped support iteration (unilateral-active-set.js). */
 export const LFEA_UNILATERAL_ACTIVE_SET_SOURCE = 'LFEA_UNILATERAL_ACTIVE_SET_ITERATION';
 export const LFEA_UNILATERAL_ACTIVE_SET_REVIEWER = 'NOT ENGINEER-REVIEWED (LFEA unilateral active set)';
-export const LFEA_UNILATERAL_ACTIVE_SET_SCHEMA = 'lfea-unilateral-active-set/v2';
+export const LFEA_UNILATERAL_ACTIVE_SET_SCHEMA = 'lfea-unilateral-active-set/v3';
 export const LFEA_UNILATERAL_ACTIVE_SET_ITERATION_CAP = 20;
 export const LFEA_UNILATERAL_ACTIVE_SET_STATUS = Object.freeze({
   NOT_APPLICABLE: 'NOT_APPLICABLE',

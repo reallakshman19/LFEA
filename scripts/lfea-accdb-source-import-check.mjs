@@ -51,7 +51,8 @@ if (!preFlight.solveAuthorized) {
   });
 }
 
-const executionAuthority = createLfeaNativeExecutionAuthority();
+// CASE 6 and CASE 5 are friction-free, so support friction is switched off, as on the Model tab.
+const executionAuthority = createLfeaNativeExecutionAuthority({ supportFriction: false });
 const executionState = executionAuthority.run(preFlight);
 assert.equal(executionState.currentness, 'CURRENT');
 const resultsState = createLfeaNativeResultsAuthority().recover(preFlight, executionState);
