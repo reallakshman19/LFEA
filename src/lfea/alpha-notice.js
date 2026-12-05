@@ -13,7 +13,7 @@ export const LFEA_ISSUES_URL = 'https://github.com/reallakshman19/LFEA/issues/ne
 
 export const LFEA_ALPHA_LIMITATIONS = Object.freeze([
   'Results are NOT ENGINEER-REVIEWED. Every assumed basis is labelled where it is used.',
-  'Support friction is not applied: supports slide freely.',
+  'Support friction (a friction coefficient on a support) acts in the weight cases only, on rigid translation supports; a coefficient on an anchor, spring or skewed support is not applied (named in the Results basis). The Model tab can switch friction off.',
   'No occasional loads (wind, seismic). The code check covers sustained and expansion only.',
   'No material database: allowables are typed in as Sc and Sh. CAESAR-matched thermal strain exists for carbon and C-Mn steels only (back-calculated on A106 B), and each check uses one material.',
   'Not read yet: ACCDB hangers, specified displacements, uniform and wind loads, nozzle flexibility and conditions beyond T1/P1 (each is named on import); mitred bends (treated as smooth). An InputXML with no reducer records gets a reducer wherever a short element ends at a size change (named on import; its small-end wall is the next pipe’s).',

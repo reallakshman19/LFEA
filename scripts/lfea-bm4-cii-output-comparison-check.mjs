@@ -15,10 +15,11 @@ import { buildBm4CiiComparison } from './lfea-bm4-cii-output-comparison.mjs';
 
 console.log('\n--- LFEA BM4 vs. real CAESAR II output ---');
 const comparison = buildBm4CiiComparison();
-assert.equal(comparison.schema, 'lfea-bm4-cii-output-comparison/v1');
+assert.equal(comparison.schema, 'lfea-bm4-cii-output-comparison/v2');
 assert.equal(comparison.limitations.length, 4);
 
-for (const [caseId, section] of Object.entries(comparison.cases)) {
+// Friction-free pairs (CASE 19/20, friction off) and friction pairs (CASE 17/2, friction on).
+for (const [caseId, section] of [...Object.entries(comparison.cases), ...Object.entries(comparison.frictionCases)]) {
   // Every restraint CAESAR reports must be one we also restrain, and vice
   // versa. A mismatch here means the restraint model itself drifted.
   assert.equal(section.restraint.matched.length, 30, `${caseId} restraint node count`);
@@ -166,6 +167,54 @@ assert.ok(sustained.diagnostics.residual.value < 1e-9, 'BM4 SUS residual within 
 assert.equal(operating.diagnostics.residual.status, 'PASS', 'BM4 OPE residual gate');
 assert.equal(operating.executionStatus, 'QUALIFIED');
 
+// ---------------------------------------------------------------------------
+// Finding 5: with support friction, LFEA agrees with CAESAR's friction cases.
+// ---------------------------------------------------------------------------
+// Since 2026-12-04 LFEA solves support friction (LFEA_SUPPORT_FRICTION_COULOMB_ITERATION,
+// CAESAR's friction law and default friction stiffness), on by default in the
+// weight cases. BM4 has 26 supports with coefficient 0.3. Against CASE 17
+// (SUS) and CASE 2 (OPE), CAESAR's own cases with friction, first measured
+// 2026-12-04: SUS 28/30 within 5%, 30/30 counting lift-offs, displacement
+// ratio 0.9896, horizontal reactions 34/40 within max(5%, 50 N), the friction
+// at 20030 FX -2101 N (CAESAR -2086 N). OPE 24/30 and 29/30, ratio 0.9967,
+// horizontal 41/46. In OPE friction holds the pipe back from the 20030 gap,
+// which stays open at DZ -22.63 mm (CAESAR -22.76 mm; friction-free it
+// closes at -25), and the three gaps CAESAR closes close here at its values.
+const frictionSustained = comparison.frictionCases['IXP-WP'];
+const frictionOperating = comparison.frictionCases['IXP-WPT'];
+assert.equal(frictionSustained.ciiLoadCase, 'CASE 17 (SUS) W+P1');
+assert.equal(frictionOperating.ciiLoadCase, 'CASE 2 (OPE) W+T1+P1');
+const expectedFrictionLiftOff = { 'IXP-WP': ['20090', '21470'], 'IXP-WPT': ['20090', '20350', '20640', '21470', '21610'] };
+const frictionMarks = {
+  'IXP-WP': { within: 28, agree: 30, horizontal: 34, ratio: [0.98, 1.0] },
+  'IXP-WPT': { within: 24, agree: 29, horizontal: 41, ratio: [0.99, 1.01] },
+};
+for (const [caseId, section] of [['IXP-WP', frictionSustained], ['IXP-WPT', frictionOperating]]) {
+  const marks = frictionMarks[caseId];
+  assert.equal(section.unilateralActiveSet.friction.status, 'CONVERGED', `${caseId} friction converged`);
+  assert.ok(section.unilateralActiveSet.friction.slipCount > 0, `${caseId}: supports slide`);
+  assert.equal(section.restraint.unilateralTensionNodes.length, 0, `${caseId} with friction: no one-way support may pull the pipe`);
+  assert.deepEqual([...section.unilateralActiveSet.liftedOffNodes].sort(), expectedFrictionLiftOff[caseId], `${caseId} with friction: lifted-off supports`);
+  assert.deepEqual([...section.restraint.zeroReactionMatches].sort(), expectedFrictionLiftOff[caseId],
+    `${caseId} with friction: every lifted-off support matches CAESAR's zero`);
+  const within = withinFivePercent(section);
+  const agree = within + section.restraint.zeroReactionMatches.length;
+  assert.ok(within >= marks.within, `BM4 ${section.ciiLoadCase}: only ${within}/30 restraints within 5% of CAESAR`);
+  assert.ok(agree >= marks.agree, `BM4 ${section.ciiLoadCase}: only ${agree}/30 restraints within 5% or lifted off with CAESAR`);
+  assert.ok(section.restraint.horizontal.agreeing >= marks.horizontal,
+    `BM4 ${section.ciiLoadCase}: only ${section.restraint.horizontal.agreeing}/${section.restraint.horizontal.compared} horizontal reactions agree`);
+  const ratio = section.displacement.totalAbsoluteTranslation.ratio;
+  assert.ok(ratio > marks.ratio[0] && ratio < marks.ratio[1], `BM4 ${section.ciiLoadCase} displacement ratio ${ratio.toFixed(4)} moved outside its recorded band`);
+}
+const friction20030 = frictionSustained.restraint.matched.find((row) => row.nodeId === '20030');
+assert.ok(Math.abs(friction20030.UX.percentDifference) < 2, `BM4 CASE 17 friction at 20030 FX ${friction20030.UX.ours} N against CAESAR ${friction20030.UX.cii} N`);
+assert.deepEqual(closedGaps(frictionSustained), [], 'BM4 CASE 17: no gap closes');
+assert.deepEqual(closedGaps(frictionOperating), ['20390:UX:CLOSED-', '21480:UX:CLOSED+', '21640:UX:CLOSED-'], 'BM4 CASE 2 closed gaps');
+for (const [node, dof, limitMm] of [['20030', 'UZ', 0.2], ['20390', 'UX', 0.01], ['21480', 'UX', 0.01], ['21640', 'UX', 0.01]]) {
+  const row = frictionOperating.displacement.matched.find((entry) => entry.nodeId === node);
+  assert.ok(Math.abs(row[dof].ours - row[dof].cii) < limitMm, `BM4 CASE 2 ${node} ${dof} ${row[dof].ours} mm against CAESAR's ${row[dof].cii} mm`);
+}
+
 mkdirSync(fileURLToPath(new URL('../reports', import.meta.url)), { recursive: true });
 writeFileSync(
   fileURLToPath(new URL('../reports/lfea-bm4-cii-output-comparison.json', import.meta.url)),
@@ -195,5 +244,14 @@ console.log(JSON.stringify({
     closedGaps: closedGaps(operating),
     executionStatus: operating.executionStatus,
   },
+  friction: Object.fromEntries([['IXP-WP', frictionSustained], ['IXP-WPT', frictionOperating]].map(([caseId, section]) => [caseId, {
+    ciiLoadCase: section.ciiLoadCase,
+    restraintsWithinFivePercent: `${withinFivePercent(section)}/30`,
+    restraintsWithinFivePercentOrLiftedOff: `${withinFivePercent(section) + section.restraint.zeroReactionMatches.length}/30`,
+    horizontalReactions: `${section.restraint.horizontal.agreeing}/${section.restraint.horizontal.compared}`,
+    displacementRatio: Number(section.displacement.totalAbsoluteTranslation.ratio.toFixed(4)),
+    friction: section.unilateralActiveSet.friction,
+    closedGaps: closedGaps(section),
+  }])),
 }, null, 2));
 console.log('LFEA BM4 vs. real CAESAR II output comparison PASS (known deviations asserted, not tuned away)');

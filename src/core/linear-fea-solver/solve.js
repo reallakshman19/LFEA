@@ -19,6 +19,7 @@ import {
   subRectangular,
 } from './linear-algebra.js';
 import { applyDiagonalScalingToVector } from './scaling.js';
+import { requireSupportForces, requireSupportSprings, supportInputReactions } from './support-inputs.js';
 import {
   conditioningReport,
   energyBalanceCheck,
@@ -350,6 +351,7 @@ function requireConstraintOffsets(model, constraintOffsets, releasedIds) {
 
 export function compileSolverExecution({
   compilation, elementContributions, loadCase, solverProfile, cache, releasedConstraintIds, constraintOffsets,
+  supportForces, supportSprings,
 }) {
   const acceptedCompilation = requireMechanicalModelCompilation(compilation);
   const acceptedLoadCase = requirePhysicalLoadCase(loadCase);
@@ -360,13 +362,19 @@ export function compileSolverExecution({
   const released = requireReleasedConstraints(acceptedCompilation.model, releasedConstraintIds);
   const releasedIds = new Set(released.map((constraint) => constraint.constraintId));
   const offsets = requireConstraintOffsets(acceptedCompilation.model, constraintOffsets, releasedIds);
-  const model = released.length === 0
+  const releasedModel = released.length === 0
     ? acceptedCompilation.model
     : Object.freeze({
       ...acceptedCompilation.model,
       constraints: Object.freeze(acceptedCompilation.model.constraints
         .filter((constraint) => !releasedIds.has(constraint.constraintId))),
     });
+  // Contact-iteration inputs (support-inputs.js): support springs and forces.
+  const added = requireSupportSprings(releasedModel, supportSprings);
+  const model = added.length === 0
+    ? releasedModel
+    : Object.freeze({ ...releasedModel, constraints: Object.freeze([...releasedModel.constraints, ...added]) });
+  const forces = requireSupportForces(model, supportForces);
   const dofMap = buildDofMap(model);
   const assembly = assembleGlobalSystem({
     model,
@@ -377,6 +385,7 @@ export function compileSolverExecution({
 
   const Ffull = [...assembly.elementLoad];
   const nodalDiagnostics = addNodalForcePrimitives(Ffull, dofMap, acceptedLoadCase);
+  for (const row of forces) Ffull[dofIndexOf(dofMap, row.nodeId, row.dof)] += row.value;
   const { values: prescribedValues, diagnostics: prescribedDiagnostics } = resolvePrescribedValues(
     assembly.constrained,
     acceptedLoadCase,
@@ -488,10 +497,11 @@ export function compileSolverExecution({
   const constrainedReactionEntries = assembly.constrained
     .filter((entry) => entry.behavior !== INACTIVE_ANALYSIS_DOF_BEHAVIOR)
     .map((entry) => ({ nodeId: entry.nodeId, dof: entry.dof, value: fullResidualVector[entry.globalIndex] }));
-  const groundedSpringReactionEntries = groundedSpringReactions(model, dofMap, Ufull);
+  const groundedSpringReactionEntries = groundedSpringReactions(releasedModel, dofMap, Ufull);
   const releasedReactionEntries = released
     .map((constraint) => ({ nodeId: constraint.nodeId, dof: constraint.dof, value: 0 }));
-  const reactionEntries = [...constrainedReactionEntries, ...groundedSpringReactionEntries, ...releasedReactionEntries]
+  const supportInputEntries = supportInputReactions(added, forces, (nodeId, dof) => Ufull[dofIndexOf(dofMap, nodeId, dof)]);
+  const reactionEntries = [...constrainedReactionEntries, ...groundedSpringReactionEntries, ...releasedReactionEntries, ...supportInputEntries]
     .sort((left, right) => compareAscii(`${left.nodeId}:${left.dof}`, `${right.nodeId}:${right.dof}`));
   const displacementEntries = canonicalEntries(Ufull, dofMap, dofMap.nodeOrder);
 

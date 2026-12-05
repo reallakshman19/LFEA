@@ -100,6 +100,34 @@ records its setting.
 
 ## Step 2 — Support friction (P1.1) — L 🔒(D1)
 
+**Status (2026-12-05): done on `feature/support-friction`, D1 = on in every
+weight case, with a Model-tab switch.** One change to the design below: the
+rigid stick-then-slip iteration became a secant iteration on CAESAR's own
+friction law, with its default friction stiffness (1,000,000 lb/in), so a
+sticking support moves a little, as in CAESAR (`src/lfea/support-friction.js`).
+Every support is a spring through zero of the law's stiffness at its last
+movement, with Anderson's acceleration over the last four solves, at most 60
+solves per case. A first version used Newton's method; it did not settle on
+the large export's OPE case (policy, section "Support friction", "Method").
+Friction starts from the gaps open and re-checks contact once it has settled.
+Acceptance:
+- BM4 SUS against CASE 17: 28/30 supports within 5%, 30/30 counting lift-off,
+  the CASE 19 level; node 20030 holds with FX −2101 N (CAESAR −2086) and moves −0.0004 mm in Z
+  (CAESAR −0.0004; was −0.58).
+- BM4_L with friction off: parity marks unchanged.
+- BM1 EXP ratio 1.014 (Bourdon NONE, as BM1 was run; was 0.968).
+- Large export against CASE 8/2 (Bourdon NONE): SUS 286/288 support values and
+  1478/1515 displacements inside, OPE 247/288 and 1375/1515; lift-off
+  identical to CAESAR in both. OPE settles in 53 solves (Newton's method:
+  231/1047, unsettled).
+- **Short of the acceptance below:** OPE is 13 support values under the
+  2026-12-04 friction-free count (260); SUS meets it (274). The differences
+  sit at friction loads beside lateral gaps and one run (4449–4570) 2.9 mm off
+  in Z (policy, "Support friction"). Open.
+- Not done: derived support loads (Fa, Fl, Fv) leave out the friction force,
+  which is in the node reactions (labelled on Results). `lfea-m047-stage2-friction`
+  still fails on its pinned L5 hash, the same hash before this change; not reviewed.
+
 The design in `docs/NEXT-PHASES.md` P1.1 stands: a force-based Coulomb
 iteration nested after the normal-contact active set, sealed as
 `lfea-support-friction/v1`, `sourceId: LFEA_SUPPORT_FRICTION_COULOMB_ITERATION`.

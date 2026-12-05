@@ -146,7 +146,11 @@ export function rawExecutionSemanticProjection(record) {
  * not yet closed) and the closed gaps held at their gap distance. The solver
  * validates every entry against the sealed compilation.
  */
-const ACTIVE_SET_SOLVER_INPUTS = Object.freeze(['releasedConstraintIds', 'constraintOffsets']);
+// Per-case solver inputs a contact iteration may set: releases and gap offsets (one-way and
+// gapped supports), support forces and springs (support friction, support-inputs.js).
+const ACTIVE_SET_SOLVER_INPUTS = Object.freeze([
+  'releasedConstraintIds', 'constraintOffsets', 'supportForces', 'supportSprings',
+]);
 
 function requireActiveSetRecord(record) {
   if (record === undefined || record === null) return null;

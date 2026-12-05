@@ -47,7 +47,7 @@ instead:
 | The smooth-90° default (above) was passed to every bend, and the factor calculator refuses it on anything but 90°, so any model with a 45° bend blocked (`BEND_FACTOR_SET_NOT_QUALIFIED`) | The correction applies only to 90° bends, within the calculator's own 1e-6° ("where applicable"); other angles keep their uncorrected factor. CI: BM4 with one bend turned to 45° runs. | Bend factor record. |
 | A tee whose run legs were not collinear within 1 + cos θ ≤ 1e-9 (0.003°) blocked (`PIPING_COMPONENT_BRANCH_RUN_NOT_IDENTIFIED`); a real tee was 0.008° off | 1e-6, i.e. 0.08° (`LFEA_PRACTICAL_RUN_COLLINEARITY_V1`, `inputxml-production-branch-modifiers.js`). | Branch factor record. |
 | CAESAR specified displacements (InputXML `DISPLACEMENTS`, how a nozzle anchors a line) were not read at all, so a nozzle-anchored model solved as if free | Read (`inputxml-specified-displacement.js`): a DOF with a value in any vector is held in every case (a prescribed slot); vector 1 (D1) moves it in the temperature cases, CAESAR's W+D1+T1+P1 (`LFEA_SPECIFIED_DISPLACEMENT_D1_WITH_T1`); vectors 2–9 are counted, not applied; a DOF unset in every vector is free. Length in the model unit, rotation in degrees. A record on a node the model does not have is listed and ignored (`LFEA_DISPLACEMENT_NODE_ABSENT_IGNORED`). A DOF both displaced and restrained blocks. ACCDB displacement tables are not read yet. CI: BM4's anchor as an all-zero displacement reproduces the anchored solution exactly; D1 DZ = 5 mm moves the node 5 mm in WPT and not in W. | Pre-flight finding per record; load ledger "specified displacement". |
-| Thermal strain for carbon steel was a generic α = 1.17e-5 /K from 20 °C, which put BM4_L operating and expansion results 3.4% below CAESAR and BM4 (325 °C) 13.5% below | CAESAR's own strain, **back-calculated from CAESAR's output** (`scripts/lfea-caesar-thermal-strain-backcalc.mjs`; default in `src/workspace/lfea-thermal-default.js`, `LFEA_DEFAULT_THERMAL_CAESAR_BACKCALC`). In CAESAR's friction-free EXP case, weight and pressure cancel, so every straight element obeys stretch = εL + NL/(EA) whatever the supports did. ε per element comes from CAESAR's displacements and local axial force; the median per operating temperature is CAESAR's strain there. From 21 °C, A106 Grade B: **82 °C 0.00072931** (BM1, 1 span), **120 °C 0.00121097** (BM4_L: 44 spans, reproduces the independent 54-span record to 6e-8; BM1's 9 spans agree within 0.11%, its ambient being 21.1 °C), **325 °C 0.00406767** (BM4: 34 of 54 spans within 1e-6; the same 10 short elements stray in BM4 and BM4_L). Stored as the mean α from 21 °C (1.1956e-5, 1.2232e-5, 1.3381e-5 /K), read off linearly in temperature between the points and along the end slopes beyond them (`inputxml-thermal-default.js`); it extrapolates to 1.15e-5 at 20 °C. Used for every CAESAR carbon and C-Mn steel, since B31.3 Table C-1 gives them one expansion row (48 CAESAR numbers, `LFEA_CARBON_STEEL_MATERIALS`, names checked against `src/master-data/PCF_MAT_MAP.txt`; A106 B (106) and A334 Gr 6 (360) only until 2026-12-03, when an A516 vessel shell had no thermal load and its model threw). A model with any element still without a coefficient gets no T1 case (weight and sustained still run), and every thermal ledger row says why. Other materials keep the generic project authority, and a model-interval authority, where given, still wins. Outside 82–325 °C it is an extrapolation. The CAESAR material database will replace it. CI (`lfea-caesar-thermal-strain-backcalc-check`) re-runs the back-calculation and holds every point to it. On app defaults: **BM4_L** expansion straight pipe 45/77 within 1%, 67/77 within 5% of CASE 14, median 0.34% (was 3.38% low); operating vs CASE 5 displacement ratio 0.999 (was 0.967), worst node 0.15 mm (was 0.42), 46/47 support loads within 5% (was 43). **BM4** expansion straight pipe 39/98 within 1%, 77/98 within 5% of CASE 21, median 2.0%, CAESAR/LFEA 0.998 (was 4/98 within 5%, 13.5% low); OPE vs CASE 20 displacement ratio 0.9994 (was 0.893), 25/30 supports within 5% (was 18), 29/30 counting lift-offs (was 22), all five gap closures where CAESAR has them (20030 DZ, 20390 DX, 21480 DX and DZ, 21640 DX). **BM1** (probe, not in CI) expansion displacement ratio 0.968 (was 0.937); the rest is CAESAR's friction at nodes 70 and 80. | Source facts, "Thermal basis": "N heated element(s) on the LFEA default (…): carbon-steel strain back-calculated from CAESAR output at 82, 120, 325 C, from 21 C, at T1 … C (… extrapolated); NOT ENGINEER-REVIEWED". |
+| Thermal strain for carbon steel was a generic α = 1.17e-5 /K from 20 °C, which put BM4_L operating and expansion results 3.4% below CAESAR and BM4 (325 °C) 13.5% below | CAESAR's own strain, **back-calculated from CAESAR's output** (`scripts/lfea-caesar-thermal-strain-backcalc.mjs`; default in `src/workspace/lfea-thermal-default.js`, `LFEA_DEFAULT_THERMAL_CAESAR_BACKCALC`). In CAESAR's friction-free EXP case, weight and pressure cancel, so every straight element obeys stretch = εL + NL/(EA) whatever the supports did. ε per element comes from CAESAR's displacements and local axial force; the median per operating temperature is CAESAR's strain there. From 21 °C, A106 Grade B: **82 °C 0.00072931** (BM1, 1 span), **120 °C 0.00121097** (BM4_L: 44 spans, reproduces the independent 54-span record to 6e-8; BM1's 9 spans agree within 0.11%, its ambient being 21.1 °C), **325 °C 0.00406767** (BM4: 34 of 54 spans within 1e-6; the same 10 short elements stray in BM4 and BM4_L). Stored as the mean α from 21 °C (1.1956e-5, 1.2232e-5, 1.3381e-5 /K), read off linearly in temperature between the points and along the end slopes beyond them (`inputxml-thermal-default.js`); it extrapolates to 1.15e-5 at 20 °C. Used for every CAESAR carbon and C-Mn steel, since B31.3 Table C-1 gives them one expansion row (48 CAESAR numbers, `LFEA_CARBON_STEEL_MATERIALS`, names checked against `src/master-data/PCF_MAT_MAP.txt`; A106 B (106) and A334 Gr 6 (360) only until 2026-12-03, when an A516 vessel shell had no thermal load and its model threw). A model with any element still without a coefficient gets no T1 case (weight and sustained still run), and every thermal ledger row says why. Other materials keep the generic project authority, and a model-interval authority, where given, still wins. Outside 82–325 °C it is an extrapolation. The CAESAR material database will replace it. CI (`lfea-caesar-thermal-strain-backcalc-check`) re-runs the back-calculation and holds every point to it. On app defaults: **BM4_L** expansion straight pipe 45/77 within 1%, 67/77 within 5% of CASE 14, median 0.34% (was 3.38% low); operating vs CASE 5 displacement ratio 0.999 (was 0.967), worst node 0.15 mm (was 0.42), 46/47 support loads within 5% (was 43). **BM4** expansion straight pipe 39/98 within 1%, 77/98 within 5% of CASE 21, median 2.0%, CAESAR/LFEA 0.998 (was 4/98 within 5%, 13.5% low); OPE vs CASE 20 displacement ratio 0.9994 (was 0.893), 25/30 supports within 5% (was 18), 29/30 counting lift-offs (was 22), all five gap closures where CAESAR has them (20030 DZ, 20390 DX, 21480 DX and DZ, 21640 DX). **BM1** (probe, not in CI) expansion displacement ratio 0.968 (was 0.937); the rest was CAESAR's friction at nodes 70 and 80. With support friction and Bourdon NONE, as BM1 was run (2026-12-04), it is 1.014, in CI (`lfea-support-friction-check`, FRIC-09; section "Support friction"). | Source facts, "Thermal basis": "N heated element(s) on the LFEA default (…): carbon-steel strain back-calculated from CAESAR output at 82, 120, 325 C, from 21 C, at T1 … C (… extrapolated); NOT ENGINEER-REVIEWED". |
 | Reducers ran as one uniform-section element at the large-end size (`GENERIC_APPROX_REDUCER_UNIFORM_SECTION`). The ten-cylinder condensation existed but stayed off, and a pressurized reducer would have been refused (`REDUCER_TAPERED_AXIAL_PRESSURE_BASIS_UNQUALIFIED`) rather than lose its pressure load | On by default since 2026-12-03 (`reducerExactMechanics`). Each reducer is ten midpoint-sampled cylinders condensed onto its two end nodes. Pressure elongation is carried cylinder by cylinder: each cylinder takes its own closed-end strain (1 − 2ν)·P·d²/(E·(D² − d²)), and the condensed element carries N = k_axial · Σ L_i·ε_i (`CLOSED_END_PRESSURE_AXIAL_STRAIN_TEN_CYLINDER_MIDPOINT_V1`, `reducer-condensation-augmentation.js`). NOT ENGINEER-REVIEWED: the conical wall's own pressure traction is not resolved. The basis is whole-model BM4_L parity (below), not a source rule. | Element limitation `UNQUALIFIED_SAMPLING_REDUCER_TEN_CYLINDER_MIDPOINT` on every reducer. |
 | ACCDB features the adapter does not read (hangers, specified displacements, uniform and wind loads, nozzle flexibility, flange checks, T2–T9, P2–P9, hydrotest pressure) disappeared without a word: the run looked complete | Each kind raises one named finding listing its elements (`src/core/geometry/adapters/accdb-unread-features.js`, `ACCDB_UNREAD_FEATURE_OMITTED_V1`, `NOT ENGINEER-REVIEWED (feature declared in the CAESAR model, not modelled here)`). CONDITIONAL where it changes the results of the cases that are run (hangers, displacements, uniform loads, nozzle flexibility); ADVISORY where it only marks the edge of what is run (wind, flange checks, conditions beyond T1/P1). The run goes ahead without the feature. | Pre-flight finding, e.g. "The model declares 1 spring hanger(s) on element(s) 22. The pipe is left unsupported at each hanger, …" |
 | ACCDB unit labels outside a short list (`lb./sq.in.`, `N./sq.mm.`, `kg./sq.cm.`, `kg.`, `kg.m.`, `kg./cu.m.`) stopped the import (`ACCDB_UNIT_TOKEN_UNSUPPORTED`) | CAESAR's own spellings are read (psi, MPa, kgf/cm², kgf, kgf·m, kg/m³, lb/ft³, g/cm³). A label still unknown is converted with the file's own factor from INPUT_UNITS (CLENGTH, CSTRESS, …: file units per inch, lbf, in·lbf, psi, lb/in³), `ACCDB_UNIT_FROM_FILE_CONVERSION_FACTOR_V1`, NOT ENGINEER-REVIEWED, CONDITIONAL (`src/core/geometry/adapters/accdb-unit-system.js`). Where the file gives both, they must agree to 0.1%; if not, nothing in that unit is converted and the model stops (`ACCDB_UNIT_LABEL_FACTOR_DISAGREE`). Temperature stays label-only (its factor has no offset). | Pre-flight finding: "… Converted with the file's own factor CSTRESS: 1 "…" = … SI, good to about five significant figures." |
@@ -56,7 +56,7 @@ instead:
 | An ACCDB anchor with a connected node (CAESAR `CNODE`, used to tie a nozzle to a vessel model or one pipe to another) stopped the model (`ACCDB_RESTRAINT_CONNECTED_NODE_NOT_SUPPORTED`) | Since 2026-12-03 (`src/core/geometry/adapters/accdb-connected-anchors.js`). A rigid anchor (no stiffness) between two element-end nodes within 0.1 mm of each other is a rigid joint, so the two nodes are joined as one, numbered as the anchor's node (where CAESAR reports the anchor), on every element, SIF and restraint row. The anchor row is dropped: its force is internal to the joint, though CAESAR still lists it among restraint loads. The geometry adapter and the model-health source read the same joined tables. A guide or stop with a CNODE, an anchor with a stiffness, or two nodes apart still stop. | Pre-flight `ACCDB_CONNECTED_ANCHOR_JOINED` (CONDITIONAL), `labelledDefault: LFEA_CONNECTED_ANCHOR_AS_RIGID_JOINT`, `NOT ENGINEER-REVIEWED (anchor to a connected node at the same point, joined as one node)`, naming each pair ("70 to 71") |
 | An element with a welding tee at each end (two tees back to back on a header) stopped the tee stage (`BRANCH_ELEMENT_MULTIPLE_JUNCTIONS`): the stage builds one set of B31J end springs and rigid offsets per element, in one local frame, and the two tees need not share a plane | Since 2026-12-03 (`src/core/geometry/adapters/tee-at-both-ends.js`, `inputxml-production-branch-modifiers.js`). The first tee in ASCII node order keeps its B31J flexibility on the element; at the other tee the element joins rigidly (slightly stiffer there than CAESAR). That tee's other two legs keep theirs, and both ends are still checked with B31J tee SIFs. The stage records each rigid join, and the import finding names the same elements and ends. | Pre-flight `TEE_FLEXIBILITY_AT_ONE_END_ONLY` (CONDITIONAL), `labelledDefault: LFEA_TEE_FLEXIBILITY_FIRST_END_ONLY`, `NOT ENGINEER-REVIEWED (tee flexibility at one end of an element that has a welding tee at each end)`, naming each element ("1030-1050") |
 | Pressure elongation and bend opening were always applied (`pressureAxialThrust`, `pressureBourdon` hard-coded on in the production profile). CAESAR applies them only when the job's Bourdon setting says so, and its installation default is NONE; neither InputXML nor an ACCDB export records the setting | A per-model setting since 2026-12-04 (`src/workspace/lfea-bourdon-setting.js`): NONE (pressure stress only), TRANSLATION (pressure elongation, no bend opening) or TRANSLATION_AND_ROTATION (both). The default, when the user has not chosen, is TRANSLATION_AND_ROTATION, as before (`sourceId: LFEA_BOURDON_SETTING_DEFAULT`, reviewer `NOT ENGINEER-REVIEWED (LFEA Bourdon setting)`), so no existing result moves: BM4_L's execution hashes are unchanged. The Model tab sets it per model (kept by the file's SHA-256) and re-runs the pre-flight. The setting is sealed twice: in each pressure load's authorized effects and in the production capability profile (`productionCapabilityProfileFor`), whose hash the executor, recovery and publication case chains read back, so a run always uses the setting its pre-flight was prepared with. The B31 pressure stress is a code stress and stays on in all three. TRANSLATION is approximate at bends: the bend's MEC-21 pressure free state (`bourdon-expansion-augmentation.js`, the opening and the arc's own elongation together) is off, and only the frame elements' axial elongation remains. CI (`lfea-bourdon-setting-check`): on BM4_L, NONE makes IXP-WP equal IXP-W exactly, and the three settings give three run identities. | Pre-flight finding `LFEA_BOURDON_SETTING_DEFAULT` (ADVISORY, only on a model with pressure, only when defaulted): "Bourdon setting not in the file … CAESAR's own default is NONE. Choose the job's setting on the Model tab." Source facts, "Bourdon": the setting and whether it is the default; the Model-tab control shows the same label. |
-| Support friction (CAESAR `FRIC_COEF`) | **Not applied yet** (`GENERIC_APPROX_FRICTION_IGNORED`): supports slide freely. The record counts the friction coefficients not applied. | Same line: "N support friction coefficient(s) not applied: those supports slide freely." |
+| Support friction (CAESAR `FRIC_COEF`) was not applied (`GENERIC_APPROX_FRICTION_IGNORED`): supports slid freely, so BM4's sustained pipe slid where CAESAR CASE 17 holds it | Solved since 2026-12-04, on by default in every weight case (W, W+P, W+P+T; owner decision D1), `sourceId: LFEA_SUPPORT_FRICTION_COULOMB_ITERATION`, reviewer `NOT ENGINEER-REVIEWED (LFEA support friction)` (`src/lfea/support-friction.js`). A rigid translation restraint with μ > 0 slides in the translations its node leaves free, under CAESAR's friction law: F = −k_f·u while k_f\|u\| ≤ μN (stick), F = −μN·u/\|u\| beyond (slip), with k_f CAESAR's default friction stiffness, 1,000,000 lb/in. N is the restraint's own normal force (one-way or a closed gap: only the push). A secant iteration on that law (2026-12-05; it replaced Newton's method, which did not settle on a large model): each solve takes every support as a spring through zero of the law's stiffness at its last movement, min(k_f, μN/\|u\|), which with N fixed never raises the energy; Anderson's acceleration, weighted by those stiffnesses, combines the last four solves; to 1e-6 of the largest capacity, at most 60 solves per case. Friction can hold the pipe back from a gap, so friction starts from the contact state with its gaps open again and re-applies the contact rules once friction has nearly settled (1e-2), one change at a time. The solver takes each solve's friction as support springs (`src/core/linear-fea-solver/support-inputs.js`, which also takes support forces), refused on a held DOF, reported as one reaction row per node and DOF. It never blocks: at the cap, on a contact cycle or a failed solve the last solved state is published with a status. Sealed in the active-set record (schema `lfea-unilateral-active-set/v3`, block `lfea-support-friction/v1`: enabled, settingSourceId, cap, tolerances, per case its springs and friction summary). A coefficient on an anchor, spring, skewed or connected restraint is not applied and named. The Model tab switches friction off per model (`src/workspace/lfea-support-friction-setting.js`, default `LFEA_SUPPORT_FRICTION_DEFAULT_ON`, explicit `LFEA_EXPLICIT_SUPPORT_FRICTION_SETTING`); a run made with the other setting turns STALE. The hanger design's restrained-weight pass stays frictionless. CI: `lfea-support-friction-check` (closed-form stick and slip, sealing, solver refusals, never blocking, label, setting) and the BM4 CASE 17 / CASE 2 comparison in `lfea-bm4-cii-output-comparison-check`. | Results basis, "Support friction basis": "Support friction at 26 support restraint(s), on by default (LFEA_SUPPORT_FRICTION_DEFAULT_ON), solved per weight case (…): IXP-WP: 7 stick, 17 slip, 9 solve(s), CONVERGED; …". Switched off: "Support friction switched off (…): N friction coefficient(s) not applied, those supports slide freely." Source facts and the Model-tab control, "Support friction": the setting and whether it is the default. |
 
 Every assumed value stays in the sealed records (authority IDs, source IDs,
 approver identity), so dossiers, history and exports show exactly what was
@@ -66,7 +66,6 @@ assumed. Nothing is hidden.
 
 | Gate | Planned default basis |
 |---|---|
-| Support friction ignored (`GENERIC_APPROX_FRICTION_IGNORED`) | Friction in the same iteration: a support in contact holds the pipe sideways up to mu x its normal load, then slides. With gaps open and no friction, BM4 SUS slides where CAESAR CASE 17 holds it (see the gapped-support evidence below), so this is now BM4's largest sustained error. A first attempt (stick spring of CAESAR's default 1,000,000 lb/in stiffness, slip by return mapping) did not converge on BM4, so it was left out. |
 | Strict profile refusals (bends as chords, friction) | Keep running under the approximation profile, listing each approximation on the results. |
 
 ## Evidence
@@ -166,7 +165,9 @@ and the check records that rather than hiding it. With its gaps open (as
 in CAESAR) and no friction, the sustained pipe slides sideways where
 CAESAR's friction holds it. For example, node 20030 moves −0.58 mm in Z here
 and 0.00 in CAESAR, whose support there carries FX −2086 N of friction. The
-SUS band moves to 1.20–1.28 until friction is applied.
+SUS band moves to 1.20–1.28 until friction is applied. (Since 2026-12-04 SUS
+is compared with friction-free CASE 19, and friction is solved: see "Support
+friction" below.)
 
 Support loads: BM4 derives and resolves all 30 supports, and BM1 all 10.
 `scripts/lfea-derived-support-publication-check.mjs` checks this.
@@ -548,6 +549,108 @@ node 20090. Before 2026-11-26 it was reported as two-way with about 290 N of
 uplift. To turn the iteration off, for example for comparison scripts, use
 `createLfeaNativeExecutionAuthority({ unilateralActiveSet: false })`.
 
+## Support friction (2026-12-04)
+
+Solved by `LFEA_SUPPORT_FRICTION_COULOMB_ITERATION` (labelled-basis table),
+on by default in the weight cases. Measured with the scripts named.
+
+**Closed form** (`scripts/lfea-support-friction-check.mjs`): a 4" line
+anchored at 10 with a "+Y" support of μ 0.3 at 20, 6 m out (N 532.12 N).
+At 120 °C the support slides and carries exactly μN, 159.636 N, which the
+anchor takes back. At a 0.03 °C rise it sticks: the support moves
+δ·(EA/L)/(EA/L + k_f), 0.581 µm, and carries k_f times that, 101.78 N, to
+1e-6.
+
+**BM4 against CAESAR's cases with friction**
+(`scripts/lfea-bm4-cii-output-comparison-check.mjs`; the friction-free pair,
+CASE 19/20 with friction off, is unchanged at 30/30 and 29/30):
+
+| BM4 (30 supports, 26 with μ 0.3) | SUS, CASE 17 | OPE, CASE 2 |
+|---|---|---|
+| Vertical within 5% / or lifted off with CAESAR | 28 / **30** | 24 / **29** |
+| Horizontal reactions within max(5%, 50 N), CAESAR > 100 N | 34 / 40 | 41 / 46 |
+| Total displacement ratio | 0.9896 | 0.9967 |
+| Friction solves (stick / slip) | 20 (7 / 17) | 38 (1 / 20) |
+| Node 20030 | FX −2101 N (CAESAR −2086) | gap open, DZ −22.63 mm (CAESAR −22.76) |
+
+Friction makes the answer depend on the path. In CASE 2 a gap the
+friction-free pipe reaches (20030, closed at −25 mm in CASE 20) is not reached
+with friction, and both states hold up: closed with the stop pushing, or
+open. LFEA starts the friction iteration from the gaps open and closes only
+those the pipe still moves past, which is the state CAESAR reports; started
+from the friction-free contact state, it kept 20030 closed (27/30). The three
+gaps CAESAR closes in CASE 2 close here at its values.
+
+**The large export against CAESAR's cases with friction**
+(`scripts/lfea-accdb-sys-rdg-006-nodewise.mjs`, local only; Bourdon NONE, as
+the model was run; inside as in "Node by node" below):
+
+| Large export (μ 0.3 at every support) | SUS, CASE 8 | OPE, CASE 2 |
+|---|---|---|
+| Support values inside | **286 / 288** | **247 / 288** |
+| Displacements inside | **1478 / 1515** | **1375 / 1515** |
+| Lift-off at +Y supports | identical to CAESAR (2030, 4470) | identical to CAESAR (4 supports) |
+| Friction solves (stick / slip) | 3 (93 / 0) | 53 (10 / 81) |
+| Friction-free pair (CASE 12 / 10, friction off) | 288 / 1410 | 276 / 1192 |
+
+Step 2 asked for the friction cases to reach the friction-free counts of the
+2026-12-04 report (274 and 260 support values, before the Bourdon setting).
+SUS does. OPE is 13 short, and that is open. Its differences are friction
+loads at supports with lateral gaps (1930 UX: LFEA −503 N, CAESAR −171 N;
+4250 UZ: 461 N against 244 N) and one run, 4449 to 4570, that sits 2.9 mm
+off CAESAR in Z (4530: LFEA 0.0 mm, CAESAR −2.9 mm), with vertical loads
+5–10% off at its supports. Not explained yet; as at BM4's 20030, friction
+may hold that run in more than one place. Newton's method gave 231 / 1047.
+
+**Code stresses** (`scripts/lfea-b31-sustained-caesar-comparison.mjs`):
+
+| Sustained, against CAESAR with friction | Before (no friction) | With friction |
+|---|---|---|
+| BM4 InputXML, CASE 17, straight ends within 1% / 5% / worst | 69 / 118 / 20.2% | **104 / 122 / 19.5%** |
+| BM4 InputXML, CASE 17, bends within 5% / worst | 27 / 13.2% | **44 / 1.8%** |
+| BM1, CASE 4, straight ends within 1% / 5% / worst | 13 / 17 / 10.5% | **16 / 18 / 1.2%** (Bourdon NONE) |
+| BM1, CASE 4, bends within 5% / worst | 5 / 79.5% | 4 / 29.6% (Bourdon NONE) |
+
+BM1 was run in CAESAR without pressure elongation: with LFEA's default
+Bourdon the pipe slides over 70 and 80 in Z and friction puts about 4,670 N
+there, where CAESAR has 122 N. With Bourdon NONE support 70 sticks at
+FX 1815 / FZ −145 N (CAESAR 1704 / 122 N). The BM1 run without friction keeps
+its marks as first measured; the friction run has its own.
+
+BM1's displacements, Bourdon NONE with friction, against CAESAR
+(`scripts/lfea-support-friction-check.mjs`, FRIC-09, each a total-displacement
+ratio held to a band): OPE CASE 3 **1.014**, SUS CASE 4 **1.004**, EXP CASE 5
+**1.014**. `docs/NEXT-PHASES.md` P1.1 asked for EXP above 0.99; it was 0.968
+with LFEA's default Bourdon and no friction.
+
+Comparisons against CAESAR cases without friction (BM4 CASE 19/20/21, BM4_L
+L2/L5/L6/L14, the large export's CASE 12/10) run with friction switched off,
+as a user would on the Model tab. BM4_L's L1, L7 and L13 carry friction and
+are not compared yet.
+
+**Method.** Until 2026-12-05 the iteration was Newton's method: a sliding
+support applied a constant μN along its slide, with an exact line search on
+the energy. On the large export's OPE case (CASE 2, 91 supports with
+friction, 90 sliding) it never settled: where the pipe is laterally flexible
+a constant force sent a support tens of millimetres one way and then the
+other, the line search cut every step to a few per cent, and in 30 solves the
+residual stayed near half the largest capacity, so the gaps were never
+rechecked (231 of 288 support values inside, where friction off gives 276).
+The secant iteration takes every support as a spring through zero; with N
+fixed no solve raises the energy, so nothing swings. It converges only
+linearly, so Anderson's acceleration combines the last four solves, weighted
+by each support's spring stiffness: unweighted, supports sliding tens of
+millimetres decided the fit and one settling at a fraction of a millimetre
+(BM4 node 20390 in CASE 2) never settled. On BM4 and BM1 the results are
+those Newton's method gave, to the counts above; the large export's CASE 2
+settles in 53 solves.
+
+**Cost.** Each friction solve is a full governed solve (about 1.3 s on BM4 on
+an idle machine): BM4's SUS and OPE cases take 20 and 38 (Newton's method
+took 9 and 20); CASE 2 needs four gap changes, each followed by a few solves
+for friction to settle again. On the large export SUS takes 3 (every support
+sticks) and OPE 53, with five gap changes, about 33 minutes on its own.
+
 ## ACCDB models other than BM4_L (2026-12-03)
 
 Until now the ACCDB adapter read BM4_L-shaped models only. Other models
@@ -628,9 +731,10 @@ two-tee model built in the check (`scripts/lfea-cnode-tee-thermal-defaults-check
 
 `scripts/lfea-accdb-sys-rdg-006-nodewise.mjs` (local only) compares support
 loads (288 values) and displacements (1515 values) at every node both
-report. Every support carries friction (μ 0.3), so the comparison is with
-CAESAR's friction-free pair: IXP-WP against CASE 12 (SUS), IXP-WPT against
-CASE 10 (OPE). Inside means within 5% of CAESAR, or within 0.5% of the
+report. Every support carries friction (μ 0.3), and CAESAR gives both pairs:
+friction-free, IXP-WP against CASE 12 (SUS) and IXP-WPT against CASE 10 (OPE)
+with LFEA's support friction switched off (below), and with friction, against
+CASE 8 and CASE 2 with it on (since 2026-12-05; section "Support friction"). Inside means within 5% of CAESAR, or within 0.5% of the
 largest support load / 1% of the largest translation.
 
 **A bug it found.** ACCDB restraint gaps reached the gap solver 1000× too

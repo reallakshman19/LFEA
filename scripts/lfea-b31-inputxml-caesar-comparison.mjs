@@ -49,7 +49,8 @@ assert.equal(preFlight.preparation.stiffnessPreflight.bendExactMechanicsApplied,
 assert.equal(structural.segmentBindings.filter((row) => row.limitationCode === 'GENERIC_APPROX_BEND_STRAIGHT_CHORD').length, 1,
   'one bend-arc element stays a chord (the tee-classified one); the 11 BEND elements are arcs');
 
-const executionAuthority = createLfeaNativeExecutionAuthority();
+// CASE 19 and CASE 21 are friction-free, so LFEA's support friction is switched off (lfea-support-friction-setting.js).
+const executionAuthority = createLfeaNativeExecutionAuthority({ supportFriction: false });
 const executionState = executionAuthority.run(preFlight);
 const resultsState = createLfeaNativeResultsAuthority().recover(preFlight, executionState);
 const b31 = createLfeaNativeB31PublicationAuthority();

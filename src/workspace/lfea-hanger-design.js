@@ -13,6 +13,10 @@
  * NOT ENGINEER-REVIEWED; the loads and the weight run they came from are sealed
  * into the pre-flight. If the weight pass cannot run, the model is left exactly
  * as it was (still blocked by the undesigned hangers).
+ *
+ * The weight pass runs without support friction, as it did before friction
+ * was solved: a hanger's design load is the pipe's weight on it, and friction
+ * at the other supports would only shift it through their normal forces.
  */
 import { createLfeaNativeExecutionAuthority } from '../lfea/native-execution-authority.js';
 import { authorizeLinearPipingInputXmlPreFlight } from './linear-piping-inputxml-prefea.js';
@@ -58,7 +62,7 @@ function restrainedWeightLoads(passPreFlight, weightCaseId) {
     approverIdentity: LFEA_HANGER_DESIGN_REVIEWER,
     reason: 'Restrained-weight pass for hangers CAESAR would size.',
   });
-  const state = createLfeaNativeExecutionAuthority().run(preFlight, { requestedCaseIds: [weightCaseId] });
+  const state = createLfeaNativeExecutionAuthority({ supportFriction: false }).run(preFlight, { requestedCaseIds: [weightCaseId] });
   const execution = state.execution?.caseExecutions?.find((row) => row.caseId === weightCaseId)?.execution;
   if (!execution) return null;
   const structural = preFlight.preparation.structuralPreparation;

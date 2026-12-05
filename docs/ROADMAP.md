@@ -64,7 +64,7 @@ v0.1.0-alpha.1. Done:
 | 2.3 | B31.3 code check end to end: sustained, expansion range and occasional, with a code-point recovery UI | L | Code stress table for BM1 matches the CAESAR output report within tolerance |
 | 2.4 | Load-case combinations and envelopes per B31.3 (reusing `linear-piping-multicase-application`) | M | Expansion-range and envelope results shown |
 | 2.5 | **🔒 owner** Resolve the tee 20295 accuracy gap (1.3214 vs 1.323) | M | `m047-tee-rigid-thermal` passes without widening tolerance |
-| 2.6 | Strict profile coverage: real bends (not straight chords) and friction or unilateral handling, so fewer models need the approximation profile | L | BM1 runs under the strict profile |
+| 2.6 | Strict profile coverage: real bends (not straight chords) and friction or unilateral handling, so fewer models need the approximation profile. One-way and gapped supports are solved since 2026-11-26, support friction since 2026-12-05 (`docs/NEXT-PHASES.md` P1.1) | L | BM1 runs under the strict profile |
 | 2.7 | Get the BM2/BM3 benchmark files and re-enable their 12 checks | S | 12 checks pass |
 
 ## Phase 3 — Usable product (≈3–4 weeks)

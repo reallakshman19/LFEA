@@ -214,7 +214,8 @@ const authorized = authorizeLinearPipingInputXmlPreFlight(prepared, {
 });
 assert.equal(authorized.solveAuthorized, true, 'Pre-flight authorization must succeed.');
 
-const executed = createLfeaNativeExecutionAuthority().run(authorized, {
+// BM4_L's compared cases (L2, L5, L6) are friction-free: support friction is switched off.
+const executed = createLfeaNativeExecutionAuthority({ supportFriction: false }).run(authorized, {
   requestedCaseIds: PRODUCTION_CASE_IDS,
 });
 
@@ -306,7 +307,7 @@ const blockedCaseIds = executed.execution.caseExecutions
 
 let actionsByCase = new Map();
 if (recoverableCaseIds.length > 0) {
-  const recoverable = createLfeaNativeExecutionAuthority().run(authorized, {
+  const recoverable = createLfeaNativeExecutionAuthority({ supportFriction: false }).run(authorized, {
     requestedCaseIds: recoverableCaseIds,
   });
   const recovered = recoverInputXmlAuthorizedRawCases({

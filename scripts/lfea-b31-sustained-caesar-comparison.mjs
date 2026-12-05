@@ -8,7 +8,9 @@
  *
  * BM4_L (benchmarks/LFEA/BM4/BM4_L/BM4_L.ACCDB) is the friction-free
  * reference: its CASE 6 (SUS) W+P1 is linear, and its ACCDB carries CAESAR's
- * reducer records, which the BM4 InputXML export drops.
+ * reducer records, which the BM4 InputXML export drops. It runs with support
+ * friction off; BM1 (CASE 4) and BM4 (CASE 17) carry friction in CAESAR and
+ * run with it on, LFEA's default (BM1 also once with it off, as first measured).
  */
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -40,8 +42,8 @@ function authorized(preFlight) {
   });
 }
 
-function runtimeFor(preFlight) {
-  const executionAuthority = createLfeaNativeExecutionAuthority();
+function runtimeFor(preFlight, authorityOptions = {}) {
+  const executionAuthority = createLfeaNativeExecutionAuthority(authorityOptions);
   const executionState = executionAuthority.run(preFlight);
   const resultsState = createLfeaNativeResultsAuthority().recover(preFlight, executionState);
   const b31 = createLfeaNativeB31PublicationAuthority();
@@ -55,10 +57,10 @@ function runtimeFor(preFlight) {
   };
 }
 
-function inputXmlPreFlight(path) {
+function inputXmlPreFlight(path, prepareOptions = {}) {
   return authorized(prepareLinearPipingInputXmlPreFlight(createLinearPipingInputXmlIntake(
     { fileName: path, content: readFileSync(path, 'utf8') }, { requestedCaseIds: ['IXP-W', 'IXP-WP'] },
-  )));
+  ), prepareOptions));
 }
 
 /** CAESAR code stress and SLP per element end, MPa, from an InputXML-run XML output. */
@@ -117,7 +119,9 @@ function compare(name, runtime, caesar) {
   return summary;
 }
 
-const bm1 = compare('BM1', runtimeFor(inputXmlPreFlight('benchmarks/LFEA/BM1/BM1_InputXML.xml')),
+// BM1 first as measured before support friction (friction off, LFEA's default
+// Bourdon): these marks stay as a guard on that path. BM1 with friction follows.
+const bm1 = compare('BM1', runtimeFor(inputXmlPreFlight('benchmarks/LFEA/BM1/BM1_InputXML.xml'), { supportFriction: false }),
   caesarXmlSustained('benchmarks/LFEA/BM1/BM1_CIIOutput.xml', 'CASE 4 (SUS)', 'CASE 5'));
 // Bend ends between synthetic arc nodes have no CAESAR row.
 const synthetic = (key) => /(^|-)(IX-S|ACCDB\.|IXP\.)/u.test(key.split(' ')[0]);
@@ -139,6 +143,24 @@ assert.ok(bm1.others.within1Pct >= 13 && bm1.others.within5Pct >= 17 && bm1.othe
 // reducer at 20-30 shifts the moments a little, and 48-49 I is the end whose
 // moment is already about 2.8 times CAESAR's (NEXT-PHASES P1.4).
 assert.ok(bm1.bends.checks === 12 && bm1.bends.within5Pct >= 5 && bm1.bends.maxPct <= 79.5, 'BM1 bends');
+
+// BM1 as CAESAR ran it (2026-12-04): CASE 4 carries support friction at 70
+// and 80 (CAESAR FX 1704 / 846 N, FZ 122 / 70 N there), and no pressure
+// elongation: with LFEA's default Bourdon (TRANSLATION_AND_ROTATION) the pipe
+// would slide over 70 and 80 in Z and friction would put about 4,670 N there,
+// where CAESAR has 122 N. So this run uses Bourdon NONE (CAESAR's own default)
+// with support friction on, LFEA's default: 70 sticks with FX 1815, FZ -145 N.
+// Measured: straight ends 16 within 1% (13 before), 18/18 within 5% (17), worst
+// 1.2% (10.5%); bends 4 within 5% (5 friction-free), worst 29.6% (79.5%). The
+// bends keep the B31.3-2018 index difference described above.
+const bm1Friction = compare('BM1 with friction, Bourdon NONE',
+  runtimeFor(inputXmlPreFlight('benchmarks/LFEA/BM1/BM1_InputXML.xml', { bourdonMode: 'NONE' })),
+  caesarXmlSustained('benchmarks/LFEA/BM1/BM1_CIIOutput.xml', 'CASE 4 (SUS)', 'CASE 5'));
+assert.equal(bm1Friction.others.checks, 18);
+assert.equal(bm1Friction.slpWithin0p1Pct, bm1Friction.checks, 'BM1 with friction: pressure term equals CAESAR SLP everywhere');
+assert.ok(bm1Friction.others.within1Pct >= 16 && bm1Friction.others.within5Pct >= 18 && bm1Friction.others.maxPct <= 1.2,
+  'BM1 with friction: sustained stress tolerance');
+assert.ok(bm1Friction.bends.checks === 12 && bm1Friction.bends.within5Pct >= 4 && bm1Friction.bends.maxPct <= 29.6, 'BM1 with friction: bends');
 
 const bm4 = compare('BM4', runtimeFor(inputXmlPreFlight('benchmarks/LFEA/BM4/InputXML_BM4.repaired.xml')),
   caesarXmlSustained('benchmarks/LFEA/BM4/Output_BM4.xml', 'CASE 17 (SUS)', 'CASE 19'));
@@ -176,10 +198,13 @@ const bm4 = compare('BM4', runtimeFor(inputXmlPreFlight('benchmarks/LFEA/BM4/Inp
 // at the 15.09 mm bend's). Within 1% stays 69: CASE 17 carries friction.
 // Against the friction-free CASE 19 the same run has 127 of 128 within 5%
 // (scripts/lfea-inputxml-reducer-inference-check.mjs).
+// Re-measured 2026-12-04 with support friction solved (on by default, as in
+// CASE 17): within 1% 69 -> 104, within 5% 118 -> 122, worst 20.2% -> 19.5%
+// (still 20220-20230 J, the reducer wall the InputXML does not carry). Raised.
 assert.equal(bm4.others.checks, 128);
 assert.deepEqual(bm4.unmapped.filter((key) => !synthetic(key)), []);
 assert.ok(bm4.others.slpWithin0p1Pct >= 127, 'BM4 pressure term equals CAESAR SLP except at 20220-20230 J (reducer wall not in the InputXML)');
-assert.ok(bm4.others.within1Pct >= 69 && bm4.others.within5Pct >= 118 && bm4.others.maxPct <= 20.2, 'BM4 sustained stress tolerance');
+assert.ok(bm4.others.within1Pct >= 104 && bm4.others.within5Pct >= 122 && bm4.others.maxPct <= 19.5, 'BM4 sustained stress tolerance');
 // BM4 bends (2026-11-28): 44 ends at CAESAR nodes (the 20295 bend's lead
 // start and 21429 station on CAESAR's split rows), SIFs equal to CAESAR's
 // (B31.3-2022 output), 27 within 5%, worst 13.1%; CAESAR CASE 17 holds the
@@ -188,7 +213,9 @@ assert.equal(bm4.bends.slpWithin0p1Pct, bm4.bends.checks);
 // Recorded worsening 2026-12-03, 13.1% -> 13.2%, with the inferred reducers:
 // against the friction-free CASE 19 the BM4 bends are unchanged (41 within 1%,
 // all 44 within 5%, worst 1.7%), so the 0.1 point is CASE 17's friction.
-assert.ok(bm4.bends.checks === 44 && bm4.bends.within5Pct >= 27 && bm4.bends.maxPct <= 13.2, 'BM4 bends');
+// Re-measured 2026-12-04 with support friction solved: within 5% 27 -> 44 (all),
+// worst 13.2% -> 1.8%, within 1% 13 -> 39. CASE 17's friction was the gap. Raised.
+assert.ok(bm4.bends.checks === 44 && bm4.bends.within5Pct >= 44 && bm4.bends.maxPct <= 1.8, 'BM4 bends');
 
 if (existsSync(BM4L_ACCDB)) {
   const MDBReaderModule = await import('mdb-reader');
@@ -203,7 +230,8 @@ if (existsSync(BM4L_ACCDB)) {
       codeI: row.CODE_STRESSF / 1e3, codeJ: row.CODE_STRESST / 1e3, slpI: row.SLPF / 1e3, slpJ: row.SLPT / 1e3,
       sifI: row.SIFINF, sifJ: row.SIFINT, sifOutI: row.SIFOUTF, sifOutJ: row.SIFOUTT,
     }]));
-  const bm4l = compare('BM4_L', runtimeFor(preFlight), caesar);
+  // CASE 6 is friction-free: support friction off.
+  const bm4l = compare('BM4_L', runtimeFor(preFlight, { supportFriction: false }), caesar);
   // Measured 2026-11-26. Straight pipe: 96 ends, 88 within 1%, all within 5%,
   // worst 3.4%. Reducers and tees: 32 ends, 18 within 1%, all within 5%, worst
   // 4.7% (a weldolet run end, CAESAR SIF 1.527, unity here). Pressure term

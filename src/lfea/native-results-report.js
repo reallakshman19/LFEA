@@ -134,12 +134,13 @@ function report(doc, context, caseResult, state) {
   return nodeTable(doc, rows, reactions, reactions ? context.authority.reaction : context.authority.displacement, context.nodeLabel);
 }
 
-/** One row per node, six DOF columns. */
+/** One row per node, six DOF columns; a node's reaction rows on one DOF (a restraint and a spring) add. */
 function nodeTable(doc, rows, reactions, authority, labelFor) {
   const byNode = new Map();
   for (const row of rows) {
     if (!byNode.has(row.nodeId)) byNode.set(row.nodeId, {});
-    byNode.get(row.nodeId)[row.dof] = row.value;
+    const values = byNode.get(row.nodeId);
+    values[row.dof] = reactions ? (values[row.dof] ?? 0) + row.value : row.value;
   }
   const dofs = [...TRANSLATIONAL_DOFS, ...ROTATIONAL_DOFS];
   const scale = (dof) => (reactions ? 1 : TRANSLATIONAL_DOFS.includes(dof) ? MM_PER_M : DEG_PER_RAD);

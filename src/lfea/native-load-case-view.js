@@ -1,4 +1,5 @@
 import { createLfeaBourdonControl } from '../workspace/lfea-bourdon-setting.js';
+import { createLfeaSupportFrictionControl } from '../workspace/lfea-support-friction-setting.js';
 
 /**
  * Real load-case authoring: the requested physical case set is currently a
@@ -9,7 +10,20 @@ import { createLfeaBourdonControl } from '../workspace/lfea-bourdon-setting.js';
  * lets a person choose which subset to request before analysis, instead of
  * always solving weight-only.
  */
-export function mountLfeaNativeLoadCaseView(root, { onApplyCaseSelection, getBourdonMode, onSetBourdonMode } = {}) {
+/** The Model tab's hooks into the source controller (read when used, so the controller may be created later). */
+export function lfeaModelTabHooks(controller) {
+  return {
+    onApplyCaseSelection: (caseIds) => controller().setRequestedCaseIds(caseIds),
+    getBourdonMode: () => controller().bourdonMode(),
+    onSetBourdonMode: (mode) => controller().setBourdonMode(mode),
+    getSupportFriction: () => controller().supportFrictionSelection(),
+    onSetSupportFriction: (selection) => controller().setSupportFriction(selection),
+  };
+}
+
+export function mountLfeaNativeLoadCaseView(root, {
+  onApplyCaseSelection, getBourdonMode, onSetBourdonMode, getSupportFriction, onSetSupportFriction,
+} = {}) {
   if (!root?.ownerDocument) throw new TypeError('Native load case root is required.');
   const doc = root.ownerDocument;
   let checked = new Set();
@@ -40,6 +54,10 @@ export function mountLfeaNativeLoadCaseView(root, { onApplyCaseSelection, getBou
     // The model's Bourdon setting (lfea-bourdon-setting.js): changing it re-runs the pre-flight.
     if (preFlight && onSetBourdonMode) {
       section.append(createLfeaBourdonControl(doc, { mode: getBourdonMode?.() ?? null, onChanged: onSetBourdonMode }));
+    }
+    // The model's support friction (lfea-support-friction-setting.js): a run option, applied at the next Run.
+    if (preFlight && onSetSupportFriction) {
+      section.append(createLfeaSupportFrictionControl(doc, { selection: getSupportFriction?.() ?? null, onChanged: onSetSupportFriction }));
     }
     root.replaceChildren(section);
   }

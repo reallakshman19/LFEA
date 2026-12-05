@@ -1,6 +1,6 @@
 import { LINEAR_FEA_UNITS } from '../core/linear-fea-contract/index.js';
 import { lfeaNodeLabeler, lfeaResultsReportPicker, nodeLabel } from './native-results-report.js';
-import { lfeaUnilateralActiveSetLabel } from './unilateral-active-set.js';
+import { lfeaSupportFrictionLabel, lfeaUnilateralActiveSetLabel } from './unilateral-active-set.js';
 
 const AUTHORITY = Object.freeze({
   displacement: 'RAW_B3.3_DISPLACEMENT',
@@ -85,7 +85,11 @@ function render(
   const evidenceTitle = doc.createElement('summary');
   evidenceTitle.textContent = 'Run evidence: support basis, publication readiness and identities';
   evidence.append(evidenceTitle);
-  const basisTable = factTable(doc, [['One-way and gapped support basis', lfeaUnilateralActiveSetLabel(activeSet)]]);
+  const frictionBasis = lfeaSupportFrictionLabel(activeSet);
+  const basisTable = factTable(doc, [
+    ['One-way and gapped support basis', lfeaUnilateralActiveSetLabel(activeSet)],
+    ...(frictionBasis ? [['Support friction basis', frictionBasis]] : []),
+  ]);
   basisTable.dataset.role = 'lfea-results-unilateral-basis';
   basisTable.dataset.status = activeSet?.status ?? 'NONE';
   evidence.append(basisTable);
@@ -206,9 +210,12 @@ function supportBasisLabel(state, activeSet) {
   const liftNote = liftedOff.length
     ? ` One-way supports lifted off by ${activeSet.sourceId} report zero (${liftedOff.join('; ')}).`
     : '';
+  const friction = activeSet?.supportFriction?.enabled && activeSet.supportFriction.restraintCount > 0
+    ? ` Friction at sliding supports (${activeSet.supportFriction.sourceId}) is in the node reactions, not in Fa, Fl and Fv here.`
+    : '';
   return reviewer.startsWith('NOT ENGINEER-REVIEWED')
-    ? `DERIVED from the model restraints used by the solve (up = opposite of gravity, global X/Y/Z axes).${liftNote} NOT ENGINEER-REVIEWED.`
-    : `Reviewed by ${reviewer}.${liftNote}`;
+    ? `DERIVED from the model restraints used by the solve (up = opposite of gravity, global X/Y/Z axes).${liftNote}${friction} NOT ENGINEER-REVIEWED.`
+    : `Reviewed by ${reviewer}.${liftNote}${friction}`;
 }
 
 function supportCaseTable(doc, publication) {

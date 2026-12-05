@@ -15,8 +15,8 @@
  * UNI-06  the Results basis label carries the source ID and reviewer identity.
  * UNI-07  the solver holds a closed gap at its offset and refuses an offset that
  *         is not one distinct, unreleased FIXED constraint with a finite value.
- * UNI-08  BM4: gapped supports open, three close in OPE, and the label names the
- *         closed gaps and the friction coefficients not applied.
+ * UNI-08  BM4 (support friction off): gapped supports open, five close in OPE,
+ *         and the labels name the closed gaps and the friction coefficients not applied.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -35,6 +35,7 @@ import { PRODUCTION_CAPABILITY_PROFILE } from '../src/core/linear-piping-analysi
 import {
   LFEA_UNILATERAL_ACTIVE_SET_REVIEWER,
   LFEA_UNILATERAL_ACTIVE_SET_SOURCE,
+  lfeaSupportFrictionLabel,
   lfeaUnilateralActiveSetLabel,
   lfeaUnilateralCandidates,
   solveWithLfeaUnilateralActiveSet,
@@ -128,7 +129,8 @@ console.log('LFEA-UNI-04 PASS non-convergence publishes the last state with a la
 
 // UNI-05 ---------------------------------------------------------------------
 const bm4 = authorized(readFileSync('benchmarks/LFEA/BM4/InputXML_BM4.repaired.xml', 'utf8'), 'InputXML_BM4.repaired.xml', ['IXP-WP', 'IXP-WPT']);
-const bm4Execution = createLfeaNativeExecutionAuthority().run(bm4, { requestedCaseIds: ['IXP-WP', 'IXP-WPT'] });
+// Against the friction-free CASE 19/20, with support friction off (lfea-support-friction-check.mjs covers friction).
+const bm4Execution = createLfeaNativeExecutionAuthority({ supportFriction: false }).run(bm4, { requestedCaseIds: ['IXP-WP', 'IXP-WPT'] });
 const bm4Results = createLfeaNativeResultsAuthority().recover(bm4, bm4Execution);
 const supports = createLfeaNativeSupportPublicationAuthority();
 const input = deriveLfeaSupportAuthorityInput(bm4);
@@ -193,7 +195,9 @@ assert.deepEqual(operatingGaps.gaps.filter((row) => row.state !== 'OPEN').map((r
   ['20030:UZ', '20390:UX', '21480:UX', '21480:UZ', '21640:UX']);
 assert.equal(operatingGaps.constraintOffsets.length, 5, 'each closed gap is sealed as a solver offset');
 assert.ok(label.includes('IXP-WPT: 4 lifted off') && label.includes('gaps 5 closed'), label);
-assert.ok(label.includes('friction coefficient(s) not applied'), label);
+// With support friction switched off, its own Results line says the coefficients are not applied.
+const frictionLabel = lfeaSupportFrictionLabel(bm4Record);
+assert.ok(frictionLabel.includes('switched off') && frictionLabel.includes('friction coefficient(s) not applied'), frictionLabel);
 console.log('LFEA-UNI-08 PASS BM4 gaps open and close, label names closed gaps and friction not applied');
 
 console.log(JSON.stringify({

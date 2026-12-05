@@ -179,7 +179,8 @@ for (const code of ['INPUTXML_REDUCER_INFERRED_FROM_SIZE_CHANGE', 'INPUTXML_SIZE
 const preFlight = authorizeLinearPipingInputXmlPreFlight(inferredPreFlight, {
   approverIdentity: 'NOT ENGINEER-REVIEWED (LFEA auto-accept)', reason: 'InputXML reducer inference check.',
 });
-const executionAuthority = createLfeaNativeExecutionAuthority();
+// CASE 19 is friction-free, so LFEA's support friction is switched off (lfea-support-friction-setting.js).
+const executionAuthority = createLfeaNativeExecutionAuthority({ supportFriction: false });
 const executionState = executionAuthority.run(preFlight);
 const resultsState = createLfeaNativeResultsAuthority().recover(preFlight, executionState);
 const b31 = createLfeaNativeB31PublicationAuthority();

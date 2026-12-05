@@ -8,7 +8,7 @@ import { createLfeaNativeComparisonController } from './native-comparison-contro
 import { createLfeaNativeExecutionAuthority } from './native-execution-authority.js';
 import { downloadLfeaNativeResultsCsv } from './native-export.js';
 import { mountLfeaNativeHistoryView } from './native-history-view.js';
-import { mountLfeaNativeLoadCaseView } from './native-load-case-view.js';
+import { lfeaModelTabHooks, mountLfeaNativeLoadCaseView } from './native-load-case-view.js';
 import { mountLfeaStandaloneModelReviewViews } from './model-review-views.js';
 import { createLfeaNativePublicationReadiness } from './native-publication-readiness.js';
 import { createLfeaNativeResultsAuthority } from './native-results-authority.js';
@@ -64,8 +64,8 @@ class LfeaStandaloneRuntime {
     this.historyView = mountLfeaNativeHistoryView(this.layout.historyRoot, {
       onSelectRun: (runId) => this.selectHistoryRun(runId), onClearSaved: () => this.clearSavedRuns(),
     });
-    this.loadCaseView = mountLfeaNativeLoadCaseView(this.layout.loadCaseRoot,
-      { onApplyCaseSelection: (caseIds) => this.sourceController.setRequestedCaseIds(caseIds), getBourdonMode: () => this.sourceController.bourdonMode(), onSetBourdonMode: (mode) => this.sourceController.setBourdonMode(mode) });
+    // Model-tab hooks: case selection, Bourdon and support friction, all on the source controller.
+    this.loadCaseView = mountLfeaNativeLoadCaseView(this.layout.loadCaseRoot, lfeaModelTabHooks(() => this.sourceController));
     this.b31AuthoringView = mountLfeaNativeB31AuthoringView(this.layout.codeRoot, {
       onStage: (input) => this.stageNativeB31Authority(input), onAuthorize: (approval) => this.authorizeNativeB31Authority(approval),
       onPublish: () => this.publishNativeB31Application(), onQuickRun: (allowables) => runLfeaPracticalB31Check(this, allowables),
@@ -102,7 +102,7 @@ class LfeaStandaloneRuntime {
   }
   refreshJourney(sourceSnapshot, preFlight) {
     this.#persistRecentSource(sourceSnapshot);
-    const executionState = this.executionAuthority.reconcile(preFlight);
+    const executionState = this.executionAuthority.reconcile(preFlight, this.sourceController.supportFrictionRunOptions());
     const resultsState = this.resultsAuthority.reconcile(preFlight, executionState);
     this.supportPublicationAuthority.reconcile(preFlight, executionState, resultsState);
     this.b31PublicationAuthority.reconcile(preFlight, executionState, resultsState);
@@ -237,7 +237,7 @@ class LfeaStandaloneRuntime {
   executeNativeAnalysis(runOptions = {}) {
     this.requireActive();
     try {
-      const state = this.executionAuthority.run(this.sourceController.getPreFlight(), runOptions);
+      const state = this.executionAuthority.run(this.sourceController.getPreFlight(), { ...this.sourceController.supportFrictionRunOptions(), ...runOptions });
       this.resultsAuthority.recover(this.sourceController.getPreFlight(), state);
       this.#archiveCurrentRun();
       this.refreshCurrent();
