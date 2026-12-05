@@ -182,8 +182,12 @@ export function buildSegmentMetaIndex(structuralPreparation, sourceSegments) {
   return byElementId;
 }
 
-/** Gravity in the reducer's own local frame, as the condensation asks for it. */
-export function reducerGravityRequest(meta, frameElement, gravityIncluded) {
+/**
+ * Gravity in the reducer's own local frame, as the condensation asks for it.
+ * `contents` replaces the model's fluid and insulation densities (the
+ * hydrotest: water, no insulation).
+ */
+export function reducerGravityRequest(meta, frameElement, gravityIncluded, contents) {
   const analysis = meta?.analysis ?? {};
   const axes = frameElement.localAxes?.axes ?? null;
   return {
@@ -194,9 +198,9 @@ export function reducerGravityRequest(meta, frameElement, gravityIncluded) {
     // exactly as the benchmark does, rather than from a pre-summed line load --
     // a condensed first moment needs to know which part of the weight sits where.
     directionLocal: projectGravityToLocal(axes),
-    fluidDensity: finiteOrZero(analysis.fluidDensity),
+    fluidDensity: contents?.fluidDensity ?? finiteOrZero(analysis.fluidDensity),
     insulationThickness: finiteOrZero(analysis.insulationThickness),
-    insulationDensity: finiteOrZero(analysis.insulationDensity),
+    insulationDensity: contents?.insulationDensity ?? finiteOrZero(analysis.insulationDensity),
   };
 }
 
@@ -207,11 +211,14 @@ export function reducerGravityRequest(meta, frameElement, gravityIncluded) {
  */
 export function reducerThermalRequest(temperaturePrimitive) {
   const installation = finiteOrZero(temperaturePrimitive?.installationTemperature);
+  const coefficient = temperaturePrimitive?.meanExpansionCoefficient;
   return {
     installationTemperature: installation,
     operatingTemperature: temperaturePrimitive === null || temperaturePrimitive === undefined
       ? installation
       : finiteOrZero(temperaturePrimitive.operatingTemperature),
+    // Only a case at another operating temperature carries its own coefficient.
+    ...(coefficient === undefined ? {} : { meanExpansionCoefficient: coefficient }),
   };
 }
 

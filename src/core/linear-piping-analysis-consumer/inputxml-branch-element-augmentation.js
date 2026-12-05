@@ -37,12 +37,14 @@ export function augmentBranchRigidThermalFreeState(frameElement, modifier, tempe
   for (const row of temperatures) {
     if (row.operatingTemperature !== first.operatingTemperature
       || row.installationTemperature !== first.installationTemperature
+      || row.meanExpansionCoefficient !== first.meanExpansionCoefficient
       || row.stiffnessEvaluationMaterialStateId !== authority.materialStateId) {
       fail('BRANCH_RUN_THERMAL_AUTHORITY_MISMATCH',
         `Tee ${modifier.junctionNodeId} run legs do not share one qualified thermal/material state.`);
     }
   }
-  const strain = authority.thermalExpansionCoefficient
+  // A case at another operating temperature carries its own coefficient.
+  const strain = (first.meanExpansionCoefficient ?? authority.thermalExpansionCoefficient)
     * (first.operatingTemperature - first.installationTemperature);
   const freeTranslationGlobal = modifier.rigidOffset.map((value) => value * strain);
   const freeDofGlobal = new Array(12).fill(0);

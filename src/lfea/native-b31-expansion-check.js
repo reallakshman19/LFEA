@@ -10,7 +10,12 @@ import { lfeaNativeB31Error } from './native-b31-authority-contract.js';
  * allowable f (1.25 Sc + 0.25 Sh).
  */
 export const LFEA_NATIVE_B31_EXPANSION_CATEGORY = 'DISPLACEMENT_STRESS_RANGE';
-export const LFEA_NATIVE_B31_OPERATING_CASE_ROLES = Object.freeze(['WEIGHT_TEMPERATURE', 'WEIGHT_PRESSURE_TEMPERATURE']);
+export const LFEA_NATIVE_B31_OPERATING_CASE_ROLES = Object.freeze([
+  'WEIGHT_TEMPERATURE', 'WEIGHT_PRESSURE_TEMPERATURE',
+  // CAESAR's second and third operating temperatures: each has its own range.
+  'WEIGHT_TEMPERATURE_2', 'WEIGHT_PRESSURE_TEMPERATURE_2',
+  'WEIGHT_TEMPERATURE_3', 'WEIGHT_PRESSURE_TEMPERATURE_3',
+]);
 
 export function canonicalLfeaNativeB31ExpansionCheck(value, field, end) {
   keys(value.actionSource, ['kind', 'fromCaseId', 'toCaseId'], `${field}.actionSource`);

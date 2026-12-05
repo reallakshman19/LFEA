@@ -8,7 +8,7 @@ import {
   rigidSectionFor,
   sectionFor,
 } from './inputxml-linear-preparation-material-section-authorities.js';
-import { loadBindingFor } from './inputxml-linear-preparation-load-authorities.js';
+import { OTHER_OPERATING_TEMPERATURES, loadBindingFor } from './inputxml-linear-preparation-load-authorities.js';
 
 export function prepareInputXmlElementAuthorities({
   sourceBundle,
@@ -145,6 +145,9 @@ export function prepareInputXmlElementAuthorities({
       rigidAuthority,
       thermalAuthority,
       installationTemperature,
+      otherThermalInputs: otherThermalInputs({
+        analysis, segment, thermalDefaultBasis, modelId, sourceBundleSemanticHash,
+      }),
       modelId,
       sourceBundleSemanticHash,
       capabilityProfile,
@@ -158,6 +161,28 @@ export function prepareInputXmlElementAuthorities({
     segmentBindings: Object.freeze(segmentBindings),
     loadBindings: Object.freeze(loadBindings),
   });
+}
+
+/**
+ * The thermal input at T2 and T3, for each a segment declares: the declared
+ * default for its material, else the generic project authority. A model-
+ * interval authority is declared for T1 alone, so it is not used here.
+ */
+function otherThermalInputs({ analysis, segment, thermalDefaultBasis, modelId, sourceBundleSemanticHash }) {
+  const inputs = {};
+  for (const { key, analysisKey } of OTHER_OPERATING_TEMPERATURES) {
+    const temperature = finiteAuthorityValue(analysis[analysisKey]);
+    if (temperature === null) continue;
+    inputs[key] = resolveInputXmlDefaultThermalInput(thermalDefaultBasis, segment.meta?.materialNumber, temperature)
+      ?? resolveInputXmlThermalInputAuthority({
+        intervalAuthority: null,
+        modelId,
+        sourceBundleSemanticHash,
+        materialNumber: segment.meta?.materialNumber,
+        operatingTemperature: temperature,
+      });
+  }
+  return inputs;
 }
 
 function fail(code, message, data) {

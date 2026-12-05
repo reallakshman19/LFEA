@@ -313,7 +313,7 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   - Each check set covers one material.
 - Not read yet:
   - ACCDB hangers, specified displacements, uniform and wind loads, nozzle
-    flexibility, and T2–T9 / P2–P9 / hydrotest (each named on import, see
+    flexibility, and T4–T9 / P2–P9 (each named on import, see
     `accdb-unread-features.js`);
   - an InputXML reducer's own small-end wall, when the file has no reducer
     record (the next element's wall stands in);

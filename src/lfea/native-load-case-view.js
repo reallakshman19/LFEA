@@ -83,7 +83,7 @@ export function mountLfeaNativeLoadCaseView(root, {
     const table = document_.createElement('table');
     table.className = 'lfea-journey-table lfea-load-case-candidates';
     const head = document_.createElement('tr');
-    for (const label of ['', 'Case', 'Role', 'Currently requested']) {
+    for (const label of ['', 'Case', 'Role', 'Loads', 'Currently requested']) {
       const th = document_.createElement('th'); th.textContent = label; head.append(th);
     }
     table.append(head);
@@ -100,7 +100,7 @@ export function mountLfeaNativeLoadCaseView(root, {
       });
       cell.append(checkbox);
       tr.append(cell);
-      for (const value of [row.caseId, row.caseRole, requested.has(row.caseId) ? 'YES' : 'NO']) {
+      for (const value of [row.caseId, row.caseRole, row.description, requested.has(row.caseId) ? 'YES' : 'NO']) {
         const td = document_.createElement('td'); td.textContent = value; tr.append(td);
       }
       table.append(tr);
@@ -136,7 +136,9 @@ export function mountLfeaNativeLoadCaseView(root, {
 function availableCases(preFlight) {
   const cases = preFlight?.preparation?.physicalPreparation?.physicalCases;
   return Array.isArray(cases)
-    ? [...cases].map((row) => ({ caseId: row.caseId, caseRole: row.caseRole })).sort((a, b) => (a.caseId < b.caseId ? -1 : 1))
+    ? [...cases].map((row) => ({
+      caseId: row.caseId, caseRole: row.caseRole, description: row.loadCase?.presentation?.description ?? '',
+    })).sort((a, b) => (a.caseId < b.caseId ? -1 : 1))
     : [];
 }
 function heading(doc, text, tag = 'h2') { const node = doc.createElement(tag); node.textContent = text; return node; }

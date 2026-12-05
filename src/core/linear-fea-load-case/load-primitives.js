@@ -112,6 +112,24 @@ export const PRIMITIVE_INPUT_KEYS = Object.freeze({
   ]),
 });
 
+/**
+ * Optional fields, present only when set. A TEMPERATURE primitive may carry
+ * its own mean expansion coefficient (per K, from its installation
+ * temperature): a case at a second or third operating temperature strains
+ * with the coefficient at that temperature, not with the one the element's
+ * material state was evaluated at. Without it the material state's
+ * coefficient is used, as before, and the record and its hash are unchanged.
+ */
+export const OPTIONAL_PRIMITIVE_KEYS = Object.freeze({
+  TEMPERATURE: Object.freeze(['meanExpansionCoefficient']),
+});
+
+/** `keys` plus the optional fields of `kind` that `value` carries. */
+function withOptionalKeys(kind, keys, value) {
+  const present = (OPTIONAL_PRIMITIVE_KEYS[kind] ?? []).filter((key) => Object.hasOwn(value, key));
+  return present.length === 0 ? keys : [...keys, ...present];
+}
+
 export const PRIMITIVE_RECORD_KEYS = Object.freeze(
   Object.fromEntries(
     LOAD_PRIMITIVE_KINDS.map((kind) => {
@@ -222,7 +240,7 @@ export function sealLoadPrimitive(input, context) {
   requireRecord(input, 'primitive', PRIMITIVE_CODE);
   const kind = requireMember(input.kind, LOAD_PRIMITIVE_KINDS, 'primitive.kind', PRIMITIVE_CODE);
   const field = `primitive[${String(input.primitiveId)}]`;
-  requireExactKeys(input, PRIMITIVE_INPUT_KEYS[kind], field, PRIMITIVE_CODE);
+  requireExactKeys(input, withOptionalKeys(kind, PRIMITIVE_INPUT_KEYS[kind], input), field, PRIMITIVE_CODE);
   if (input.schema !== LOAD_PRIMITIVE_SCHEMA) {
     fail(`${field}.schema must be ${LOAD_PRIMITIVE_SCHEMA}.`, PRIMITIVE_CODE);
   }
@@ -400,6 +418,15 @@ function buildTemperature(input, context, field) {
         `${field}.stiffnessEvaluationMaterialStateId`,
       ),
       thermalStrainProfileId,
+      ...(Object.hasOwn(input, 'meanExpansionCoefficient')
+        ? {
+          meanExpansionCoefficient: requirePositive(
+            input.meanExpansionCoefficient,
+            `${field}.meanExpansionCoefficient`,
+            'LOAD_CASE_TEMPERATURE_STATE_INVALID',
+          ),
+        }
+        : {}),
     },
     limitations: [limitation(
       UNIFORM_TEMPERATURE_LIMITATION_CODE,
@@ -546,7 +573,7 @@ function buildPrescribedMovement(input, context, field) {
 
 export function primitiveSemanticProjection(primitive) {
   const projection = {};
-  for (const key of PRIMITIVE_RECORD_KEYS[primitive.kind]) {
+  for (const key of withOptionalKeys(primitive.kind, PRIMITIVE_RECORD_KEYS[primitive.kind], primitive)) {
     if (key === 'semanticHash') continue;
     projection[key] = key === 'limitations'
       ? [...primitive.limitations].sort(byCode)
@@ -563,7 +590,7 @@ export function requireLoadPrimitive(primitive) {
   requireRecord(primitive, 'primitive', PRIMITIVE_CODE);
   const kind = requireMember(primitive.kind, LOAD_PRIMITIVE_KINDS, 'primitive.kind', PRIMITIVE_CODE);
   const field = `primitive[${String(primitive.primitiveId)}]`;
-  requireExactKeys(primitive, PRIMITIVE_RECORD_KEYS[kind], field, PRIMITIVE_CODE);
+  requireExactKeys(primitive, withOptionalKeys(kind, PRIMITIVE_RECORD_KEYS[kind], primitive), field, PRIMITIVE_CODE);
   requireArray(primitive.limitations, `${field}.limitations`, PRIMITIVE_CODE);
   primitive.limitations.forEach((entry, index) => {
     if (entry.stiffnessRelevant !== false) {

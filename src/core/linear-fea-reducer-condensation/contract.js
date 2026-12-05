@@ -134,9 +134,14 @@ function validateRequestCore(request) {
   requireNonnegative(request.gravity.fluidDensity, 'request.gravity.fluidDensity');
   requireNonnegative(request.gravity.insulationThickness, 'request.gravity.insulationThickness');
   requireNonnegative(request.gravity.insulationDensity, 'request.gravity.insulationDensity');
-  requireExactKeys(request.thermal, THERMAL_KEYS, 'request.thermal');
+  // A case at another operating temperature carries its own mean coefficient.
+  const ownCoefficient = Object.hasOwn(request.thermal, 'meanExpansionCoefficient');
+  requireExactKeys(request.thermal, ownCoefficient ? [...THERMAL_KEYS, 'meanExpansionCoefficient'] : THERMAL_KEYS, 'request.thermal');
   requireFinite(request.thermal.installationTemperature, 'request.thermal.installationTemperature');
   requireFinite(request.thermal.operatingTemperature, 'request.thermal.operatingTemperature');
+  if (ownCoefficient && !(request.thermal.meanExpansionCoefficient > 0)) {
+    fail('request.thermal.meanExpansionCoefficient must be positive.', 'REDUCER_CONDENSATION_INPUT_INVALID');
+  }
   requireExactKeys(request.sourceEvidence, SOURCE_KEYS, 'request.sourceEvidence');
   requireHash(request.sourceEvidence.sourceSemanticHash, 'request.sourceEvidence.sourceSemanticHash');
   return request;

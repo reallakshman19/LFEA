@@ -3,7 +3,8 @@
 > **2026-12-04:** the next five coding steps, in order, are in
 > `docs/NEXT-5-STEPS.md`. They come before the rest of this plan: a
 > per-model Bourdon setting, then support friction (P1.1).
-> **2026-12-05:** both are done; P1.1's status is below.
+> **2026-12-05:** both are done; P1.1's status is below. Step 3 (ACCDB raw
+> units) and step 4 (ACCDB T2, T3 and hydrotest cases) are done too.
 
 Written 2026-11-30, at `main` = `45b14d2` (v0.1.0-alpha.1). This plan
 supersedes the ordering in `docs/ROADMAP.md`; that file stays as the

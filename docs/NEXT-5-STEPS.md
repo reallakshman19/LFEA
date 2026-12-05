@@ -188,6 +188,45 @@ in-memory BM4_L variants:
 
 ## Step 4 — ACCDB T2/T3 and hydrotest cases — M
 
+**Status (2026-12-05): done on `feature/accdb-t2-t3-hydrotest`; the hydrotest
+meets the large-export acceptance, T2 and T3 do not (open).** Owner decision:
+each T2/T3 temperature load carries the mean expansion coefficient at its own
+temperature (`meanExpansionCoefficient`, sealed); T1 loads are unchanged.
+Corrections to the design below:
+- The hydrotest weight leaves out the insulation, as CAESAR's WW. Inferred
+  from BM4_L's CASE 1: its supports carry 96,302 N, LFEA 96,298 N without
+  insulation and 112,192 N with it. Neither export stores a hydrotest fluid,
+  so the water is a labelled default, 1000 kg/m³ (`LFEA_HYDROTEST_WATER_DEFAULT`).
+- With specified displacements in the model no T2/T3 case is built (CAESAR
+  pairs D2/D3 with them, which are not read). Spring-hanger preloads are not
+  added to the new cases.
+
+Acceptance:
+- CI (`lfea-accdb-other-conditions-check`): BM4_L with T2 = T1 gives IXP-WPT2
+  equal to IXP-WPT to 1e-9. Also on BM4_L, the hydrotest against CASE 1:
+  85/90 support values and 319/330 displacements inside. CASE 1 carries
+  friction (36/90 without it); BM4_L's CASE 2 (W) does not (90/90 without).
+- Large export (local; Bourdon NONE, friction on, as CAESAR ran these cases),
+  against the bar of the CASE 10 counts, 276 support values and 1192
+  displacements:
+
+  | LFEA vs CAESAR | Support values inside | Displacements inside | Friction |
+  |---|---|---|---|
+  | IXP-HYD vs CASE 1 (HYD) | **286 / 288** | **1478 / 1515** | settled in 3 solves |
+  | IXP-WPT3 vs CASE 6 (OPE, T3 −2 °C) | 249 / 288 | 1147 / 1515 | settled in 48 |
+  | IXP-WPT2 vs CASE 4 (OPE, T2 85 °C) | 204 / 288 | 1030 / 1515 | stopped at the 60-solve cap |
+  | IXP-WPT vs CASE 2 (step 2, for comparison) | 247 / 288 | 1375 / 1515 | settled in 53 |
+
+- **Short of the acceptance:** T3 is 27 support values under the bar, about
+  where T1 with friction sits (step 2's open gap). T2 is 72 under, and its
+  friction never settles: the largest miss is the gapped X support at 8100,
+  where CAESAR carries 9.2 kN and LFEA 1.1 kN. Friction-free, T2 and T3 match
+  far worse (110 and 114 support values), so the gap is in the friction
+  solution, not shown to be in the temperature input. T3's coefficient at
+  −2 °C is an extrapolation of the default curve (back-calculated at 82, 120
+  and 325 °C). Open. Pass marks are the measured counts.
+- Existing pairs unchanged (IXP-WP 288, IXP-WPT 276, with friction 286 and 247).
+
 **Why.** CAESAR models usually carry more than one operating temperature,
 and a hydrotest. LFEA builds W, WP and WPT (T1) only. The ACCDB import names
 T2–T9 and hydrotest as unread (`accdb-unread-features.js`). The large export

@@ -26,6 +26,15 @@ import { collectAppliedForceSets } from './inputxml-linear-applied-force-sets.js
 import { appendInputXmlHangerCases } from './inputxml-linear-hanger-cases.js';
 import { collectConstantEffortHangerLoads, collectHangerPreloads } from './inputxml-linear-hanger-preloads.js';
 import { collectDisplacementMovements } from './inputxml-linear-displacement-loads.js';
+import {
+  appendOtherTemperatureCases,
+  collectOtherTemperaturePrimitives,
+  otherTemperaturesBuilt,
+  withoutUnbuiltOtherTemperature,
+} from './inputxml-linear-other-temperature-cases.js';
+import {
+  appendHydrotestCase, collectHydrotestPrimitives, hydrotestBuilt, withoutUnbuiltHydrotest,
+} from './inputxml-linear-hydrotest-case.js';
 
 export function compileInputXmlLinearPhysicalCases(
   sourcePreparation,
@@ -42,7 +51,7 @@ export function compileInputXmlLinearPhysicalCases(
   const loadCaseProfile = inputXmlLinearPhysicalLoadCaseProfile();
   const modelReference = modelReferenceFromCompilation(structural.compilation);
   const sourceLoadBySegment = new Map(prepared.loadBindings.map((row) => [row.segmentId, row]));
-  const primitives = { gravity: [], pressure: [], thermal: [], hanger: [] };
+  const primitives = { gravity: [], pressure: [], thermal: [], hanger: [], thermal2: [], thermal3: [], hydrotestWeight: [], hydrotestPressure: [] };
   const ledger = [];
 
   for (const segmentBinding of [...structural.segmentBindings]
@@ -147,22 +156,31 @@ export function compileInputXmlLinearPhysicalCases(
         },
       }));
     }
+    collectOtherTemperaturePrimitives({ segmentBinding, sourceLoad, prepared, primitives, ledger });
+    collectHydrotestPrimitives({ segmentBinding, sourceLoad, prepared, primitives, ledger, gravityDirection });
   }
 
   primitives.hanger.push(...collectHangerPreloads(structural, gravityDirection, ledger));
   // A constant-effort hanger carries its load wherever the weight acts: it
   // rides with the gravity primitives into every weight-bearing case.
-  primitives.gravity.push(...collectConstantEffortHangerLoads(structural, gravityDirection, ledger));
+  primitives.constantEffort = collectConstantEffortHangerLoads(structural, gravityDirection, ledger);
+  primitives.gravity.push(...primitives.constantEffort);
   // Specified-displacement D1 acts where T1 does, so it rides with the
   // temperature primitives (counted apart from them by thermalCoverageComplete).
   primitives.thermal.push(...collectDisplacementMovements(structural, ledger));
   const forceSets = collectAppliedForceSets(structural, ledger);
+  const displacementCount = primitives.thermal.length - temperatureCount(primitives);
+  const otherBuilt = otherTemperaturesBuilt(primitives, structural, displacementCount);
   const cases = buildCases(structural, loadCaseProfile, modelReference, primitives, forceSets);
+  appendOtherTemperatureCases({ cases, structural, loadCaseProfile, modelReference, primitives, built: otherBuilt });
+  const hydroBuilt = hydrotestBuilt(primitives, structural);
+  appendHydrotestCase({ cases, structural, loadCaseProfile, modelReference, primitives, built: hydroBuilt });
   cases.sort((left, right) => compareAscii(left.caseId, right.caseId));
   const casesByPrimitive = indexPrimitiveCases(cases);
   const thermalComplete = thermalCoverageComplete(primitives, structural);
   const finalizedLedger = ledger.map((row) => Object.freeze({
-    ...withoutUnbuiltThermalCase(row, thermalComplete),
+    ...withoutUnbuiltHydrotest(withoutUnbuiltOtherTemperature(
+      withoutUnbuiltThermalCase(row, thermalComplete), otherBuilt, displacementCount), hydroBuilt),
     caseIds: Object.freeze(uniqueAscii(
       row.primitiveIds.flatMap((primitiveId) => casesByPrimitive.get(primitiveId) ?? []),
     )),

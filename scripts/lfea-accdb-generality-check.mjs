@@ -65,10 +65,14 @@ const firstPipe = (t) => rows(t, 'INPUT_BASIC_ELEMENT_DATA').find((r) => !(r.BEN
 const baseline = geometryOf(tables);
 assert.equal(baseline.valid, true, 'BM4_L must still read as valid geometry.');
 assert.deepEqual(codesOf(baseline, 'error'), [], 'BM4_L must raise no errors.');
-// BM4_L declares T2 = 85 C, T3 = 5 C and a hydrotest pressure; no case here
-// runs them, and until now nothing said so.
-const extra = expectFinding(baseline, 'warn', 'ACCDB_EXTRA_OPERATING_CONDITIONS_NOT_ANALYSED');
-assert.deepEqual(extra.data.fields.map((f) => f.field), ['TEMP_EXP_C2', 'TEMP_EXP_C3', 'HYDRO_PRESSURE']);
+// BM4_L declares T2 = 85 C, T3 = 5 C and a hydrotest pressure. Their cases
+// are built since step 4 of docs/NEXT-5-STEPS.md, so nothing is unread; a
+// fourth temperature or a second pressure still is.
+assert.ok(!baseline.diagnostics.some((d) => d.code === 'ACCDB_EXTRA_OPERATING_CONDITIONS_NOT_ANALYSED'),
+  'BM4_L: T2, T3 and the hydrotest are analysed, so no extra condition is reported.');
+const t4 = geometryOf(edited((t) => { for (const r of rows(t, 'INPUT_BASIC_ELEMENT_DATA')) r.TEMP_EXP_C4 = 40; }));
+const extra = expectFinding(t4, 'warn', 'ACCDB_EXTRA_OPERATING_CONDITIONS_NOT_ANALYSED');
+assert.deepEqual(extra.data.fields.map((f) => f.field), ['TEMP_EXP_C4']);
 assert.equal(extra.data.labelledDefault, 'ACCDB_UNREAD_FEATURE_OMITTED_V1');
 assert.match(extra.data.review, /^NOT ENGINEER-REVIEWED/u);
 
@@ -222,6 +226,7 @@ const hangerSource = await readLfeaAccdbSource(
       const read = structuredClone(await readAccdbNamedTables(b, names, log));
       firstPipe(read).HGR_PTR = 1;
       rows(read, 'INPUT_CONTROL')[0].NOHGRS = 1;
+      for (const row of rows(read, 'INPUT_BASIC_ELEMENT_DATA')) row.PRESSURE2 = 5000;
       return read;
     },
   },
