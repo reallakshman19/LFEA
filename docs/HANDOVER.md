@@ -289,7 +289,7 @@ Main comparison scripts:
 
 | PR | What |
 |---|---|
-| `feature/ope-friction` | Friction on operating cases (new step 2): contacts rechecked once friction is within 10% (was 1%), so the large export's T2 case settles (237/288, was 204 at the cap); the remaining gap is CAESAR's own friction tolerance (87–115% of μN); `lfea-friction-gap-recheck-check.mjs` |
+| #37 | Friction on operating cases (new step 2): contacts rechecked once friction is within 10% (was 1%), so the large export's T2 case settles (237/288, was 204 at the cap); the remaining gap is CAESAR's own friction tolerance (87–115% of μN); `lfea-friction-gap-recheck-check.mjs` |
 | #36 | Obsolete checks removed: the 12 BM2/BM3 checks and their 13 helpers, `lfea-piping-phase-findings-check`, `lfea-bm4l-built-asset-check` and `scripts/retired/`, none in CI and none could pass here; restore any from `e8f2324` |
 | #35 | Fast iterations (new step 1): sparse Cholesky without its O(n²) probes, and trial solves for the contact and friction iterations; every result bitwise unchanged; the large export's OPE case with friction 86 s (was about 33 minutes); `lfea-fast-iteration-check.mjs` |
 | #34 | T2, T3 and hydrotest cases (step 4): W+T2+P1, W+T3+P1, WW+HP, each temperature at its own coefficient, hydrotest water without insulation; `lfea-accdb-other-conditions-check.mjs` (see the 2026-12-06 report) |
