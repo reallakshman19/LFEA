@@ -3,11 +3,13 @@
 For a new agent or engineer who picks this repository up cold. Read this
 first, then `docs/PRACTICAL_ANALYSIS_POLICY.md` (what the app assumes and
 why) and `docs/NEXT-PHASES.md` (what to build next). Written 2026-11-30, at
-`main` = `45b14d2`; updated 2026-12-04, at `main` = `b7b2278`.
+`main` = `45b14d2`; updated 2026-12-04, at `main` = `b7b2278`, and 2026-12-06,
+at `main` = `7afcf30` with step 4 on `feature/accdb-t2-t3-hydrotest`.
 
-**Latest session:** `docs/HANDOVER-REPORT-2026-12-04.md` (what changed since
-this file was written, the node-by-node CAESAR comparison, open findings) and
-`docs/NEXT-5-STEPS.md` (the next five coding steps, in order).
+**Latest session:** `docs/HANDOVER-REPORT-2026-12-06.md` (steps 1–4 of
+`docs/NEXT-5-STEPS.md`: Bourdon, friction, raw units, T2/T3/hydrotest; open
+findings) and `docs/NEXT-5-STEPS-2026-12-06.md` (the next five coding steps,
+in order). The session before: `docs/HANDOVER-REPORT-2026-12-04.md`.
 
 ## 1. What LFEA is
 
@@ -75,8 +77,9 @@ fail in CI.
 ```powershell
 node scripts/run-ci-checks.mjs
 ```
-280 checks (the list in `scripts/ci-checks.json`); locally it takes over 10
-minutes, so run it in the background.
+282 checks in `scripts/ci-checks.json` (281 run here; the browser check runs
+with Playwright); locally it takes over 10 minutes, so run it in the
+background.
 
 ```powershell
 npx eslint .
@@ -118,7 +121,7 @@ CI (`.github/workflows/ci.yml`) runs lint, `check:ci`, build plus
 | `src/workspace/` | Inherited LFEA pipeline UI: source workflow, pre-flight, diagnostics, model review, SVG, workbench, ACCDB intake, defaults (`lfea-thermal-default.js`, `lfea-hanger-design.js`, `lfea-default-case-selection.js`, `lfea-geometry-allowance.js`) |
 | `src/core/linear-fea-*` | The FEA engine: material, section, frame element, piping components (bend/reducer/tee/valve), model compiler, load case, solver, result recovery, B31 code engine, B31J factor calculator |
 | `src/core/geometry`, `piping-topology`, `shared-*`, `support-restraints` | Common geometry, InputXML/ACCDB adapters, topology, shared piping model, canonical JSON and semantic hashing |
-| `scripts/` | About 460 check scripts. `scripts/ci-checks.json` lists the 280 that CI runs. |
+| `scripts/` | About 460 check scripts. `scripts/ci-checks.json` lists the 282 that CI runs. |
 | `benchmarks/LFEA/` | `BM1/`, `BM4/` (`InputXML_BM4.xml`, `Output_BM4.xml`), `BM4/BM4_L/BM4_L.ACCDB`, `CAESAR_ACCDB/` profiles, `B31J/`, `B31_APPENDIX_D/`, `SPRING_DRAFT/` |
 | `e2e/` | Playwright specs. Only `lfea-standalone.spec.js` runs in CI; it **imports** `lfea-standalone-real-model.spec.js`. |
 | `docs/` | `ROADMAP.md`, `NEXT-PHASES.md`, `PRACTICAL_ANALYSIS_POLICY.md`, `AUDIT.md`, `DRIFT_REVIEW.md`, `UNWIRED_MODULES.md` |
@@ -283,8 +286,11 @@ Main comparison scripts:
 
 | PR | What |
 |---|---|
-| (open) | `feature/accdb-raw-units` (step 3, on top of the branch below): every raw ACCDB value through `source-raw-units.js`; spring rates in CAESAR's own stiffness unit for both formats (an ACCDB rate was refused, an InputXML one ten times too stiff); `lfea-accdb-raw-units-check.mjs` |
-| (open) | `feature/sys-rdg-006-nodewise`: ACCDB restraint gaps reached the solver 1000× too large (3 mm read as 3 m); node-by-node comparison of the large CAESAR export (see the 2026-12-04 report) |
+| (open) | `feature/accdb-t2-t3-hydrotest` (step 4): T2, T3 and hydrotest cases (W+T2+P1, W+T3+P1, WW+HP), each temperature at its own coefficient, hydrotest water without insulation; `lfea-accdb-other-conditions-check.mjs` (see the 2026-12-06 report) |
+| #33 | Support friction (step 2, D1): CAESAR's friction law, secant iteration, on by default in weight cases, Model-tab switch; `lfea-support-friction-check.mjs` |
+| #32 | Bourdon setting per model (step 1, D7): default TRANSLATION_AND_ROTATION, Model-tab control; `lfea-bourdon-setting-check.mjs` |
+| #31 | ACCDB raw-unit audit (step 3): every raw ACCDB value through `source-raw-units.js`; spring rates in CAESAR's own stiffness unit for both formats (an ACCDB rate was refused, an InputXML one ten times too stiff); `lfea-accdb-raw-units-check.mjs` |
+| #30 | ACCDB restraint gaps reached the solver 1000× too large (3 mm read as 3 m); node-by-node comparison of the large CAESAR export (see the 2026-12-04 report) |
 | #29 | ACCDB: a CNODE anchor between coincident nodes is joined, carbon-steel thermal default covers 48 CAESAR steels, an element with a tee at each end is flexible at one; a large CAESAR export runs end to end |
 | #28 | InputXML reducers inferred from a size change; declared reducers solved as ten cylinders |
 | #27 | ACCDB generality: CAESAR's own restraint table, unread features named on import, unit fallback from the file's factors |

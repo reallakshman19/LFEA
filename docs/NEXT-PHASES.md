@@ -5,6 +5,9 @@
 > per-model Bourdon setting, then support friction (P1.1).
 > **2026-12-05:** both are done; P1.1's status is below. Step 3 (ACCDB raw
 > units) and step 4 (ACCDB T2, T3 and hydrotest cases) are done too.
+> **2026-12-06:** the next five steps are in `docs/NEXT-5-STEPS-2026-12-06.md`:
+> faster friction iterations, friction on operating cases, open items, then
+> uniform g-loads and the occasional check (P2.1, P2.2).
 
 Written 2026-11-30, at `main` = `45b14d2` (v0.1.0-alpha.1). This plan
 supersedes the ordering in `docs/ROADMAP.md`; that file stays as the

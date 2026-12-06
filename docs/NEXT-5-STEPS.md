@@ -1,5 +1,9 @@
 # LFEA: the next five coding steps
 
+> **2026-12-06:** steps 1–4 are done (statuses below); step 5 moves to
+> `docs/NEXT-5-STEPS-2026-12-06.md` as its step 4. That file holds the next
+> five steps.
+
 Written 2026-12-04, from `feature/sys-rdg-006-nodewise` (off `main` =
 `b7b2278`). These are the next five pieces of coding work, in order, with
 their acceptance tests. They come out of the node-by-node comparison of a
