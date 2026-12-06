@@ -4,8 +4,8 @@ For a new agent or engineer who picks this repository up cold. Read this
 first, then `docs/PRACTICAL_ANALYSIS_POLICY.md` (what the app assumes and
 why) and `docs/NEXT-PHASES.md` (what to build next). Written 2026-11-30, at
 `main` = `45b14d2`; updated 2026-12-04, at `main` = `b7b2278`, and 2026-12-06,
-at `main` = `e8f2324` (step 4 merged) with step 1 of the new plan (fast
-iterations) on `feature/fast-active-set`.
+at `main` = `e8f2324` (step 4 merged), then after step 1 of the new plan (fast
+iterations, PR #35) and the obsolete-check removal (PR #36) merged.
 
 **Latest session:** `docs/HANDOVER-REPORT-2026-12-06.md` (steps 1–4 of
 `docs/NEXT-5-STEPS.md`: Bourdon, friction, raw units, T2/T3/hydrotest; open
@@ -289,7 +289,8 @@ Main comparison scripts:
 
 | PR | What |
 |---|---|
-| (open) | `feature/fast-active-set` (new step 1): sparse Cholesky without its O(n²) probes, and trial solves for the contact and friction iterations; every result bitwise unchanged; the large export's OPE case with friction 86 s (was about 33 minutes); `lfea-fast-iteration-check.mjs` |
+| #36 | Obsolete checks removed: the 12 BM2/BM3 checks and their 13 helpers, `lfea-piping-phase-findings-check`, `lfea-bm4l-built-asset-check` and `scripts/retired/`, none in CI and none could pass here; restore any from `e8f2324` |
+| #35 | Fast iterations (new step 1): sparse Cholesky without its O(n²) probes, and trial solves for the contact and friction iterations; every result bitwise unchanged; the large export's OPE case with friction 86 s (was about 33 minutes); `lfea-fast-iteration-check.mjs` |
 | #34 | T2, T3 and hydrotest cases (step 4): W+T2+P1, W+T3+P1, WW+HP, each temperature at its own coefficient, hydrotest water without insulation; `lfea-accdb-other-conditions-check.mjs` (see the 2026-12-06 report) |
 | #33 | Support friction (step 2, D1): CAESAR's friction law, secant iteration, on by default in weight cases, Model-tab switch; `lfea-support-friction-check.mjs` |
 | #32 | Bourdon setting per model (step 1, D7): default TRANSLATION_AND_ROTATION, Model-tab control; `lfea-bourdon-setting-check.mjs` |
