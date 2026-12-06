@@ -18,6 +18,18 @@ import { LFEA_HYDROTEST_FLUID } from './inputxml-linear-preparation-load-authori
  * check is run on it.
  */
 export const LFEA_HYDROTEST_CASE_ROLE = 'WEIGHT_HYDROTEST';
+/**
+ * Spring hangers are locked in the hydrotest. CAESAR's automatic hydrotest
+ * case (WW+HP, stress type HYD) holds them locked (CAESAR II 4.40 release
+ * notes); neither export records a case's hanger setting, so LFEA takes
+ * CAESAR's default, labelled. A locked hanger is rigid along its line of
+ * action: the solve holds it with a per-case support spring of CAESAR's rigid
+ * stiffness (src/lfea/hydrotest-hanger-lock.js), and it applies no
+ * constant-effort load or preload there.
+ */
+export const LFEA_HYDROTEST_HANGER_LOCK_SOURCE = 'LFEA_HYDROTEST_HANGERS_LOCKED';
+export const LFEA_HYDROTEST_HANGER_LOCK_REVIEWER = 'NOT ENGINEER-REVIEWED (LFEA hydrotest: spring hangers locked, as in the CAESAR hydrotest case)';
+const HOLDS = new Set(['FIXED', 'PRESCRIBED_SLOT']);
 export const LFEA_HYDROTEST_WEIGHT_SUFFIX = '-WW';
 export const HYDROTEST_INCOMPLETE_CODE = 'HYDROTEST_CASE_NOT_BUILT_INCOMPLETE_COVERAGE';
 
@@ -55,16 +67,51 @@ export function hydrotestBuilt(primitives, structural) {
 
 export function appendHydrotestCase({ cases, structural, loadCaseProfile, modelReference, primitives, built }) {
   if (!built) return;
+  const locked = new Set(lfeaHydrotestLockedHangers(structural).map((row) => row.inventoryId));
+  // A constant-effort load is primitive HCE-<inventory id>-<n> (inputxml-linear-hanger-preloads.js).
+  const lockedPrefixes = [...locked].map((id) => `HCE-${safePhysicalId(id)}-`);
+  const constantEffort = (primitives.constantEffort ?? [])
+    .filter((row) => !lockedPrefixes.some((prefix) => row.primitiveId.startsWith(prefix)));
   cases.push(caseRecord({
     structural, loadCaseProfile, modelReference,
     caseToken: 'HYD', caseRole: LFEA_HYDROTEST_CASE_ROLE,
-    primitives: [...primitives.hydrotestWeight, ...(primitives.constantEffort ?? []), ...primitives.hydrotestPressure],
+    primitives: [...primitives.hydrotestWeight, ...constantEffort, ...primitives.hydrotestPressure],
     loadCaseClass: 'MIXED_PHYSICAL', label: 'WW+HP',
     description: 'InputXML hydrotest: weight of the pipe, without insulation, full of water at '
       + `${LFEA_HYDROTEST_FLUID.densityKgPerM3} kg/m3 (${LFEA_HYDROTEST_FLUID.sourceId}, `
       + `${LFEA_HYDROTEST_FLUID.reviewer}) and the hydrotest pressure (CAESAR HYDRO_PRESSURE), at ambient temperature; `
-      + 'spring-hanger preloads are not added.',
+      + 'spring-hanger preloads are not added.'
+      // Said only where a hanger is locked, so a model without one keeps its case identity.
+      + (locked.size > 0
+        ? ` ${locked.size} spring hanger(s) locked (rigid), as in CAESAR's hydrotest case, with no hanger load `
+          + `(${LFEA_HYDROTEST_HANGER_LOCK_SOURCE}, ${LFEA_HYDROTEST_HANGER_LOCK_REVIEWER}).`
+        : ''),
   }));
+}
+
+/**
+ * The hangers locked in the hydrotest: every hanger (predefined spring or
+ * designed) except one whose node a rigid restraint already holds vertically
+ * (that restraint carries the load, and a support spring may not act on a held
+ * DOF). Each with its model node and line of action.
+ */
+export function lfeaHydrotestLockedHangers(structural) {
+  const model = structural.compilation.model;
+  const nodes = new Set(model.nodes.map((row) => row.nodeId));
+  const held = new Set(model.constraints.filter((row) => HOLDS.has(row.behavior)).map((row) => `${row.nodeId}:${row.dof}`));
+  return structural.constraintBindings
+    .filter((row) => row.sourceKind === 'HANGER' && row.heldByRigidRestraint !== true)
+    .map((row) => ({ binding: row, nodeId: `${structural.modelId}.N${safePhysicalId(row.targetNodeId)}` }))
+    .filter(({ nodeId }) => nodes.has(nodeId) && !held.has(`${nodeId}:UY`))
+    .map(({ binding, nodeId }) => Object.freeze({
+      inventoryId: binding.inventoryId,
+      sourceFeatureId: binding.sourceFeatureId,
+      sourceNodeId: binding.sourceNodeId,
+      nodeId,
+      hangerDesignMode: binding.hangerDesignMode ?? 'PREDEFINED',
+      direction: Object.freeze([...binding.verticalDirection]),
+    }))
+    .sort((left, right) => (left.inventoryId < right.inventoryId ? -1 : left.inventoryId > right.inventoryId ? 1 : 0));
 }
 
 /** A hydrotest row whose case was not built is blocked, saying why. */
