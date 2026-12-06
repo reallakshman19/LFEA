@@ -34,6 +34,12 @@ const CASE_PRESENTATION = Object.freeze({
   WEIGHT_PRESSURE: { label: 'W+P1', description: 'Weight + pressure', category: 'STANDARD' },
   WEIGHT_TEMPERATURE: { label: 'W+T1', description: 'Weight + thermal', category: 'STANDARD' },
   WEIGHT_PRESSURE_TEMPERATURE: { label: 'W+P1+T1', description: 'Weight + pressure + thermal', category: 'STANDARD' },
+  // CAESAR's other operating temperatures: offered, never selected by default.
+  WEIGHT_PRESSURE_TEMPERATURE_2: { label: 'W+P1+T2', description: 'Weight + pressure + second operating temperature', category: 'OTHER_CONDITION' },
+  WEIGHT_TEMPERATURE_2: { label: 'W+T2', description: 'Weight + second operating temperature', category: 'OTHER_CONDITION' },
+  WEIGHT_PRESSURE_TEMPERATURE_3: { label: 'W+P1+T3', description: 'Weight + pressure + third operating temperature', category: 'OTHER_CONDITION' },
+  WEIGHT_TEMPERATURE_3: { label: 'W+T3', description: 'Weight + third operating temperature', category: 'OTHER_CONDITION' },
+  WEIGHT_HYDROTEST: { label: 'WW+HP', description: 'Hydrotest: pipe full of water (1000 kg/m3, LFEA default), no insulation + hydrotest pressure', category: 'OTHER_CONDITION' },
   APPLIED_FORCE_SET: { label: null, description: 'Declared applied force set', category: 'FORCE_SET' },
   AUTHORED_APPLIED_MECHANICAL: { label: null, description: 'Authored nodal load', category: 'AUTHORED' },
 });
@@ -299,11 +305,12 @@ export class LfeaPipelineCaseSelectionPanelController {
 }
 
 const CATEGORY_ORDER = Object.freeze({
-  STANDARD_HANGER: 0, STANDARD: 1, FORCE_SET: 2, AUTHORED: 3, OTHER: 4,
+  STANDARD_HANGER: 0, STANDARD: 1, OTHER_CONDITION: 2, FORCE_SET: 3, AUTHORED: 4, OTHER: 5,
 });
 const CATEGORY_LABELS = Object.freeze({
   STANDARD_HANGER: 'Hanger-preload analysis cases',
   STANDARD: 'Analysis cases',
+  OTHER_CONDITION: 'Other conditions (T2, T3, hydrotest) — not selected by default',
   FORCE_SET: 'Declared force sets — alternative directions, never summed together',
   AUTHORED: 'Authored nodal loads',
   OTHER: 'Other cases',

@@ -564,8 +564,9 @@ function assertThermalIntervalConsumption(preparation, authority) {
     assert.equal(rigid.thermal.expansionCoefficient, authority.coefficientPerKelvin);
     assert.equal(rigid.thermal.axialStrain, authority.thermalStrain);
   }
+  // T1's rows; T2/T3 rows (IXLOAD:THERMAL-T2:, -T3:) carry their own temperature.
   const thermalLedger = preparation.physicalPreparation.loadLedger
-    .filter((row) => row.sourceKind === 'UNIFORM_TEMPERATURE');
+    .filter((row) => row.sourceKind === 'UNIFORM_TEMPERATURE' && row.ledgerId.startsWith('IXLOAD:THERMAL:'));
   const thermalPrimitiveIds = thermalLedger.flatMap((row) => row.primitiveIds);
   const analysisElementCount = preparation.structuralPreparation.segmentBindings.length;
   assert.equal(thermalLedger.length, analysisElementCount);

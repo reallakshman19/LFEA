@@ -5,7 +5,7 @@
  * lfea-accdb-sys-rdg-006-check.mjs: the model is client data, not in git, and
  * this skips where it is absent.
  *
- *   node scripts/lfea-accdb-sys-rdg-006-nodewise.mjs            (about 12 minutes)
+ *   node scripts/lfea-accdb-sys-rdg-006-nodewise.mjs            (about 80 minutes: the friction cases)
  *   node scripts/lfea-accdb-sys-rdg-006-nodewise.mjs --rows out.json
  *
  * Every support in the model has friction (mu 0.3). CAESAR gives both pairs:
@@ -15,6 +15,9 @@
  *   - with friction, CASE 8 (SUS) and CASE 2 (OPE): LFEA runs with friction on,
  *     its default (src/lfea/support-friction.js). At +Y supports these carry
  *     about 0.03 and 0.34 of the vertical load sideways.
+ *   - the other conditions (step 4 of docs/NEXT-5-STEPS.md), which CAESAR ran
+ *     with friction: CASE 4 (OPE W+T2+P1), CASE 6 (OPE W+T3+P1) and CASE 1
+ *     (HYD WW+HP), against IXP-WPT2, IXP-WPT3 and IXP-HYD with friction on.
  *
  * Conventions:
  *   - CAESAR's restraint summary is the load on the restraint; it is negated
@@ -45,7 +48,11 @@ const PAIRS = Object.freeze([
   Object.freeze({ key: 'IXP-WPT', caseId: 'IXP-WPT', cii: 'CASE 10 (OPE)', friction: false }),
   Object.freeze({ key: 'IXP-WP friction', caseId: 'IXP-WP', cii: 'CASE 8 (SUS)', friction: true }),
   Object.freeze({ key: 'IXP-WPT friction', caseId: 'IXP-WPT', cii: 'CASE 2 (OPE)', friction: true }),
+  Object.freeze({ key: 'IXP-WPT2 friction', caseId: 'IXP-WPT2', cii: 'CASE 4 (OPE)', friction: true }),
+  Object.freeze({ key: 'IXP-WPT3 friction', caseId: 'IXP-WPT3', cii: 'CASE 6 (OPE)', friction: true }),
+  Object.freeze({ key: 'IXP-HYD friction', caseId: 'IXP-HYD', cii: 'CASE 1 (HYD)', friction: true }),
 ]);
+const DEFAULT_CASES = Object.freeze(['IXP-W', 'IXP-WP', 'IXP-WPT']);
 const JOINING_ANCHOR_NODE = '70';
 
 /** Floors under which a case may not fall (counts of values inside tolerance). */
@@ -56,6 +63,11 @@ export const PASS_MARKS = Object.freeze({
   // Set 2026-12-05 with support friction (step 2 of docs/NEXT-5-STEPS.md).
   'IXP-WP friction': Object.freeze({ reactionsInside: 286, displacementsInside: 1478 }),
   'IXP-WPT friction': Object.freeze({ reactionsInside: 247, displacementsInside: 1375 }),
+  // Set 2026-12-05 with the other conditions (step 4). IXP-WPT2's friction
+  // stops at the 60-solve cap (NOT_CONVERGED_SOLVE_CAP); open.
+  'IXP-WPT2 friction': Object.freeze({ reactionsInside: 204, displacementsInside: 1030 }),
+  'IXP-WPT3 friction': Object.freeze({ reactionsInside: 249, displacementsInside: 1147 }),
+  'IXP-HYD friction': Object.freeze({ reactionsInside: 286, displacementsInside: 1478 }),
 });
 
 const bytes = readFileSync(MODEL);
@@ -70,6 +82,8 @@ assert.equal(controller.error ?? '', '', `The model must load: ${controller.erro
 // chosen on the Model tab in the app (src/workspace/lfea-bourdon-setting.js).
 controller.setBourdonMode('NONE');
 assert.equal(controller.error ?? '', '', `Bourdon NONE must re-run the pre-flight: ${controller.error}`);
+controller.setRequestedCaseIds([...new Set([...DEFAULT_CASES, ...PAIRS.map((pair) => pair.caseId)])]);
+assert.equal(controller.error ?? '', '', `T2, T3 and the hydrotest must be built: ${controller.error}`);
 let preFlight = controller.getPreFlight();
 assert.notEqual(preFlight.status, 'BLOCK');
 if (!preFlight.solveAuthorized) {
@@ -78,9 +92,10 @@ if (!preFlight.solveAuthorized) {
   });
 }
 // CASE 12 and CASE 10 are friction-free: support friction off, as on the Model tab.
-// CASE 8 and CASE 2 carry friction: on, the default.
+// CASE 8, 2, 4, 6 and 1 carry friction: on, the default.
 const states = new Map([false, true].map((supportFriction) => {
-  const state = createLfeaNativeExecutionAuthority({ supportFriction }).run(preFlight);
+  const requestedCaseIds = supportFriction ? undefined : DEFAULT_CASES;
+  const state = createLfeaNativeExecutionAuthority({ supportFriction }).run(preFlight, { requestedCaseIds });
   assert.equal(state.currentness, 'CURRENT', `All cases must solve: ${state.error ?? state.reason ?? ''}`);
   return [supportFriction, state];
 }));

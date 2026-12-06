@@ -29,6 +29,7 @@ const FIELD_SPECS = Object.freeze([
   field('POISSONS', ['POISSONS'], (segment) => segment?.meta?.analysis?.poissonRatio),
   field('TEMP_EXP_C1', ['TEMP_EXP_C1'], (segment) => segment?.meta?.analysis?.operatingTemperature),
   field('TEMP_EXP_C2', ['TEMP_EXP_C2'], (segment) => segment?.meta?.analysis?.operatingTemperature2),
+  field('TEMP_EXP_C3', ['TEMP_EXP_C3'], (segment) => segment?.meta?.analysis?.operatingTemperature3),
   field('PRESSURE1', ['PRESSURE1'], (segment) => segment?.meta?.analysis?.pressure),
   field('HYDRO_PRESSURE', ['HYDRO_PRESSURE'], (segment) => segment?.meta?.analysis?.hydroPressure),
   field('FLUID_DENSITY', ['FLUID_DENSITY', 'FDENSITY'], (segment) => segment?.meta?.analysis?.fluidDensity),

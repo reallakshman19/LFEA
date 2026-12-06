@@ -257,10 +257,17 @@ assert.match(thermalElementAugmentation, /frameOffsetMatrix/u);
 assert.match(thermalElementAugmentation, /initialStrainLoadVector/u);
 assert.match(thermalElementAugmentation, /computeFrameElementSemanticHash/u);
 assert.match(thermalElementAugmentation, /operatingTemperature\s*-\s*temperature\.installationTemperature/u);
+// Since 2026-12-05 (T2/T3 cases) a temperature load may carry its own sealed
+// mean coefficient; without one, the retained material coefficient applies.
 assert.match(
   thermalElementAugmentation,
-  /thermalExpansionCoefficient\s*\*\s*temperatureDifference/u,
-  'M014 must use the retained material coefficient and sealed temperature difference',
+  /const expansionCoefficient = temperature\.meanExpansionCoefficient \?\? accepted\.material\.thermalExpansionCoefficient;/u,
+  'M014 must use the sealed load coefficient, else the retained material coefficient',
+);
+assert.match(
+  thermalElementAugmentation,
+  /expansionCoefficient\s*\*\s*temperatureDifference/u,
+  'M014 must use the sealed temperature difference',
 );
 assert.doesNotMatch(
   thermalElementAugmentation,

@@ -50,7 +50,7 @@ v0.1.0-alpha.1. Done:
 | 1.1 | **🔒 owner** Choose the default branch-factor edition policy (B31.3 Appendix D vs B31J) | — | Decision recorded |
 | 1.2 | Add a branch-factor authority control to Source/Review. Reuse the unwired `lfea-bend-factor-authority-control` / S6 authority, so a user can seal the edition. | M | BM4 pre-flight is not BLOCK; `lfea-bm4-inputxml-preflight`, `bm4-cii-output-comparison` and `pipeline-analysis` checks pass |
 | 1.3 | Findings triage UI: blocking first, grouped by code with counts, one consistent total across Source and Review | M | Blocking item visible without scrolling |
-| 1.4 | Multi-case runs (W, WP, WPT, WT, and operating/sustained/expansion sets) from the Model tab in one action | M | BM1 runs all 4 cases |
+| 1.4 | Multi-case runs (W, WP, WPT, WT, and operating/sustained/expansion sets) from the Model tab in one action. A CAESAR model's T2, T3 and hydrotest are cases since 2026-12-05 (`docs/NEXT-5-STEPS.md` step 4) | M | BM1 runs all 4 cases |
 | 1.5 | Persist runs and evidence across reloads (IndexedDB), with an explicit "clear" | M | History survives reload; e2e covers it |
 | 1.6 | Promote ACCDB as a first-class source on the Source tab (move it out of the benchmark panel) | M | BM4_L.ACCDB imports from Source |
 | 1.7 | Real-model e2e: BM1 and BM4 through Source → Results in CI | S | New spec green in CI |

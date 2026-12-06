@@ -77,7 +77,7 @@ const PLAIN_LANGUAGE = Object.freeze({
   ACCDB_WIND_LOAD_NOT_APPLIED: 'The model has wind loads. No wind case is run here.',
   ACCDB_NOZZLE_FLEXIBILITY_NOT_MODELED: 'The model gives nozzle flexibility at some connections. It is not modelled, so those connections are as stiff as their restraint.',
   ACCDB_FLANGE_CHECK_NOT_PERFORMED: 'The model asks for flange checks. No flange leakage or stress check is made here.',
-  ACCDB_EXTRA_OPERATING_CONDITIONS_NOT_ANALYSED: 'The model gives more temperatures or pressures than this tool runs. Only T1 and P1 are analysed; the others are recorded but no case uses them.',
+  ACCDB_EXTRA_OPERATING_CONDITIONS_NOT_ANALYSED: 'The model gives more temperatures or pressures than this tool runs. T1, T2 and T3 (each with P1) and the hydrotest are analysed; the others are recorded but no case uses them.',
   ACCDB_UNIT_FACTOR_FROM_FILE: 'A unit label was not recognised, so values in it were converted with the file’s own conversion factor instead.',
   ACCDB_SIF_TYPE_UNCLASSIFIED: 'A fitting has a stress intensification type this tool does not recognise. It is recorded rather than assumed.',
   MODEL_RESTRAINT_CONNECTING_NODE_UNSUPPORTED: 'This support is tied to another node instead of to ground. That connection is not modelled here.',

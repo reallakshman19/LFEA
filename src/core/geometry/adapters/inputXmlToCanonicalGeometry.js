@@ -321,6 +321,7 @@ function analysisMetadata(edge, carry, units, diagnostics) {
     poissonRatio: inheritedCanonicalField({ edge, names: ['POISSONS'], carry, key: 'poissonRatio', label: 'POISSONS', diagnostics, convert: (value) => value }),
     operatingTemperature: inheritedCanonicalField({ edge, names: ['TEMP_EXP_C1'], carry, key: 'operatingTemperature', label: 'TEMP_EXP_C1', diagnostics, declaration: units.temperature, quantity: 'TEMP' }),
     operatingTemperature2: inheritedCanonicalField({ edge, names: ['TEMP_EXP_C2'], carry, key: 'operatingTemperature2', label: 'TEMP_EXP_C2', diagnostics, declaration: units.temperature, quantity: 'TEMP' }),
+    operatingTemperature3: inheritedCanonicalField({ edge, names: ['TEMP_EXP_C3'], carry, key: 'operatingTemperature3', label: 'TEMP_EXP_C3', diagnostics, declaration: units.temperature, quantity: 'TEMP' }),
     pressure: inheritedCanonicalField({ edge, names: ['PRESSURE1'], carry, key: 'pressure', label: 'PRESSURE1', diagnostics, declaration: units.pressure, quantity: 'PRESSURE' }),
     hydroPressure: inheritedCanonicalField({ edge, names: ['HYDRO_PRESSURE'], carry, key: 'hydroPressure', label: 'HYDRO_PRESSURE', diagnostics, declaration: units.pressure, quantity: 'PRESSURE' }),
     fluidDensity: inheritedCanonicalField({ edge, names: ['FLUID_DENSITY', 'FDENSITY'], carry, key: 'fluidDensity', label: 'FLUID_DENSITY', diagnostics, declaration: units.fluidDensity, quantity: 'FDENS' }),

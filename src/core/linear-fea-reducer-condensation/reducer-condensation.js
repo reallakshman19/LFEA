@@ -179,7 +179,8 @@ export function compileTenCylinderReducerAuthority(request) {
   const directionNorm = Math.hypot(...accepted.gravity.directionLocal);
   const direction = accepted.gravity.directionLocal.map((value) => value / directionNorm);
   const temperatureDifference = accepted.thermal.operatingTemperature - accepted.thermal.installationTemperature;
-  const axialStrain = accepted.material.thermalExpansionCoefficient * temperatureDifference;
+  const axialStrain = (accepted.thermal.meanExpansionCoefficient ?? accepted.material.thermalExpansionCoefficient)
+    * temperatureDifference;
   const segments = [];
   let totalWeight = 0;
   let firstWeightMoment = 0;

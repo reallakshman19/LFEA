@@ -269,8 +269,10 @@ export function compileFrameElement(input) {
       'temperatureDifference',
       INPUT_CODE,
     );
+    // A case at another operating temperature carries its own coefficient.
+    const expansionCoefficient = temperature.meanExpansionCoefficient ?? materialState.thermalExpansionCoefficient;
     const axialStrain = requireFinite(
-      materialState.thermalExpansionCoefficient * temperatureDifference,
+      expansionCoefficient * temperatureDifference,
       'axialStrain',
       INPUT_CODE,
     );
@@ -281,7 +283,7 @@ export function compileFrameElement(input) {
       operatingTemperature: temperature.operatingTemperature,
       installationTemperature: temperature.installationTemperature,
       temperatureDifference,
-      expansionCoefficient: materialState.thermalExpansionCoefficient,
+      expansionCoefficient,
       axialStrain,
       freeExtension: requireFinite(axialStrain * length, 'freeExtension', INPUT_CODE),
       approximationProfileId: profile.thermalStrainApproximation,

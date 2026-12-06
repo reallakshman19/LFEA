@@ -131,27 +131,35 @@ export function runLfeaPracticalB31Check(runtime, allowables) {
 /** Expansion range: the operating case minus the sustained case the SUS checks used. */
 export const LFEA_EXPANSION_CYCLE_FACTOR_SOURCE = 'NOT ENGINEER-REVIEWED (LFEA default: f = 1, 7000 cycles or fewer)';
 const SUSTAINED_PREFERENCE = Object.freeze(['IXP-WP', 'IXP-W']);
-const OPERATING_PREFERENCE = Object.freeze(['IXP-WPT', 'IXP-WT']);
+// One range per operating temperature in the run (T1, then CAESAR's T2 and
+// T3), each from the same sustained case; the Code tab names the governing one.
+const OPERATING_PREFERENCES = Object.freeze([
+  Object.freeze(['IXP-WPT', 'IXP-WT']),
+  Object.freeze(['IXP-WPT2', 'IXP-WT2']),
+  Object.freeze(['IXP-WPT3', 'IXP-WT3']),
+]);
 
 export function deriveLfeaB31ExpansionChecks(preFlight, derived, caseIds) {
   const fromCaseId = SUSTAINED_PREFERENCE.find((id) => caseIds.includes(id)) ?? null;
-  const toCaseId = OPERATING_PREFERENCE.find((id) => caseIds.includes(id)) ?? null;
-  if (!fromCaseId || !toCaseId) return { checks: [], fromCaseId, toCaseId };
+  const toCaseIds = OPERATING_PREFERENCES
+    .map((ids) => ids.find((id) => caseIds.includes(id)) ?? null)
+    .filter((id) => id !== null);
+  const toCaseId = toCaseIds[0] ?? null;
+  if (!fromCaseId || !toCaseId) return { checks: [], fromCaseId, toCaseId, toCaseIds };
   const found = lfeaB31EndFittings(preFlight);
   const hot = derived.input.editionDataset.allowablePoints.at(-1).absoluteTemperature;
   const coldTemperature = {
     value: Math.min(LFEA_B31_REFERENCE_COLD_TEMPERATURE_K, hot),
     source: 'LFEA_B31_REFERENCE_COLD_TEMPERATURE: 70 F, the B31.3 Sc reference',
   };
-  const checks = derived.input.checks
-    .filter((check) => check.actionSource.caseId === fromCaseId)
-    .map((check) => buildB31ExpansionCheck({
-      preFlight, elementId: check.elementId, end: check.end, fromCaseId, toCaseId,
-      checkId: `B31-EXP-${check.elementId}-${check.end}-${toCaseId}-${fromCaseId}`,
-      fitting: found.fittings.get(`${check.elementId}:${check.end}`) ?? null,
-      coldTemperature,
-    }));
-  return { checks, fromCaseId, toCaseId };
+  const sustained = derived.input.checks.filter((check) => check.actionSource.caseId === fromCaseId);
+  const checks = toCaseIds.flatMap((operatingCaseId) => sustained.map((check) => buildB31ExpansionCheck({
+    preFlight, elementId: check.elementId, end: check.end, fromCaseId, toCaseId: operatingCaseId,
+    checkId: `B31-EXP-${check.elementId}-${check.end}-${operatingCaseId}-${fromCaseId}`,
+    fitting: found.fittings.get(`${check.elementId}:${check.end}`) ?? null,
+    coldTemperature,
+  })));
+  return { checks, fromCaseId, toCaseId, toCaseIds };
 }
 
 function publishPractical(runtime, derived, allowables) {
@@ -171,7 +179,7 @@ function statusLine(derived, expansion) {
     ? ` ${derived.skippedCheckCount} check(s) on ${derived.skippedMaterialCount} other material(s) not run (one material per check set).`
     : '';
   const exp = expansion.checks.length
-    ? ` B31.3 expansion check: ${expansion.checks.length} check(s), ${expansion.toCaseId} minus ${expansion.fromCaseId}, allowable f (1.25 Sc + 0.25 Sh), f = 1 (LFEA default).`
+    ? ` B31.3 expansion check: ${expansion.checks.length} check(s), ${expansion.toCaseIds.join(', ')} minus ${expansion.fromCaseId}, allowable f (1.25 Sc + 0.25 Sh), f = 1 (LFEA default)${expansion.toCaseIds.length > 1 ? '; the Code tab names the governing range' : ''}.`
     : ' No expansion check: it needs an operating (temperature) case and a sustained case in the run.';
   return `B31.3 sustained check published: ${derived.input.checks.length} check(s), material ${derived.materialId}. `
     + `Allowables entered by user. ${fittingText(derived.fittings) ? `${fittingText(derived.fittings)}. ` : ''}NOT ENGINEER-REVIEWED.${exp}${skipped}`;

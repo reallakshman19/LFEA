@@ -8,6 +8,32 @@ import { productionAuthorizedPressureEffects } from './production-capability-pro
 
 const ZERO_TOLERANCE = 1e-12;
 
+/**
+ * CAESAR's second and third operating temperatures. Each becomes a thermal
+ * load of its own, with the expansion coefficient at that temperature, on
+ * every segment that declares it (a case is built only where all do).
+ */
+/**
+ * The hydrotest's test fluid. Neither an ACCDB nor an InputXML model stores
+ * it (CAESAR keeps the hydrotest specific gravity in its configuration, 1.0
+ * unless changed), so the hydrotest case fills the pipe with water at
+ * 1000 kg/m3, the value the owner declared for BM4_L's benchmark. The weight
+ * is pipe and water without insulation, as CAESAR's WW: on BM4_L its CASE 1
+ * (HYD) supports carry 96302 N, and this basis gives 96298 N (with the
+ * insulation, 112192 N). Labelled where it is used.
+ */
+export const LFEA_HYDROTEST_FLUID = Object.freeze({
+  densityKgPerM3: 1000,
+  insulationIncluded: false,
+  sourceId: 'LFEA_HYDROTEST_WATER_DEFAULT',
+  reviewer: 'NOT ENGINEER-REVIEWED (LFEA hydrotest: water at 1000 kg/m3, no insulation)',
+});
+
+export const OTHER_OPERATING_TEMPERATURES = Object.freeze([
+  Object.freeze({ key: 'thermal2', token: 'T2', analysisKey: 'operatingTemperature2', field: 'TEMP_EXP_C2' }),
+  Object.freeze({ key: 'thermal3', token: 'T3', analysisKey: 'operatingTemperature3', field: 'TEMP_EXP_C3' }),
+]);
+
 export function loadBindingFor({
   segment,
   element,
@@ -17,24 +43,96 @@ export function loadBindingFor({
   rigidAuthority,
   thermalAuthority,
   installationTemperature,
+  otherThermalInputs,
   modelId,
   sourceBundleSemanticHash,
   capabilityProfile,
 }) {
+  const others = {};
+  for (const { key, analysisKey, field } of OTHER_OPERATING_TEMPERATURES) {
+    const input = otherThermalInputs?.[key] ?? null;
+    if (input === null) continue;
+    others[key] = thermalLoadAuthority(
+      segment, element, finiteAuthorityValue(analysis[analysisKey]), field,
+      input.thermalAuthority, input.installationTemperature, modelId, sourceBundleSemanticHash,
+    );
+  }
+  const gravity = gravityAuthority({
+    segment, element, analysis, materialResolution, physicalSection, rigidAuthority,
+    modelId, sourceBundleSemanticHash,
+  });
   return Object.freeze({
     loadBindingId: `${modelId}:LOAD:${segment.id}`,
     segmentId: String(segment.id),
     sourceFeatureId: element.sourceFeatureId,
-    gravity: gravityAuthority({
-      segment, element, analysis, materialResolution, physicalSection, rigidAuthority,
-      modelId, sourceBundleSemanticHash,
-    }),
+    gravity,
     pressure: pressureAuthority(segment, element, analysis, modelId, sourceBundleSemanticHash, capabilityProfile),
     thermal: thermalLoadAuthority(
-      segment, element, analysis, thermalAuthority, installationTemperature,
-      modelId, sourceBundleSemanticHash,
+      segment, element, finiteAuthorityValue(analysis.operatingTemperature), 'TEMP_EXP_C1',
+      thermalAuthority, installationTemperature, modelId, sourceBundleSemanticHash,
     ),
+    ...others,
+    ...hydrotestAuthority({
+      segment, element, analysis, gravity, physicalSection, rigidAuthority, modelId, sourceBundleSemanticHash, capabilityProfile,
+    }),
   });
+}
+
+/**
+ * The hydrotest's loads for one segment, where the model declares a
+ * hydrotest pressure: the weight with the pipe full of test water instead of
+ * its contents (a rigid swaps only its fluid share, by CAESAR's rigid-fluid
+ * rule at the original inside diameter), and the hydrotest pressure, with the
+ * same pressure effects as P1.
+ */
+function hydrotestAuthority({
+  segment, element, analysis, gravity, physicalSection, rigidAuthority, modelId, sourceBundleSemanticHash, capabilityProfile,
+}) {
+  const hydroPressure = finiteAuthorityValue(analysis.hydroPressure);
+  if (hydroPressure === null) return {};
+  const water = LFEA_HYDROTEST_FLUID.densityKgPerM3;
+  const g = INPUTXML_GRAVITY_ACCELERATION.value;
+  const waterPerLength = water * (Math.PI * physicalSection.dimensions.innerDiameter ** 2 / 4) * g;
+  let lineForcePerLength;
+  let componentWeightsPerLength = null;
+  if (rigidAuthority !== null) {
+    const rigid = rigidAuthority.gravity;
+    lineForcePerLength = rigid.hasPhysicalWeight
+      ? (rigid.totalWeight - rigid.fluidWeight - rigid.insulationWeight) / segment.length + waterPerLength
+      : 0;
+  } else {
+    componentWeightsPerLength = {
+      pipe: gravity.componentWeightsPerLength.pipe,
+      contents: waterPerLength,
+      insulation: 0,
+    };
+    lineForcePerLength = Object.values(componentWeightsPerLength).reduce((sum, value) => sum + value, 0);
+  }
+  const active = Math.abs(hydroPressure) > ZERO_TOLERANCE;
+  const payload = {
+    kind: 'HYDROTEST_INPUT_CUSTODY',
+    testFluidDensity: water,
+    testFluidSourceId: LFEA_HYDROTEST_FLUID.sourceId,
+    lineForcePerLength,
+    componentWeightsPerLength,
+    operatingGravitySemanticHash: gravity.semanticHash,
+    pressureActive: active,
+    pressure: active ? hydroPressure : null,
+    pressureBasis: active ? 'GAUGE' : null,
+    authorizedEffects: active ? productionAuthorizedPressureEffects(capabilityProfile) : null,
+  };
+  return {
+    hydrotest: Object.freeze({
+      ...payload, semanticHash: semanticHash(payload),
+      sourceEvidence: authoritySourceEvidence({
+        sourceId: `${modelId}-HYDROTEST-${segment.id}`,
+        sourceRevision: sourceBundleSemanticHash,
+        sourceFeatureId: element.sourceFeatureId,
+        fieldEvidence: element.fieldEvidence.HYDRO_PRESSURE,
+        testFluid: LFEA_HYDROTEST_FLUID,
+      }),
+    }),
+  };
 }
 
 function gravityAuthority({
@@ -131,13 +229,13 @@ function pressureAuthority(segment, element, analysis, modelId, sourceBundleSema
 function thermalLoadAuthority(
   segment,
   element,
-  analysis,
+  operatingTemperature,
+  field,
   thermalAuthority,
   installationTemperature,
   modelId,
   sourceBundleSemanticHash,
 ) {
-  const operatingTemperature = finiteAuthorityValue(analysis.operatingTemperature);
   const active = operatingTemperature !== null;
   const resolved = active && thermalAuthority.status === 'RESOLVED';
   const deltaTemperature = active ? operatingTemperature - installationTemperature : null;
@@ -154,10 +252,11 @@ function thermalLoadAuthority(
   return Object.freeze({
     ...payload, semanticHash: semanticHash(payload),
     sourceEvidence: authoritySourceEvidence({
-      sourceId: `${modelId}-THERMAL-${segment.id}`,
+      // T1 keeps its source id; T2 and T3 name their field.
+      sourceId: field === 'TEMP_EXP_C1' ? `${modelId}-THERMAL-${segment.id}` : `${modelId}-THERMAL-${field}-${segment.id}`,
       sourceRevision: sourceBundleSemanticHash,
       sourceFeatureId: element.sourceFeatureId,
-      fieldEvidence: element.fieldEvidence.TEMP_EXP_C1,
+      fieldEvidence: element.fieldEvidence[field],
       materialNumber: segment.meta?.materialNumber ?? null,
       thermalAuthority,
     }),

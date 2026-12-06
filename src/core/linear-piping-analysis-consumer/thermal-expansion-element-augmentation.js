@@ -64,10 +64,9 @@ export function augmentFrameElementTemperature(frameElement, temperaturePrimitiv
     temperature.operatingTemperature - temperature.installationTemperature,
     'temperatureDifference',
   );
-  const axialStrain = requireFinite(
-    accepted.material.thermalExpansionCoefficient * temperatureDifference,
-    'axialStrain',
-  );
+  // A case at another operating temperature carries its own coefficient.
+  const expansionCoefficient = temperature.meanExpansionCoefficient ?? accepted.material.thermalExpansionCoefficient;
+  const axialStrain = requireFinite(expansionCoefficient * temperatureDifference, 'axialStrain');
   const generatedLocal = thermalInitialStrainVector({
     elasticModulus: accepted.material.elasticModulus,
     area: accepted.section.area,
@@ -116,7 +115,7 @@ export function augmentFrameElementTemperature(frameElement, temperaturePrimitiv
       operatingTemperature: temperature.operatingTemperature,
       installationTemperature: temperature.installationTemperature,
       temperatureDifference,
-      expansionCoefficient: accepted.material.thermalExpansionCoefficient,
+      expansionCoefficient,
       axialStrain,
       freeExtension: requireFinite(axialStrain * accepted.geometry.length, 'freeExtension'),
       approximationProfileId: temperature.thermalStrainProfileId,

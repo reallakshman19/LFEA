@@ -361,6 +361,7 @@ function analysisMetadataForRow(row, carry, units, diagnostics, sourceElementId)
     poissonRatio: inherit('POISSONS', 'poissonRatio', (value) => value, 'DIMENSIONLESS'),
     operatingTemperature: inherit('TEMP_EXP_C1', 'operatingTemperature', units.temp, 'TEMP'),
     operatingTemperature2: inherit('TEMP_EXP_C2', 'operatingTemperature2', units.temp, 'TEMP'),
+    operatingTemperature3: inherit('TEMP_EXP_C3', 'operatingTemperature3', units.temp, 'TEMP'),
     pressure: inherit('PRESSURE1', 'pressure', units.pressure, 'PRESSURE'),
     hydroPressure: inherit('HYDRO_PRESSURE', 'hydroPressure', units.pressure, 'PRESSURE'),
     fluidDensity: inherit('FLUID_DENSITY', 'fluidDensity', units.fluidDensity, 'FDENS'),

@@ -15,7 +15,7 @@
  * of the cases that are run (hangers, displacements, uniform loads, nozzle
  * flexibility) are CONDITIONAL: accepted like any other simplification before
  * the run. Those that only mark the edge of what is run (wind, flange checks,
- * conditions beyond T1/P1) are ADVISORY.
+ * conditions beyond what is run: T4-T9, P2-P9) are ADVISORY.
  * Two stop the model instead ('error'), because no run without them describes
  * the same piping system:
  *
@@ -65,14 +65,14 @@ const POINTER_FEATURES = Object.freeze([
 ]);
 
 /**
- * Operating conditions the run never loads. Production cases use weight, T1
- * and P1 only (generic-inputxml-solve-case.js); T2 and the hydrotest pressure
- * are read into the geometry as evidence but no case applies them.
+ * Operating conditions the run never loads. Cases use weight, T1, T2 and T3
+ * each with P1 (inputxml-linear-other-temperature-cases.js, as CAESAR's
+ * W+T2+P1 and W+T3+P1), and the hydrotest pressure in WW+HP
+ * (inputxml-linear-hydrotest-case.js). T4-T9 and P2-P9 are not read.
  */
 const EXTRA_CONDITION_FIELDS = Object.freeze([
-  ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => `TEMP_EXP_C${n}`),
+  ...[4, 5, 6, 7, 8, 9].map((n) => `TEMP_EXP_C${n}`),
   ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => `PRESSURE${n}`),
-  'HYDRO_PRESSURE',
 ]);
 
 /** Append one diagnostic per unread feature kind to `diagnostics`. */
@@ -109,7 +109,7 @@ function diagnoseExtraConditions(elementRows, diagnostics) {
   if (fields.length === 0) return;
   const names = fields.map((entry) => `${shortName(entry.field)} (${entry.values.join(', ')})`);
   push(diagnostics, 'warn', 'ADVISORY', 'ACCDB_EXTRA_OPERATING_CONDITIONS_NOT_ANALYSED',
-    `The model declares ${names.join('; ')}, in the file's own units. This tool runs weight, T1 and P1 only, so no case uses these conditions.`,
+    `The model declares ${names.join('; ')}, in the file's own units. This tool runs weight, T1, T2 and T3 each with P1, and the hydrotest, so no case uses these conditions.`,
     { fields });
 }
 
@@ -140,7 +140,6 @@ function push(diagnostics, severity, disposition, code, message, data) {
 }
 
 function shortName(field) {
-  if (field === 'HYDRO_PRESSURE') return 'hydrotest pressure';
   if (field.startsWith('TEMP_EXP_C')) return `T${field.slice('TEMP_EXP_C'.length)}`;
   return `P${field.slice('PRESSURE'.length)}`;
 }

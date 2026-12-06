@@ -46,6 +46,12 @@ test.describe('LFEA standalone real CAESAR II model (BM4_L)', () => {
     // Support friction is on by default, with a switch on the same tab.
     await expect(page.locator('[data-role="lfea-support-friction-mode"]')).toHaveValue('');
     await expect(page.locator('[data-role="lfea-support-friction-label"]')).toContainText('LFEA_SUPPORT_FRICTION_DEFAULT_ON');
+    // BM4_L's T2, T3 and hydrotest are offered as cases, not requested by default;
+    // the hydrotest names its water default.
+    const caseBox = (caseId) => page.locator(`[data-role="lfea-load-case-checkbox"][data-case-id="${caseId}"]`);
+    await expect(caseBox('IXP-WPT')).toBeChecked();
+    for (const caseId of ['IXP-WPT2', 'IXP-WPT3', 'IXP-HYD']) await expect(caseBox(caseId)).not.toBeChecked();
+    await expect(page.locator('tr', { has: caseBox('IXP-HYD') })).toContainText('LFEA_HYDROTEST_WATER_DEFAULT');
 
     await page.locator('button[data-view-id="analysis"]').click();
     const run = page.getByRole('button', { name: 'Run native analysis' });
