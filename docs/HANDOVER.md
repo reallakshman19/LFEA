@@ -224,7 +224,7 @@ The e2e and scripts drive the app through it.
 | `lfea-standalone-build-artifact-check` | The production bundle contains `allowMockData:!1` (the mock button is dev-only) and the package version. |
 | `lfea-alpha-readiness-check` | The alpha band, its limitations list, the report-issue link and the unload guard. Update `LFEA_ALPHA_LIMITATIONS` when a limitation goes away. |
 | Pinned hashes and pass marks | Some checks pin execution hashes or CAESAR agreement levels. Re-pin a hash only after reviewing the diff. Pass marks are only raised. |
-| Known failures | About 52 inherited checks fail and are **not** in `ci-checks.json` (`EXTRACTION_REPORT.md`). When you fix one, add it to `ci-checks.json` and mark it fixed there and in `DRIFT_REVIEW.md` (as PR #24 did for B34-T14). |
+| Known failures | 38 inherited checks fail and are **not** in `ci-checks.json` (`EXTRACTION_REPORT.md`). 14 that could never pass here, and `scripts/retired/`, were removed on 2026-12-06. When you fix one, add it to `ci-checks.json` and mark it fixed there and in `DRIFT_REVIEW.md` (as PR #24 did for B34-T14). |
 
 ## 8. Benchmarks and the CAESAR reference
 
