@@ -82,7 +82,11 @@ export { lfeaSupportFrictionLabel } from './support-friction-label.js';
  * Run the iteration and return the final governed batch.
  *
  * `solve(caseIds, activeSetRecord)` must run the governed solve gateway for
- * those cases; the record carries each case's solver inputs.
+ * those cases; the record carries each case's solver inputs. The final record
+ * is always solved that way. `options.trialCase(caseId)`, when given, returns
+ * that case's trial solver (inputxml-linear-trial-solve.js), created through
+ * the same gateway: the iteration's own solves then run on it, and give the
+ * same executions as `solve` would, much faster.
  */
 export function solveWithLfeaUnilateralActiveSet(preparation, requestedCaseIds, solve, options = {}) {
   const found = lfeaUnilateralCandidates(preparation, options.sourceBundle ?? null);
@@ -95,17 +99,35 @@ export function solveWithLfeaUnilateralActiveSet(preparation, requestedCaseIds, 
       ?? (options.supportFriction === undefined ? LFEA_SUPPORT_FRICTION_SETTING_DEFAULT : LFEA_SUPPORT_FRICTION_SETTING_EXPLICIT),
     frictionCases: lfeaFrictionCaseIds(preparation),
   };
-  const cases = requestedCaseIds.map((caseId) => withFriction(found.candidates.length === 0
-    ? { caseId, status: LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_APPLICABLE, state: initialContactState(context), solveCount: 0, history: [] }
-    : iterateCase(caseId, context, solve), context, solve));
+  const cases = requestedCaseIds.map((caseId) => {
+    const solveCase = caseSolver(caseId, solve, options.trialCase);
+    return withFriction(found.candidates.length === 0
+      ? { caseId, status: LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_APPLICABLE, state: initialContactState(context), solveCount: 0, history: [] }
+      : iterateCase(caseId, context, solveCase), context, solveCase);
+  });
   return solve(requestedCaseIds, activeSetRecord(cases, found, context));
+}
+
+/**
+ * `solveCase(inputs)`: the case's execution row for those solver inputs, from
+ * its trial solver (created on first use) or from the governed solve.
+ */
+function caseSolver(caseId, solve, trialCase) {
+  if (typeof trialCase !== 'function') {
+    return (inputs) => solve([caseId], provisionalRecord(caseId, inputs))?.caseExecutions?.find((row) => row.caseId === caseId) ?? null;
+  }
+  let trial = null;
+  return (inputs) => {
+    trial ??= trialCase(caseId);
+    return trial.solve(provisionalRecord(caseId, inputs));
+  };
 }
 
 /**
  * The case's record: its contact state, then friction (support-friction.js)
  * from there. Friction solves may change contacts, one at a time.
  */
-function withFriction(contact, context, solve) {
+function withFriction(contact, context, solveCase) {
   const skipped = !context.frictionOn ? LFEA_SUPPORT_FRICTION_STATUS.SWITCHED_OFF
     : context.friction.restraints.length === 0 ? LFEA_SUPPORT_FRICTION_STATUS.NOT_APPLICABLE
       : !context.frictionCases.has(contact.caseId) ? LFEA_SUPPORT_FRICTION_STATUS.NOT_A_WEIGHT_CASE : null;
@@ -123,10 +145,7 @@ function withFriction(contact, context, solve) {
           return change ? applyContactChanges(state, [change]) : null;
         },
       },
-      solveCase: (inputs) => trySolve((input) => {
-        const batch = solve([contact.caseId], provisionalRecord(contact.caseId, input));
-        return batch?.caseExecutions?.find((row) => row.caseId === contact.caseId) ?? null;
-      }, inputs),
+      solveCase: (inputs) => trySolve(solveCase, inputs),
     });
   const { supportForces, supportSprings, contactState, contactChanges: changed, ...summary } = friction;
   const history = [...contact.history, ...changed.map((row) => contactHistoryEntry(row.solve === 0 ? 'friction start' : `friction ${row.solve}`, row.from, row.to))];
@@ -138,11 +157,8 @@ function withFriction(contact, context, solve) {
   });
 }
 
-function iterateCase(caseId, context, solve) {
-  const solveCase = (state) => {
-    const batch = solve([caseId], provisionalRecord(caseId, contactSolverInputs(context, state)));
-    return batch?.caseExecutions?.find((row) => row.caseId === caseId) ?? null;
-  };
+function iterateCase(caseId, context, solveInputs) {
+  const solveCase = (state) => solveInputs(contactSolverInputs(context, state));
   const result = (status, state, solveCount, history) => ({ caseId, status, state, solveCount, history });
   let state = initialContactState(context);
   let current = trySolve(solveCase, state);

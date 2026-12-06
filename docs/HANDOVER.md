@@ -4,7 +4,8 @@ For a new agent or engineer who picks this repository up cold. Read this
 first, then `docs/PRACTICAL_ANALYSIS_POLICY.md` (what the app assumes and
 why) and `docs/NEXT-PHASES.md` (what to build next). Written 2026-11-30, at
 `main` = `45b14d2`; updated 2026-12-04, at `main` = `b7b2278`, and 2026-12-06,
-at `main` = `7afcf30` with step 4 on `feature/accdb-t2-t3-hydrotest`.
+at `main` = `e8f2324` (step 4 merged) with step 1 of the new plan (fast
+iterations) on `feature/fast-active-set`.
 
 **Latest session:** `docs/HANDOVER-REPORT-2026-12-06.md` (steps 1–4 of
 `docs/NEXT-5-STEPS.md`: Bourdon, friction, raw units, T2/T3/hydrotest; open
@@ -77,7 +78,7 @@ fail in CI.
 ```powershell
 node scripts/run-ci-checks.mjs
 ```
-282 checks in `scripts/ci-checks.json` (281 run here; the browser check runs
+283 checks in `scripts/ci-checks.json` (282 run here; the browser check runs
 with Playwright); locally it takes over 10 minutes, so run it in the
 background.
 
@@ -121,7 +122,7 @@ CI (`.github/workflows/ci.yml`) runs lint, `check:ci`, build plus
 | `src/workspace/` | Inherited LFEA pipeline UI: source workflow, pre-flight, diagnostics, model review, SVG, workbench, ACCDB intake, defaults (`lfea-thermal-default.js`, `lfea-hanger-design.js`, `lfea-default-case-selection.js`, `lfea-geometry-allowance.js`) |
 | `src/core/linear-fea-*` | The FEA engine: material, section, frame element, piping components (bend/reducer/tee/valve), model compiler, load case, solver, result recovery, B31 code engine, B31J factor calculator |
 | `src/core/geometry`, `piping-topology`, `shared-*`, `support-restraints` | Common geometry, InputXML/ACCDB adapters, topology, shared piping model, canonical JSON and semantic hashing |
-| `scripts/` | About 460 check scripts. `scripts/ci-checks.json` lists the 282 that CI runs. |
+| `scripts/` | About 460 check scripts. `scripts/ci-checks.json` lists the 283 that CI runs. |
 | `benchmarks/LFEA/` | `BM1/`, `BM4/` (`InputXML_BM4.xml`, `Output_BM4.xml`), `BM4/BM4_L/BM4_L.ACCDB`, `CAESAR_ACCDB/` profiles, `B31J/`, `B31_APPENDIX_D/`, `SPRING_DRAFT/` |
 | `e2e/` | Playwright specs. Only `lfea-standalone.spec.js` runs in CI; it **imports** `lfea-standalone-real-model.spec.js`. |
 | `docs/` | `ROADMAP.md`, `NEXT-PHASES.md`, `PRACTICAL_ANALYSIS_POLICY.md`, `AUDIT.md`, `DRIFT_REVIEW.md`, `UNWIRED_MODULES.md` |
@@ -153,7 +154,11 @@ with an alpha band above the nav (`src/lfea/alpha-notice.js`).
    cases. The output is a raw execution batch,
    `fea-inputxml-linear-raw-execution-batch/v1`.
    - One-way supports and gaps go through the active-set iteration
-     (`unilateral-active-set.js`), capped at 20 solves per case.
+     (`unilateral-active-set.js`), capped at 20 solves per case, then
+     friction (`support-friction.js`, 60). The iteration's own solves run on
+     a trial solver per case (`inputxml-linear-trial-solve.js`), created
+     through the governed gateway; the final record is solved by the full
+     gateway, and the batch is the same as solving every iteration through it.
    - Hangers that need a design run as a restrained-weight pass first
      (`lfea-hanger-design.js`).
 4. **Recovery:** `native-results-authority.js` uses
@@ -214,7 +219,7 @@ The e2e and scripts drive the app through it.
 
 | Guard | Rule |
 |---|---|
-| Line limits | These files must be under 300 lines: `standalone-runtime.js`, `native-run-history.js`, `native-run-evidence-ledger.js`, `native-history-view.js`, and the B31, support and verification modules named in their checks. `standalone-runtime-api.js` must be under 120. Several older modules are over 300 (`unilateral-active-set.js` 375, `practical-b31-fittings.js` 445); don't grow them, split them. New modules: under 300. |
+| Line limits | These files must be under 300 lines: `standalone-runtime.js`, `native-run-history.js`, `native-run-evidence-ledger.js`, `native-history-view.js`, and the B31, support and verification modules named in their checks. `standalone-runtime-api.js` must be under 120. Some older modules are over 300 (`practical-b31-fittings.js` 445); don't grow them, split them. New modules: under 300. |
 | `lfea-standalone-main-sync-check` | A PR may not change `.github/workflows/*` (unless `--allow-workflow`). To add an e2e spec to CI, `import` it from `e2e/lfea-standalone.spec.js`. |
 | `lfea-standalone-persistence-check` | `localStorage` is used only in `src/lfea/persistence.js`, and only for preferences. The **word** must not appear in any other `src/lfea` file, comments included. Engineering evidence goes to IndexedDB through `run-store.js` only. |
 | `lfea-standalone-boundary-check` | The app's import closure may not reach LAFEA or the combined AA3 shell. |
@@ -286,7 +291,8 @@ Main comparison scripts:
 
 | PR | What |
 |---|---|
-| (open) | `feature/accdb-t2-t3-hydrotest` (step 4): T2, T3 and hydrotest cases (W+T2+P1, W+T3+P1, WW+HP), each temperature at its own coefficient, hydrotest water without insulation; `lfea-accdb-other-conditions-check.mjs` (see the 2026-12-06 report) |
+| (open) | `feature/fast-active-set` (new step 1): sparse Cholesky without its O(n²) probes, and trial solves for the contact and friction iterations; every result bitwise unchanged; the large export's OPE case with friction 86 s (was about 33 minutes); `lfea-fast-iteration-check.mjs` |
+| #34 | T2, T3 and hydrotest cases (step 4): W+T2+P1, W+T3+P1, WW+HP, each temperature at its own coefficient, hydrotest water without insulation; `lfea-accdb-other-conditions-check.mjs` (see the 2026-12-06 report) |
 | #33 | Support friction (step 2, D1): CAESAR's friction law, secant iteration, on by default in weight cases, Model-tab switch; `lfea-support-friction-check.mjs` |
 | #32 | Bourdon setting per model (step 1, D7): default TRANSLATION_AND_ROTATION, Model-tab control; `lfea-bourdon-setting-check.mjs` |
 | #31 | ACCDB raw-unit audit (step 3): every raw ACCDB value through `source-raw-units.js`; spring rates in CAESAR's own stiffness unit for both formats (an ACCDB rate was refused, an InputXML one ten times too stiff); `lfea-accdb-raw-units-check.mjs` |
@@ -365,8 +371,8 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
 - **`Number(null) === 0`.** A null `arcFraction` read as chain position 0
   until PR #24. Guard nulls explicitly.
 - **Timing.**
-  - BM4_L solves in about 22 s in the browser, and a run record is about
-    2.1 MB.
+  - BM4_L solved in about 22 s in the browser before 2026-12-06 (not
+    re-measured since the faster Cholesky), and a run record is about 2.1 MB.
   - The e2e's real-model test needs the 120 s describe timeout.
 - **A reload shows a beforeunload dialog** when there is unsaved work.
   The e2e accepts it.
@@ -398,6 +404,16 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   CASE 6/5, the large export CASE 12/10). Compare LFEA with those until P1.1
   lands. Test: at supports that are +Y only, a friction-free case has zero
   lateral load.
+- **The sparse Cholesky must stay bitwise identical.** Execution hashes are
+  pinned across the checks, so `sparse-cholesky.js` may skip work but never
+  reorder an operation. `lfea-fast-iteration-check` (FAST-01) compares it with
+  the original algorithm, kept in the check.
+- **The factorization cache key ignores spring values.** `compileSolverExecution`
+  keys its cache on the stiffness state and which DOFs are free, not on support
+  spring stiffnesses. Never pass one cache across solves whose support springs
+  differ (the friction iteration's do). Each solve today makes its own.
+- **Comparing iteration speed-ups.** `createLfeaNativeExecutionAuthority({ trialSolves: false })`
+  solves every iteration through the governed gateway: slower, same batch.
 - **Allowables.** BM1 and BM4 leave `ALLOWABLESTRESS` at CAESAR's
   "not set" value (−1.0101). ASME tables are licensed, so LFEA ships none.
 - **TopoFix Oracle hook messages** at session start or compaction concern a
