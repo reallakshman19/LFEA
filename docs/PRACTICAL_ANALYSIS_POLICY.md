@@ -651,6 +651,62 @@ an idle machine): BM4's SUS and OPE cases take 20 and 38 (Newton's method
 took 9 and 20); CASE 2 needs four gap changes, each followed by a few solves
 for friction to settle again. On the large export SUS takes 3 (every support
 sticks) and OPE 53, with five gap changes, about 33 minutes on its own.
+Since 2026-12-06 these solves are trial solves and the same case takes about
+1.5 minutes ("Fast iterations" below).
+
+## Fast iterations (2026-12-06)
+
+Step 1 of `docs/NEXT-5-STEPS-2026-12-06.md`. Nothing here changes a result:
+every published number, record and hash is what it was, and
+`scripts/lfea-fast-iteration-check.mjs` (CI) holds that with exact equalities.
+
+**Where the time went.** One governed solve of the large export's OPE case
+(3,978 DOF) took 23.5 s in Node:
+
+| Share | What |
+|---|---|
+| 66% | Back substitution in the sparse Cholesky: for each column it probed every row below it, O(n²) per solve, and the condition estimate solves up to 50 times per factorization |
+| 14% | Recompiling every element authority, although none changes between iteration solves |
+| 10% | Hashing (sealing each solve's raw batch) |
+| 5% | The factorization itself, which visited every column of every row |
+| 5% | Re-checking the preparation and authorization |
+
+**What changed.**
+1. **Sparse Cholesky** (`src/core/shared-linear-solve/sparse-cholesky.js`). It
+   computes every entry exactly as before (same operations, same order), and
+   skips only work that added nothing: the factorization visits a row's
+   columns in its elimination-tree pattern, and the back substitution walks
+   each column's own entries. Factors, solutions and refusals are bitwise
+   unchanged (FAST-01 compares it with the original algorithm, kept in the
+   check). This speeds up every solve, the published ones and the pre-flight
+   included.
+2. **Trial solves** (`inputxml-linear-trial-solve.js`). The contact and
+   friction iterations solve one case many times, changing only supports. Each
+   case now gets one trial solver, created through the same governed gateway
+   (`solveInputXmlLinearAnalysis`) with the production executor's own custody
+   checks and element compilation, done once. Each iteration solve then runs
+   only the executor's per-case solve, with the record's solver inputs
+   normalized exactly as the executor normalizes them, so it gives the
+   governed execution hash for hash (FAST-02), and the iteration takes the
+   same path. Trial executions are never published: the final record is
+   solved by the full governed solve as before, so a run with trial solves
+   gives the same batch hash, batch id and active-set record as one without
+   (FAST-03). `trialSolves: false` on the execution authority turns them off.
+
+**Measured** (Node, one machine):
+
+| Run | Before | After | Same result |
+|---|---|---|---|
+| One governed solve, BM4 (978 DOF) | 2.5 s | 1.7 s | same execution hash |
+| One governed solve, large export (3,978 DOF) | 23.5 s | 5.8 s | same execution hash (`e16e6913…`) |
+| Large export load and pre-flight | 179 s | 110 s | — |
+| BM4 SUS + OPE with friction (5 contact + 57 friction solves) | 105 s* | 14 s | same batch hash (`3fbc5ccc…`) |
+| BM4_L SUS + OPE with friction (60 friction solves) | 71 s* | 11 s | same batch hash (`0bd741e9…`) |
+| Large export OPE with friction (11 contact + 53 friction solves) | about 33 min (308 s*) | 86 s | same batch hash (`60a47fac…`) |
+| `lfea-accdb-sys-rdg-006-nodewise.mjs` (seven pairs) | about 80 min | 6.5 min | every count equals its pass mark |
+| `lfea-accdb-sys-rdg-006-check.mjs` | about 24 min | 5.7 min | same numbers (vertical load −0.29%) |
+
+\* With the new Cholesky, every solve governed (`trialSolves: false`).
 
 ## ACCDB models other than BM4_L (2026-12-03)
 

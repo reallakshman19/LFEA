@@ -24,49 +24,13 @@ export function executeInputXmlAuthorizedRawCases({
 }) {
   const accepted = requireInputXmlLinearPreFeaPreparation(preparation);
   const activeSet = requireActiveSetRecord(unilateralActiveSet);
-  const frameProfile = inputXmlStiffnessFrameElementProfile();
-  const solverProfile = inputXmlStiffnessSolverProfile();
-  const preflight = accepted.stiffnessPreflight;
-
-  requireQualifiedProfileCustody(preflight, frameProfile, solverProfile);
-  const capabilityProfile = requireCurrentCapabilityCustody(preflight);
-
-  const physicalCases = new Map((accepted.physicalPreparation?.physicalCases ?? [])
-    .map((row) => [row.caseId, row]));
-  const selectedById = new Map((selectedCases ?? []).map((row) => [row.caseId, row]));
+  const runtime = authorizedExecutionRuntime(accepted, selectedCases);
+  const { frameProfile, solverProfile } = runtime;
   const cases = [];
 
   for (const caseId of requestedCaseIds) {
-    const physical = physicalCases.get(caseId) ?? null;
-    const selected = selectedById.get(caseId) ?? null;
-    if (physical === null || selected === null) {
-      throw executionError('INPUTXML_EXECUTION_CASE_AUTHORITY_MISSING',
-        `Authorized physical case ${caseId} is missing from retained preparation.`);
-    }
-    requireCaseIdentity(selected, physical);
-
-    const elements = compileInputXmlExecutionElementAuthorities(
-      accepted.structuralPreparation,
-      frameProfile,
-      physical.loadCase,
-      {
-        sourcePreparation: accepted.sourcePreparation,
-        bendFactorAuthority: preflight.bendFactorAuthority,
-        branchFactorAuthority: preflight.branchFactorAuthority,
-        capabilityProfile,
-      },
-    );
-    requireEffectiveStiffnessCustody(accepted, preflight, elements);
-
-    const solverInputs = activeSetCase(activeSet, caseId);
-    const runtimeExecution = compileSolverExecution({
-      compilation: accepted.structuralPreparation.compilation,
-      elementContributions: elements.elementContributions,
-      loadCase: physical.loadCase,
-      solverProfile,
-      ...Object.fromEntries(Object.entries(solverInputs).filter(([, rows]) => rows.length > 0)),
-    });
-    const execution = retainedSolverExecution(runtimeExecution);
+    const { physical, elements } = authorizedCaseElements(runtime, caseId);
+    const execution = solveAuthorizedCase(runtime, physical, elements, activeSetCase(activeSet, caseId));
 
     cases.push({
       caseId,
@@ -115,6 +79,57 @@ export function executeInputXmlAuthorizedRawCases({
   };
   draft.semanticHash = semanticHash(rawExecutionSemanticProjection(draft));
   return deepFreeze(draft);
+}
+
+/** Profile and capability custody, shared with the iteration trial solves (inputxml-linear-trial-solve.js). */
+export function authorizedExecutionRuntime(accepted, selectedCases) {
+  const frameProfile = inputXmlStiffnessFrameElementProfile();
+  const solverProfile = inputXmlStiffnessSolverProfile();
+  const preflight = accepted.stiffnessPreflight;
+  requireQualifiedProfileCustody(preflight, frameProfile, solverProfile);
+  const capabilityProfile = requireCurrentCapabilityCustody(preflight);
+  return {
+    accepted, frameProfile, solverProfile, preflight, capabilityProfile,
+    physicalCases: new Map((accepted.physicalPreparation?.physicalCases ?? []).map((row) => [row.caseId, row])),
+    selectedById: new Map((selectedCases ?? []).map((row) => [row.caseId, row])),
+  };
+}
+
+/** One authorized case's element authorities, with its identity and stiffness custody checked. */
+export function authorizedCaseElements(runtime, caseId) {
+  const { accepted, frameProfile, preflight, capabilityProfile } = runtime;
+  const physical = runtime.physicalCases.get(caseId) ?? null;
+  const selected = runtime.selectedById.get(caseId) ?? null;
+  if (physical === null || selected === null) {
+    throw executionError('INPUTXML_EXECUTION_CASE_AUTHORITY_MISSING',
+      `Authorized physical case ${caseId} is missing from retained preparation.`);
+  }
+  requireCaseIdentity(selected, physical);
+  const elements = compileInputXmlExecutionElementAuthorities(accepted.structuralPreparation, frameProfile, physical.loadCase, {
+    sourcePreparation: accepted.sourcePreparation,
+    bendFactorAuthority: preflight.bendFactorAuthority,
+    branchFactorAuthority: preflight.branchFactorAuthority,
+    capabilityProfile,
+  });
+  requireEffectiveStiffnessCustody(accepted, preflight, elements);
+  return { physical, elements };
+}
+
+/** Solve one case with its active-set solver inputs (activeSetSolverInputs). */
+export function solveAuthorizedCase(runtime, physical, elements, solverInputs) {
+  const runtimeExecution = compileSolverExecution({
+    compilation: runtime.accepted.structuralPreparation.compilation,
+    elementContributions: elements.elementContributions,
+    loadCase: physical.loadCase,
+    solverProfile: runtime.solverProfile,
+    ...Object.fromEntries(Object.entries(solverInputs).filter(([, rows]) => rows.length > 0)),
+  });
+  return retainedSolverExecution(runtimeExecution);
+}
+
+/** A case's solver inputs from an active-set record, normalized exactly as the executor normalizes them. */
+export function activeSetSolverInputs(record, caseId) {
+  return activeSetCase(requireActiveSetRecord(record), caseId);
 }
 
 export function rawExecutionSemanticProjection(record) {

@@ -1,5 +1,6 @@
 import { solveInputXmlLinearAnalysis } from '../core/linear-piping-analysis-consumer/inputxml-linear-governed-solve.js';
 import { executeInputXmlAuthorizedRawCases } from '../core/linear-piping-analysis-consumer/inputxml-linear-production-executor.js';
+import { createInputXmlTrialCaseSolver } from '../core/linear-piping-analysis-consumer/inputxml-linear-trial-solve.js';
 import { requireLinearPipingInputXmlPreFlight } from '../workspace/linear-piping-inputxml-prefea.js';
 import { solveWithLfeaUnilateralActiveSet } from './unilateral-active-set.js';
 
@@ -9,8 +10,12 @@ export const LFEA_NATIVE_EXECUTION_CURRENTNESS = Object.freeze({ NONE: 'NONE', C
  * Own current/stale application state separately from immutable solver evidence.
  *
  * One-way and gapped supports are solved by the LFEA_UNILATERAL_ACTIVE_SET_ITERATION
- * (src/lfea/unilateral-active-set.js), on by default; every iteration solve
- * still passes the full governed gateway. `unilateralActiveSet: false` keeps
+ * (src/lfea/unilateral-active-set.js), on by default. Its solves run on a
+ * trial solver per case (inputxml-linear-trial-solve.js), created through the
+ * full governed gateway; the final record is solved by the full gateway, so
+ * the published batch is what solving every iteration through it gave.
+ * `trialSolves: false` solves every iteration through the gateway instead
+ * (slower, same results). `unilateralActiveSet: false` keeps
  * the single linear solve with every support two-way and every gap closed.
  *
  * Support friction (LFEA_SUPPORT_FRICTION_COULOMB_ITERATION, support-friction.js)
@@ -22,6 +27,7 @@ export function createLfeaNativeExecutionAuthority(options = {}) {
   const executeAuthorizedCases = options.executeAuthorizedCases ?? executeInputXmlAuthorizedRawCases;
   if (typeof executeAuthorizedCases !== 'function') throw new TypeError('LFEA native execution requires an executor function.');
   const unilateralActiveSetEnabled = options.unilateralActiveSet !== false;
+  const trialSolvesEnabled = options.trialSolves !== false;
   const supportFrictionDefault = options.supportFriction;
   let state = emptyState();
 
@@ -39,8 +45,13 @@ export function createLfeaNativeExecutionAuthority(options = {}) {
         ? executeAuthorizedCases
         : (input) => executeAuthorizedCases({ ...input, unilateralActiveSet }),
     });
+    const trialCase = (caseId) => solveInputXmlLinearAnalysis(preFlight.preparation, preFlight.authorization, {
+      requestedCaseIds: [caseId],
+      executeAuthorizedCases: createInputXmlTrialCaseSolver,
+    });
     const execution = unilateralActiveSetEnabled
       ? solveWithLfeaUnilateralActiveSet(preFlight.preparation, requestedCaseIds, solve, {
+        trialCase: trialSolvesEnabled ? trialCase : undefined,
         sourceBundle: preFlight.diagnostics?.sourceBundle ?? null,
         // Unset (here and per run) is the labelled default, on.
         supportFriction: options.supportFriction ?? supportFrictionDefault,
