@@ -37,7 +37,7 @@ v0.1.0-alpha.1. Done:
 |---|---|---|---|
 | 0.1 | Restore B34-T14 refusal in result recovery: a code station at an unknown node must be refused (regression from AA3 `382fac12`) | S | `lfea-b3.4-recovery-check` passes |
 | 0.2 | **🔒 owner** Decide where the pressure-elongation term lives (frame element vs section/pressure authority); then fix `b3.1`, `b3.14` and the component-promotion guard | M | 3 checks pass |
-| 0.3 | Update the stale guards: `b3.6` import path; model-health source set; step-guidance state. Re-pin the friction execution hash after diff review. | S | 4 checks pass |
+| 0.3 | Update the stale guards: `b3.6` import path; model-health source set; step-guidance state. Re-pin the friction execution hash after diff review. **Friction hash re-pinned 2026-12-06** (diff reviewed: the absolute equilibrium floor; rows identical; `lfea-m047-stage2-friction` in CI). | S | 4 checks pass |
 | 0.4 | Remove `[SIMULATED] Load Mock Data` from the production UI (keep it for tests/dev only) | S | Not in the built bundle |
 | 0.5 | `npm audit fix` (fast-xml-parser); plan the xlsx replacement (SheetJS CDN build or exceljs) before any unwired XLSX code is wired in | S | `npm audit --omit=dev` shows no high severity in shipped code |
 | 0.6 | Accessibility: tab bar as a real `tablist` with `aria-selected`; label the 6 unlabelled inputs | S | axe check clean on all tabs |
@@ -63,7 +63,7 @@ v0.1.0-alpha.1. Done:
 | 2.2 | **🔒 owner** Bundle a sealed ASME B31.3 edition dataset and code profile (allowables, SIF/flexibility basis) with source custody | M | No JSON pasting needed |
 | 2.3 | B31.3 code check end to end: sustained, expansion range and occasional, with a code-point recovery UI | L | Code stress table for BM1 matches the CAESAR output report within tolerance |
 | 2.4 | Load-case combinations and envelopes per B31.3 (reusing `linear-piping-multicase-application`) | M | Expansion-range and envelope results shown |
-| 2.5 | **🔒 owner** Resolve the tee 20295 accuracy gap (1.3214 vs 1.323) | M | `m047-tee-rigid-thermal` passes without widening tolerance |
+| 2.5 | **🔒 owner** Resolve the tee 20295 accuracy gap (1.3214 vs 1.323). The check stays out of CI as this item's acceptance test (2026-12-06). | M | `m047-tee-rigid-thermal` passes without widening tolerance |
 | 2.6 | Strict profile coverage: real bends (not straight chords) and friction or unilateral handling, so fewer models need the approximation profile. One-way and gapped supports are solved since 2026-11-26, support friction since 2026-12-05 (`docs/NEXT-PHASES.md` P1.1) | L | BM1 runs under the strict profile |
 | 2.7 | Get the BM2/BM3 benchmark files and re-enable their 12 checks. The checks were removed as obsolete on 2026-12-06; restore them from `e8f2324` if the files arrive | S | 12 checks pass |
 

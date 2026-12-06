@@ -286,6 +286,8 @@
     "scripts/stagedjson-to-inputxml-argv-check.mjs",
     "scripts/stagedjson-to-inputxml-python-check.mjs",
     "scripts/stagedjson-to-inputxml-vendor-check.mjs",
-    "scripts/stagedjson-to-inputxml-worker-client-check.mjs"
+    "scripts/stagedjson-to-inputxml-worker-client-check.mjs",
+    "scripts/lfea-b3.23-reducer-condensation-check.mjs",
+    "scripts/lfea-m047-stage2-friction-check.mjs"
   ]
 }

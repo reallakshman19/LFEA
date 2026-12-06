@@ -20,7 +20,7 @@
   ],
   "cases": {
     "L14": {
-      "executionSemanticHash": "fnv1a64:b059962cf7b1b943",
+      "executionSemanticHash": "fnv1a64:daab95d5511ee73b",
       "recoveredEquilibriumStatus": "PASS",
       "rowCount": 144,
       "rows": [
@@ -1181,7 +1181,7 @@
       "stiffnessStateHash": "fnv1a64:b5e3c98b66c7fc05"
     },
     "L5": {
-      "executionSemanticHash": "fnv1a64:c3466e513bbcfae6",
+      "executionSemanticHash": "fnv1a64:a539129aa089fa64",
       "recoveredEquilibriumStatus": "PASS",
       "rowCount": 144,
       "rows": [
@@ -2342,7 +2342,7 @@
       "stiffnessStateHash": "fnv1a64:b5e3c98b66c7fc05"
     },
     "L6": {
-      "executionSemanticHash": "fnv1a64:e13b6558269f93f8",
+      "executionSemanticHash": "fnv1a64:958b69bff97bbedc",
       "recoveredEquilibriumStatus": "PASS",
       "rowCount": 144,
       "rows": [
@@ -3504,6 +3504,14 @@
     }
   },
   "purpose": "Frozen pre-migration non-friction result rows for the deterministic ACCDB-shaped friction fixture.",
-  "schema": "m047-friction-configuration-migration-baseline/v1"
+  "schema": "m047-friction-configuration-migration-baseline/v1",
+  "executionHashRepin": {
+    "date": "2026-12-06",
+    "previousExecutionSemanticHashes": {
+      "L5": "fnv1a64:c3466e513bbcfae6",
+      "L6": "fnv1a64:e13b6558269f93f8",
+      "L14": "fnv1a64:b059962cf7b1b943"
+    },
+    "reason": "The linear solver records an absolute force-equilibrium floor (diagnostics.forceEquilibrium.absoluteLimit 1 N and absoluteAccepted; equilibriumAbsoluteForceLimit in the solver profile, src/core/linear-fea-solver/qualification.js), added by AA3 PR #1516 (382fac12) after this baseline was captured. Row count, row values, row semantic hash and stiffness-state hash are unchanged in every case; only the execution and solver-profile hashes moved."
+  }
 }
-
