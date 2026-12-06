@@ -213,6 +213,8 @@ function publishCase(preFlight, row, authority) {
     interfaceSet: authority.interfaceSet,
     analysisResult: row.analysisResult,
     loadCase: row.loadCase,
+    // Support friction's reactions (case chain), added at their supports.
+    supportInputSlots: row.supportInputSlots,
   });
   const publication = createLinearPipingSupportActionsPublication({
     interfaceSet: authority.interfaceSet,

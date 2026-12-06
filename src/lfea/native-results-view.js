@@ -211,7 +211,7 @@ function supportBasisLabel(state, activeSet) {
     ? ` One-way supports lifted off by ${activeSet.sourceId} report zero (${liftedOff.join('; ')}).`
     : '';
   const friction = activeSet?.supportFriction?.enabled && activeSet.supportFriction.restraintCount > 0
-    ? ` Friction at sliding supports (${activeSet.supportFriction.sourceId}) is in the node reactions, not in Fa, Fl and Fv here.`
+    ? ` Friction at sliding supports (${activeSet.supportFriction.sourceId}) is included in Fa, Fl and Fv, as in the node reactions.`
     : '';
   return reviewer.startsWith('NOT ENGINEER-REVIEWED')
     ? `DERIVED from the model restraints used by the solve (up = opposite of gravity, global X/Y/Z axes).${liftNote}${friction} NOT ENGINEER-REVIEWED.`

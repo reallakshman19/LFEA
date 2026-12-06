@@ -21,6 +21,18 @@ export const SOLVER_REACTION_SIGN_CONVENTION = 'FORCE_ON_PIPE_FROM_INTERFACE';
 export const INTERFACE_RECOVERY_INPUT_KEYS = Object.freeze([
   'interfaceSet', 'analysisResult', 'loadCase',
 ]);
+/**
+ * Optional input `supportInputSlots`: [{ nodeId, dof }], the reaction slots
+ * that per-solve support inputs act on rather than model constraints (support
+ * friction across a support's sliding plane; src/core/linear-fea-solver/support-inputs.js).
+ * Each slot's reaction is added to the one interface at its node, so the
+ * interface reports the support's whole action, as the node reaction does.
+ * A slot the interface already maps is read once; a node with no interface
+ * is left out; two interfaces at one node are refused (the owner is unclear).
+ */
+export const INTERFACE_RECOVERY_SUPPORT_INPUT_KEY = 'supportInputSlots';
+export const SUPPORT_INPUT_REACTION_FORMULA = 'SUPPORT_INPUT_REACTIONS_ADDED_AT_INTERFACE_NODE';
+const SUPPORT_INPUT_DOFS = Object.freeze(['UX', 'UY', 'UZ']);
 export const INTERFACE_RECOVERY_KEYS = Object.freeze([
   'schema', 'interfaceSetSemanticHash', 'analysisResultSemanticHash', 'executionHash',
   'physicalLoadCaseHash', 'loadCaseId', 'units', 'results', 'status', 'semanticHash', 'evidenceHash',
@@ -37,17 +49,29 @@ export const INTERFACE_ENVELOPE_KEYS = Object.freeze([
 ]);
 
 export function recoverLinearPipingInterfaceLoads(input) {
-  exactKeys(input, INTERFACE_RECOVERY_INPUT_KEYS, 'interfaceRecoveryInput');
+  const withSupportInputs = Boolean(input) && Object.hasOwn(input, INTERFACE_RECOVERY_SUPPORT_INPUT_KEY);
+  exactKeys(
+    input,
+    withSupportInputs ? [...INTERFACE_RECOVERY_INPUT_KEYS, INTERFACE_RECOVERY_SUPPORT_INPUT_KEY] : INTERFACE_RECOVERY_INPUT_KEYS,
+    'interfaceRecoveryInput',
+  );
   const interfaceSet = requireLinearPipingInterfaceSet(input.interfaceSet);
   const analysisResult = validateLinearPipingAnalysisResult(input.analysisResult);
   const loadCase = requirePhysicalLoadCase(input.loadCase);
   requireCurrentParents(interfaceSet, analysisResult, loadCase);
 
-  const reactions = new Map(
-    analysisResult.execution.reactions.map((row) => [`${row.nodeId}:${row.dof}`, row.value]),
-  );
+  // Rows on one node and DOF add: a released constraint reports 0 there and a
+  // support input acting on the same DOF reports its force (support-inputs.js).
+  const reactions = new Map();
+  for (const row of analysisResult.execution.reactions) {
+    const key = `${row.nodeId}:${row.dof}`;
+    reactions.set(key, (reactions.get(key) ?? 0) + row.value);
+  }
+  const added = withSupportInputs
+    ? supportInputDofsByInterface(input.supportInputSlots, interfaceSet, reactions)
+    : new Map();
   const results = interfaceSet.interfaces
-    .map((definition) => recoverDefinition(definition, reactions))
+    .map((definition) => recoverDefinition(definition, reactions, added.get(definition.interfaceId) ?? []))
     .sort((left, right) => compareAscii(left.interfaceId, right.interfaceId));
   const draft = {
     schema: INTERFACE_RECOVERY_SCHEMA,
@@ -67,7 +91,7 @@ export function recoverLinearPipingInterfaceLoads(input) {
   return requireLinearPipingInterfaceRecovery(draft);
 }
 
-function recoverDefinition(definition, reactions) {
+function recoverDefinition(definition, reactions, supportInputDofs) {
   const values = Object.fromEntries(DOF_ORDER.map((dof) => [dof, 0]));
   const sourceReactionDofs = definition.dofMappings.map((mapping) => {
     const key = `${definition.nodeId}:${mapping.dof}`;
@@ -77,6 +101,11 @@ function recoverDefinition(definition, reactions) {
     values[mapping.dof] = reactions.get(key);
     return { dof: mapping.dof, value: reactions.get(key) };
   });
+  for (const dof of supportInputDofs) {
+    const value = reactions.get(`${definition.nodeId}:${dof}`);
+    values[dof] = value;
+    sourceReactionDofs.push({ dof, value });
+  }
 
   const signFactor = definition.reportingSignConvention === SOLVER_REACTION_SIGN_CONVENTION ? 1 : -1;
   const forceGlobal = vector(
@@ -115,11 +144,41 @@ function recoverDefinition(definition, reactions) {
       'GLOBAL_REACTION_COMPONENT_GROUPING_BY_DECLARED_INTERFACE',
       'ORTHONORMAL_GLOBAL_TO_LOCAL_PROJECTION',
       REFERENCE_TRANSFER_FORMULA,
+      ...(supportInputDofs.length > 0 ? [SUPPORT_INPUT_REACTION_FORMULA] : []),
     ]),
     semanticHash: '',
   };
   draft.semanticHash = semanticHash(interfaceResultProjection(draft));
   return deepFreeze(draft);
+}
+
+/** interfaceId -> the support-input DOFs it takes (see INTERFACE_RECOVERY_SUPPORT_INPUT_KEY). */
+function supportInputDofsByInterface(slots, interfaceSet, reactions) {
+  const byInterface = new Map();
+  for (const [index, slot] of requireArray(slots, 'interfaceRecoveryInput.supportInputSlots').entries()) {
+    const label = `interfaceRecoveryInput.supportInputSlots[${index}]`;
+    exactKeys(slot, ['nodeId', 'dof'], label);
+    const nodeId = nonEmptyString(slot.nodeId, `${label}.nodeId`);
+    if (!SUPPORT_INPUT_DOFS.includes(slot.dof)) {
+      failInterface(`${label}.dof must be UX, UY or UZ.`, 'PIPING_INTERFACE_SUPPORT_INPUT_INVALID');
+    }
+    if (!reactions.has(`${nodeId}:${slot.dof}`)) {
+      failInterface(`Execution does not contain reaction ${nodeId}:${slot.dof}.`, 'PIPING_INTERFACE_REACTION_MISSING');
+    }
+    const owners = interfaceSet.interfaces.filter((row) => row.nodeId === nodeId);
+    if (owners.length === 0) continue;
+    if (owners.length > 1) {
+      failInterface(`${label} is at node ${nodeId}, which has more than one interface.`, 'PIPING_INTERFACE_SUPPORT_INPUT_AMBIGUOUS');
+    }
+    const [owner] = owners;
+    if (owner.dofMappings.some((mapping) => mapping.dof === slot.dof)) continue;
+    const dofs = byInterface.get(owner.interfaceId) ?? new Set();
+    dofs.add(slot.dof);
+    byInterface.set(owner.interfaceId, dofs);
+  }
+  return new Map([...byInterface].map(([interfaceId, dofs]) => [
+    interfaceId, SUPPORT_INPUT_DOFS.filter((dof) => dofs.has(dof)),
+  ]));
 }
 
 export function createLinearPipingInterfaceEnvelope(input) {
