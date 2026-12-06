@@ -181,6 +181,7 @@
     "scripts/lfea-unilateral-active-set-check.mjs",
     "scripts/lfea-support-friction-check.mjs",
     "scripts/lfea-fast-iteration-check.mjs",
+    "scripts/lfea-friction-gap-recheck-check.mjs",
     "scripts/lfea-accdb-other-conditions-check.mjs",
     "scripts/lfea-preflight-phase1-indexed-model-check.mjs",
     "scripts/lfea-preflight-phase1-live-ui-check.mjs",

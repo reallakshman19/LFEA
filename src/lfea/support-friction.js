@@ -49,8 +49,8 @@ export { LFEA_SUPPORT_FRICTION_STIFFNESS } from './support-friction-secant.js';
  * Friction holds the pipe back, so it may not reach a gap it reached without
  * friction, and it can shift load off a one-way support. The iteration
  * therefore starts from the contact iteration's state with its gaps open
- * again, and applies the contact rules (contact-state.js) once friction has
- * nearly settled (residual within LFEA_SUPPORT_FRICTION_CONTACT_TOLERANCE of
+ * again, and applies the contact rules (contact-state.js) once friction is
+ * close (residual within LFEA_SUPPORT_FRICTION_CONTACT_TOLERANCE, 10%, of
  * the largest capacity): the most severe change, one at a time, carrying on
  * from that solve's movements. A case has converged only when a solve calls
  * for no contact change and its friction forces agree with the law. A contact
@@ -69,8 +69,16 @@ export const LFEA_SUPPORT_FRICTION_SETTING_DEFAULT = 'LFEA_SUPPORT_FRICTION_DEFA
 export const LFEA_SUPPORT_FRICTION_SETTING_EXPLICIT = 'LFEA_EXPLICIT_SUPPORT_FRICTION_SETTING';
 export const LFEA_SUPPORT_FRICTION_SOLVE_CAP = 60;
 export const LFEA_SUPPORT_FRICTION_RELATIVE_TOLERANCE = 1e-6;
-/** Contacts are rechecked once the friction residual is within this share of the largest capacity. */
-export const LFEA_SUPPORT_FRICTION_CONTACT_TOLERANCE = 1e-2;
+/**
+ * Contacts are rechecked once the friction residual is within this share of
+ * the largest capacity. It was 1% until 2026-12-06: on the large export's
+ * W+T2+P1 case the iteration reached 1% once, then a support beside gaps still
+ * open crept 0.014 mm a solve and the residual stayed near 13%, so the pipe
+ * ended 60 solves past three 3 mm gaps CAESAR closes. At 10% (or 5%) the gaps
+ * close and the case settles in 43 solves; the other cases give the same
+ * results (docs/PRACTICAL_ANALYSIS_POLICY.md, "Friction on operating cases").
+ */
+export const LFEA_SUPPORT_FRICTION_CONTACT_TOLERANCE = 0.1;
 export const LFEA_SUPPORT_FRICTION_STATUS = Object.freeze({
   CONVERGED: 'CONVERGED',
   NOT_CONVERGED_SOLVE_CAP: 'NOT_CONVERGED_SOLVE_CAP',
@@ -117,9 +125,10 @@ export function iterateLfeaSupportFriction({ friction, constraints, contact, sol
     solved = { inputs, readings, contactState };
     const largest = Math.max(...readings.map((reading) => reading.capacityN), Number.MIN_VALUE);
     const residual = Math.max(0, ...readings.map((reading) => norm(subtract(reading.carried, law(reading.slide, reading.capacityN)))));
-    // Contacts are checked only once friction has nearly settled: checked on
-    // an unsettled solve, a gap beside a sliding support flips from one stop
-    // to the other.
+    // Contacts are checked only once friction is within 10%: checked on a
+    // far-off solve, a gap beside a sliding support flips from one stop to
+    // the other; checked only near 1%, gaps the pipe has passed can stay
+    // open while a support beside them creeps.
     const nextContact = residual <= LFEA_SUPPORT_FRICTION_CONTACT_TOLERANCE * largest ? contact.next(contactState, row.execution) : null;
     if (nextContact === null && residual <= LFEA_SUPPORT_FRICTION_RELATIVE_TOLERANCE * largest) {
       return result(LFEA_SUPPORT_FRICTION_STATUS.CONVERGED, solveCount, solved);
