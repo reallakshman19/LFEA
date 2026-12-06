@@ -58,13 +58,11 @@ npm run build      # boundary check + production build -> dist-lfea/
 npm run preview
 ```
 
-On the owner's Windows machine, Python-backed checks need this environment
-in the same shell:
-
-```powershell
-$env:PATH = "C:\Users\reall\tools\py3shim;C:\Users\reall\tools\python;" + $env:PATH
-$env:PYTHONHOME = 'C:\Users\reall\tools\python'
-```
+On the owner's Windows machine the Python-backed checks run with the system
+Python (3.14, on PATH as of 2026-12-06). Don't set `PYTHONHOME`: the old
+`C:\Users\reall\tools\python` shim is gone, and pointing `PYTHONHOME` at it
+makes `stagedjson-to-inputxml-python-check` fail with "No module named
+'encodings'".
 
 `.claude/launch.json` is gitignored. It defines `lfea-dev` (port 5188) and
 `lfea-preview` (vite preview, port 5189) for the in-app browser.
@@ -89,7 +87,7 @@ npx eslint .
 ```powershell
 $env:PLAYWRIGHT_BROWSER_CHANNEL='msedge'; $env:PLAYWRIGHT_SERVER_PORT='5199'; node scripts/run-playwright.mjs e2e/lfea-standalone.spec.js
 ```
-3 tests, about 4.5 minutes. Includes the BM4_L real-model journey. If the
+3 tests, about 2 minutes (4.5 before 2026-12-06). Includes the BM4_L real-model journey. If the
 port is taken (on the owner's machine another project's Vite server often
 holds 5199), use any free port, e.g. 5201. Don't stop the other server.
 
@@ -245,13 +243,13 @@ Main comparison scripts:
 - `lfea-weldolet-caesar-backcalc-check.mjs`
 - `lfea-caesar-thermal-strain-backcalc-check.mjs`
 - `lfea-accdb-source-import-check.mjs`
-- `lfea-accdb-sys-rdg-006-check.mjs`: **local only, not in CI** (about 4
-  minutes). A large third-party CAESAR export, kept out of git as client
+- `lfea-accdb-sys-rdg-006-check.mjs`: **local only, not in CI** (about 6
+  minutes since 2026-12-06; it was 24). A large third-party CAESAR export, kept out of git as client
   data; it skips where the file is absent. Run it after changing the ACCDB
   adapter, the tee stage or the thermal default. Its three labelled defaults
   are held in CI on BM4_L by `lfea-cnode-tee-thermal-defaults-check.mjs`.
 - `lfea-accdb-sys-rdg-006-nodewise.mjs`: **local only, not in CI** (about 7
-  minutes). The same file, compared with CAESAR node by node: support loads
+  minutes since 2026-12-06; it was 80). The same file, compared with CAESAR node by node: support loads
   and displacements, IXP-WP against CASE 12 and IXP-WPT against CASE 10 (the
   model's friction-free pair). Its pass marks are only raised.
 

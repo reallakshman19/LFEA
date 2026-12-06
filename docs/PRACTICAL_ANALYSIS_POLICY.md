@@ -703,6 +703,8 @@ every published number, record and hash is what it was, and
 | BM4 SUS + OPE with friction (5 contact + 57 friction solves) | 105 s* | 14 s | same batch hash (`3fbc5ccc…`) |
 | BM4_L SUS + OPE with friction (60 friction solves) | 71 s* | 11 s | same batch hash (`0bd741e9…`) |
 | Large export OPE with friction (11 contact + 53 friction solves) | about 33 min (308 s*) | 86 s | same batch hash (`60a47fac…`) |
+| `lfea-accdb-sys-rdg-006-nodewise.mjs` (seven pairs) | about 80 min | 6.5 min | every count equals its pass mark |
+| `lfea-accdb-sys-rdg-006-check.mjs` | about 24 min | 5.7 min | same numbers (vertical load −0.29%) |
 
 \* With the new Cholesky, every solve governed (`trialSolves: false`).
 
