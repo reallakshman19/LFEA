@@ -63,9 +63,11 @@ export const PASS_MARKS = Object.freeze({
   // Set 2026-12-05 with support friction (step 2 of docs/NEXT-5-STEPS.md).
   'IXP-WP friction': Object.freeze({ reactionsInside: 286, displacementsInside: 1478 }),
   'IXP-WPT friction': Object.freeze({ reactionsInside: 247, displacementsInside: 1375 }),
-  // Set 2026-12-05 with the other conditions (step 4). IXP-WPT2's friction
-  // stops at the 60-solve cap (NOT_CONVERGED_SOLVE_CAP); open.
-  'IXP-WPT2 friction': Object.freeze({ reactionsInside: 204, displacementsInside: 1030 }),
+  // Set 2026-12-05 with the other conditions (step 4). IXP-WPT2 raised
+  // 2026-12-06 (was 204 / 1030, stopped at the 60-solve cap): contacts are
+  // rechecked once friction is within 10%, and it settles in 43 solves (step 2
+  // of docs/NEXT-5-STEPS-2026-12-06.md).
+  'IXP-WPT2 friction': Object.freeze({ reactionsInside: 237, displacementsInside: 1349 }),
   'IXP-WPT3 friction': Object.freeze({ reactionsInside: 249, displacementsInside: 1147 }),
   'IXP-HYD friction': Object.freeze({ reactionsInside: 286, displacementsInside: 1478 }),
 });

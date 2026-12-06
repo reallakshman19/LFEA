@@ -76,7 +76,7 @@ fail in CI.
 ```powershell
 node scripts/run-ci-checks.mjs
 ```
-283 checks in `scripts/ci-checks.json` (282 run here; the browser check runs
+284 checks in `scripts/ci-checks.json` (283 run here; the browser check runs
 with Playwright); locally it takes over 10 minutes, so run it in the
 background.
 
@@ -120,7 +120,7 @@ CI (`.github/workflows/ci.yml`) runs lint, `check:ci`, build plus
 | `src/workspace/` | Inherited LFEA pipeline UI: source workflow, pre-flight, diagnostics, model review, SVG, workbench, ACCDB intake, defaults (`lfea-thermal-default.js`, `lfea-hanger-design.js`, `lfea-default-case-selection.js`, `lfea-geometry-allowance.js`) |
 | `src/core/linear-fea-*` | The FEA engine: material, section, frame element, piping components (bend/reducer/tee/valve), model compiler, load case, solver, result recovery, B31 code engine, B31J factor calculator |
 | `src/core/geometry`, `piping-topology`, `shared-*`, `support-restraints` | Common geometry, InputXML/ACCDB adapters, topology, shared piping model, canonical JSON and semantic hashing |
-| `scripts/` | About 460 check scripts. `scripts/ci-checks.json` lists the 283 that CI runs. |
+| `scripts/` | About 460 check scripts. `scripts/ci-checks.json` lists the 284 that CI runs. |
 | `benchmarks/LFEA/` | `BM1/`, `BM4/` (`InputXML_BM4.xml`, `Output_BM4.xml`), `BM4/BM4_L/BM4_L.ACCDB`, `CAESAR_ACCDB/` profiles, `B31J/`, `B31_APPENDIX_D/`, `SPRING_DRAFT/` |
 | `e2e/` | Playwright specs. Only `lfea-standalone.spec.js` runs in CI; it **imports** `lfea-standalone-real-model.spec.js`. |
 | `docs/` | `ROADMAP.md`, `NEXT-PHASES.md`, `PRACTICAL_ANALYSIS_POLICY.md`, `AUDIT.md`, `DRIFT_REVIEW.md`, `UNWIRED_MODULES.md` |
@@ -289,6 +289,7 @@ Main comparison scripts:
 
 | PR | What |
 |---|---|
+| #37 | Friction on operating cases (new step 2): contacts rechecked once friction is within 10% (was 1%), so the large export's T2 case settles (237/288, was 204 at the cap); the remaining gap is CAESAR's own friction tolerance (87–115% of μN); `lfea-friction-gap-recheck-check.mjs` |
 | #36 | Obsolete checks removed: the 12 BM2/BM3 checks and their 13 helpers, `lfea-piping-phase-findings-check`, `lfea-bm4l-built-asset-check` and `scripts/retired/`, none in CI and none could pass here; restore any from `e8f2324` |
 | #35 | Fast iterations (new step 1): sparse Cholesky without its O(n²) probes, and trial solves for the contact and friction iterations; every result bitwise unchanged; the large export's OPE case with friction 86 s (was about 33 minutes); `lfea-fast-iteration-check.mjs` |
 | #34 | T2, T3 and hydrotest cases (step 4): W+T2+P1, W+T3+P1, WW+HP, each temperature at its own coefficient, hydrotest water without insulation; `lfea-accdb-other-conditions-check.mjs` (see the 2026-12-06 report) |
@@ -411,6 +412,15 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   keys its cache on the stiffness state and which DOFs are free, not on support
   spring stiffnesses. Never pass one cache across solves whose support springs
   differ (the friction iteration's do). Each solve today makes its own.
+- **CAESAR's friction forces are not exactly μN.** Its friction iteration
+  stops on a 15% change in normal force, so at sliding supports its lateral
+  force is 87–115% of 0.3 × its own vertical load. LFEA's is μN. Don't tune
+  the law to match: an operating case with friction can't reach the
+  friction-free pair's count (`docs/PRACTICAL_ANALYSIS_POLICY.md`, "Friction on
+  operating cases").
+- **Friction rechecks contacts at 10%.** `LFEA_SUPPORT_FRICTION_CONTACT_TOLERANCE`
+  (sealed as `contactTolerance`). At 1% a creeping support kept the residual
+  above it, and gaps the pipe had passed stayed open.
 - **Comparing iteration speed-ups.** `createLfeaNativeExecutionAuthority({ trialSolves: false })`
   solves every iteration through the governed gateway: slower, same batch.
 - **Allowables.** BM1 and BM4 leave `ALLOWABLESTRESS` at CAESAR's

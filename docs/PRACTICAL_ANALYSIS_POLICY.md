@@ -56,7 +56,7 @@ instead:
 | An ACCDB anchor with a connected node (CAESAR `CNODE`, used to tie a nozzle to a vessel model or one pipe to another) stopped the model (`ACCDB_RESTRAINT_CONNECTED_NODE_NOT_SUPPORTED`) | Since 2026-12-03 (`src/core/geometry/adapters/accdb-connected-anchors.js`). A rigid anchor (no stiffness) between two element-end nodes within 0.1 mm of each other is a rigid joint, so the two nodes are joined as one, numbered as the anchor's node (where CAESAR reports the anchor), on every element, SIF and restraint row. The anchor row is dropped: its force is internal to the joint, though CAESAR still lists it among restraint loads. The geometry adapter and the model-health source read the same joined tables. A guide or stop with a CNODE, an anchor with a stiffness, or two nodes apart still stop. | Pre-flight `ACCDB_CONNECTED_ANCHOR_JOINED` (CONDITIONAL), `labelledDefault: LFEA_CONNECTED_ANCHOR_AS_RIGID_JOINT`, `NOT ENGINEER-REVIEWED (anchor to a connected node at the same point, joined as one node)`, naming each pair ("70 to 71") |
 | An element with a welding tee at each end (two tees back to back on a header) stopped the tee stage (`BRANCH_ELEMENT_MULTIPLE_JUNCTIONS`): the stage builds one set of B31J end springs and rigid offsets per element, in one local frame, and the two tees need not share a plane | Since 2026-12-03 (`src/core/geometry/adapters/tee-at-both-ends.js`, `inputxml-production-branch-modifiers.js`). The first tee in ASCII node order keeps its B31J flexibility on the element; at the other tee the element joins rigidly (slightly stiffer there than CAESAR). That tee's other two legs keep theirs, and both ends are still checked with B31J tee SIFs. The stage records each rigid join, and the import finding names the same elements and ends. | Pre-flight `TEE_FLEXIBILITY_AT_ONE_END_ONLY` (CONDITIONAL), `labelledDefault: LFEA_TEE_FLEXIBILITY_FIRST_END_ONLY`, `NOT ENGINEER-REVIEWED (tee flexibility at one end of an element that has a welding tee at each end)`, naming each element ("1030-1050") |
 | Pressure elongation and bend opening were always applied (`pressureAxialThrust`, `pressureBourdon` hard-coded on in the production profile). CAESAR applies them only when the job's Bourdon setting says so, and its installation default is NONE; neither InputXML nor an ACCDB export records the setting | A per-model setting since 2026-12-04 (`src/workspace/lfea-bourdon-setting.js`): NONE (pressure stress only), TRANSLATION (pressure elongation, no bend opening) or TRANSLATION_AND_ROTATION (both). The default, when the user has not chosen, is TRANSLATION_AND_ROTATION, as before (`sourceId: LFEA_BOURDON_SETTING_DEFAULT`, reviewer `NOT ENGINEER-REVIEWED (LFEA Bourdon setting)`), so no existing result moves: BM4_L's execution hashes are unchanged. The Model tab sets it per model (kept by the file's SHA-256) and re-runs the pre-flight. The setting is sealed twice: in each pressure load's authorized effects and in the production capability profile (`productionCapabilityProfileFor`), whose hash the executor, recovery and publication case chains read back, so a run always uses the setting its pre-flight was prepared with. The B31 pressure stress is a code stress and stays on in all three. TRANSLATION is approximate at bends: the bend's MEC-21 pressure free state (`bourdon-expansion-augmentation.js`, the opening and the arc's own elongation together) is off, and only the frame elements' axial elongation remains. CI (`lfea-bourdon-setting-check`): on BM4_L, NONE makes IXP-WP equal IXP-W exactly, and the three settings give three run identities. | Pre-flight finding `LFEA_BOURDON_SETTING_DEFAULT` (ADVISORY, only on a model with pressure, only when defaulted): "Bourdon setting not in the file … CAESAR's own default is NONE. Choose the job's setting on the Model tab." Source facts, "Bourdon": the setting and whether it is the default; the Model-tab control shows the same label. |
-| Support friction (CAESAR `FRIC_COEF`) was not applied (`GENERIC_APPROX_FRICTION_IGNORED`): supports slid freely, so BM4's sustained pipe slid where CAESAR CASE 17 holds it | Solved since 2026-12-04, on by default in every weight case (W, W+P, W+P+T; owner decision D1), `sourceId: LFEA_SUPPORT_FRICTION_COULOMB_ITERATION`, reviewer `NOT ENGINEER-REVIEWED (LFEA support friction)` (`src/lfea/support-friction.js`). A rigid translation restraint with μ > 0 slides in the translations its node leaves free, under CAESAR's friction law: F = −k_f·u while k_f\|u\| ≤ μN (stick), F = −μN·u/\|u\| beyond (slip), with k_f CAESAR's default friction stiffness, 1,000,000 lb/in. N is the restraint's own normal force (one-way or a closed gap: only the push). A secant iteration on that law (2026-12-05; it replaced Newton's method, which did not settle on a large model): each solve takes every support as a spring through zero of the law's stiffness at its last movement, min(k_f, μN/\|u\|), which with N fixed never raises the energy; Anderson's acceleration, weighted by those stiffnesses, combines the last four solves; to 1e-6 of the largest capacity, at most 60 solves per case. Friction can hold the pipe back from a gap, so friction starts from the contact state with its gaps open again and re-applies the contact rules once friction has nearly settled (1e-2), one change at a time. The solver takes each solve's friction as support springs (`src/core/linear-fea-solver/support-inputs.js`, which also takes support forces), refused on a held DOF, reported as one reaction row per node and DOF. It never blocks: at the cap, on a contact cycle or a failed solve the last solved state is published with a status. Sealed in the active-set record (schema `lfea-unilateral-active-set/v3`, block `lfea-support-friction/v1`: enabled, settingSourceId, cap, tolerances, per case its springs and friction summary). A coefficient on an anchor, spring, skewed or connected restraint is not applied and named. The Model tab switches friction off per model (`src/workspace/lfea-support-friction-setting.js`, default `LFEA_SUPPORT_FRICTION_DEFAULT_ON`, explicit `LFEA_EXPLICIT_SUPPORT_FRICTION_SETTING`); a run made with the other setting turns STALE. The hanger design's restrained-weight pass stays frictionless. CI: `lfea-support-friction-check` (closed-form stick and slip, sealing, solver refusals, never blocking, label, setting) and the BM4 CASE 17 / CASE 2 comparison in `lfea-bm4-cii-output-comparison-check`. | Results basis, "Support friction basis": "Support friction at 26 support restraint(s), on by default (LFEA_SUPPORT_FRICTION_DEFAULT_ON), solved per weight case (…): IXP-WP: 7 stick, 17 slip, 9 solve(s), CONVERGED; …". Switched off: "Support friction switched off (…): N friction coefficient(s) not applied, those supports slide freely." Source facts and the Model-tab control, "Support friction": the setting and whether it is the default. |
+| Support friction (CAESAR `FRIC_COEF`) was not applied (`GENERIC_APPROX_FRICTION_IGNORED`): supports slid freely, so BM4's sustained pipe slid where CAESAR CASE 17 holds it | Solved since 2026-12-04, on by default in every weight case (W, W+P, W+P+T; owner decision D1), `sourceId: LFEA_SUPPORT_FRICTION_COULOMB_ITERATION`, reviewer `NOT ENGINEER-REVIEWED (LFEA support friction)` (`src/lfea/support-friction.js`). A rigid translation restraint with μ > 0 slides in the translations its node leaves free, under CAESAR's friction law: F = −k_f·u while k_f\|u\| ≤ μN (stick), F = −μN·u/\|u\| beyond (slip), with k_f CAESAR's default friction stiffness, 1,000,000 lb/in. N is the restraint's own normal force (one-way or a closed gap: only the push). A secant iteration on that law (2026-12-05; it replaced Newton's method, which did not settle on a large model): each solve takes every support as a spring through zero of the law's stiffness at its last movement, min(k_f, μN/\|u\|), which with N fixed never raises the energy; Anderson's acceleration, weighted by those stiffnesses, combines the last four solves; to 1e-6 of the largest capacity, at most 60 solves per case. Friction can hold the pipe back from a gap, so friction starts from the contact state with its gaps open again and re-applies the contact rules once friction is within 10% (`LFEA_SUPPORT_FRICTION_CONTACT_TOLERANCE`; 1% until 2026-12-06, when that left T2 on the large export past three gaps, section "Friction on operating cases"), one change at a time. The solver takes each solve's friction as support springs (`src/core/linear-fea-solver/support-inputs.js`, which also takes support forces), refused on a held DOF, reported as one reaction row per node and DOF. It never blocks: at the cap, on a contact cycle or a failed solve the last solved state is published with a status. Sealed in the active-set record (schema `lfea-unilateral-active-set/v3`, block `lfea-support-friction/v1`: enabled, settingSourceId, cap, tolerances, per case its springs and friction summary). A coefficient on an anchor, spring, skewed or connected restraint is not applied and named. The Model tab switches friction off per model (`src/workspace/lfea-support-friction-setting.js`, default `LFEA_SUPPORT_FRICTION_DEFAULT_ON`, explicit `LFEA_EXPLICIT_SUPPORT_FRICTION_SETTING`); a run made with the other setting turns STALE. The hanger design's restrained-weight pass stays frictionless. CI: `lfea-support-friction-check` (closed-form stick and slip, sealing, solver refusals, never blocking, label, setting) and the BM4 CASE 17 / CASE 2 comparison in `lfea-bm4-cii-output-comparison-check`. | Results basis, "Support friction basis": "Support friction at 26 support restraint(s), on by default (LFEA_SUPPORT_FRICTION_DEFAULT_ON), solved per weight case (…): IXP-WP: 7 stick, 17 slip, 9 solve(s), CONVERGED; …". Switched off: "Support friction switched off (…): N friction coefficient(s) not applied, those supports slide freely." Source facts and the Model-tab control, "Support friction": the setting and whether it is the default. |
 | ACCDB T2, T3 and the hydrotest were read but no case used them (`ACCDB_EXTRA_OPERATING_CONDITIONS_NOT_ANALYSED`): only W, W+P1 and W+P1+T1 ran | Built since 2026-12-05 (step 4 of `docs/NEXT-5-STEPS.md`) as CAESAR builds them, W+T2+P1, W+T3+P1 and WW+HP: IXP-WPT2, IXP-WPT3 (IXP-WT2, IXP-WT3 without pressure) and IXP-HYD (`inputxml-linear-other-temperature-cases.js`, `inputxml-linear-hydrotest-case.js`). Each is built only where every element has the value; otherwise its ledger rows are blocked and say why (`THERMAL_CASE_NOT_BUILT_INCOMPLETE_COVERAGE`, `HYDROTEST_CASE_NOT_BUILT_INCOMPLETE_COVERAGE`). The Model tab offers them under "Other conditions", not selected by default (W, W+P1, W+P1+T1 stay the default). Support friction applies to them, as to every weight case. **Own coefficient (owner decision, 2026-12-05):** each T2/T3 temperature load carries the mean expansion coefficient at its own temperature (`meanExpansionCoefficient`, sealed in the load's hash), so an element strains as CAESAR's would at T2 or T3, not with the coefficient its material was evaluated at (T1). T1 loads do not carry it, and their hashes are unchanged. A T3 below installation is a cold case (negative ΔT). The default coefficient curve (row "Thermal strain") is back-calculated at 82, 120 and 325 °C, so T2/T3 outside that range are extrapolations. **Hydrotest:** water at 1000 kg/m³ (`LFEA_HYDROTEST_WATER_DEFAULT`, reviewer `NOT ENGINEER-REVIEWED (LFEA hydrotest: water at 1000 kg/m3, no insulation)`; neither export stores CAESAR's hydrotest specific gravity). The weight is pipe and water **without insulation**, as CAESAR's WW: rigids drop their insulation share and their fluid for water, reducers weigh themselves with water and no insulation. On BM4_L the supports then carry CAESAR CASE 1's total to 0.004% (96,298 N vs 96,302 N); with the insulation they carried 112,192 N. The hydrotest pressure acts with the model's Bourdon setting, at ambient temperature. **Not added to these cases:** specified displacements (CAESAR pairs D2/D3 with T2/T3, which are not read, so with displacements in the model no T2/T3 case is built: `OTHER_TEMPERATURE_CASE_NOT_BUILT_SPECIFIED_DISPLACEMENTS`) and spring-hanger preloads. Constant-effort hanger loads ride with the weight, as in every weight case. Bend pressure stiffening, where authorized, uses P1 in every case, the hydrotest included. **B31.3:** the expansion check runs for every operating case present (WPT, WPT2, WPT3 minus WP), and the Code tab names the governing range. The hydrotest gets no code check. CI (`lfea-accdb-other-conditions-check`, OTHER-01 to 06, BM4_L):<ul><li>T2 = T1 gives W+P1+T2 equal to W+P1+T1 to 1e-9;</li><li>the coefficient is sealed;</li><li>the hydrotest against CASE 1 has 85/90 support values and 319/330 displacements inside, with friction on.</li></ul>BM4_L's CASE 1 carries friction (36/90 without it); its CASE 2, W, does not (90/90 without). Large export: section "Node by node". | Case labels "W+P1+T2", "W+P1+T3", "WW+HP"; Results "Operating at T2 (weight + pressure + T2)", "Hydrotest (water-filled weight + hydrotest pressure)"; the hydrotest case's description names `LFEA_HYDROTEST_WATER_DEFAULT`, its reviewer, "without insulation" and "spring-hanger preloads are not added"; ledger rows `IXLOAD:THERMAL-T2:…`, `IXLOAD:THERMAL-T3:…` (with the coefficient) and `IXLOAD:HYDROTEST:…` (limitation `LFEA_HYDROTEST_WATER_DEFAULT`). |
 
 Every assumed value stays in the sealed records (authority IDs, source IDs,
@@ -591,17 +591,18 @@ the model was run; inside as in "Node by node" below):
 | Support values inside | **286 / 288** | **247 / 288** |
 | Displacements inside | **1478 / 1515** | **1375 / 1515** |
 | Lift-off at +Y supports | identical to CAESAR (2030, 4470) | identical to CAESAR (4 supports) |
-| Friction solves (stick / slip) | 3 (93 / 0) | 53 (10 / 81) |
+| Friction solves (stick / slip) | 3 (93 / 0) | 36 (10 / 81); 53 before the 10% recheck |
 | Friction-free pair (CASE 12 / 10, friction off) | 288 / 1410 | 276 / 1192 |
 
 Step 2 asked for the friction cases to reach the friction-free counts of the
 2026-12-04 report (274 and 260 support values, before the Bourdon setting).
-SUS does. OPE is 13 short, and that is open. Its differences are friction
+SUS does. OPE is 13 short. Its differences are friction
 loads at supports with lateral gaps (1930 UX: LFEA −503 N, CAESAR −171 N;
 4250 UZ: 461 N against 244 N) and one run, 4449 to 4570, that sits 2.9 mm
 off CAESAR in Z (4530: LFEA 0.0 mm, CAESAR −2.9 mm), with vertical loads
-5–10% off at its supports. Not explained yet; as at BM4's 20030, friction
-may hold that run in more than one place. Newton's method gave 231 / 1047.
+5–10% off at its supports. Newton's method gave 231 / 1047. Explained
+2026-12-06: CAESAR's friction forces are 87–115% of μN, not μN (section
+"Friction on operating cases").
 
 **Code stresses** (`scripts/lfea-b31-sustained-caesar-comparison.mjs`):
 
@@ -708,6 +709,95 @@ every published number, record and hash is what it was, and
 
 \* With the new Cholesky, every solve governed (`trialSolves: false`).
 
+## Friction on operating cases (2026-12-06)
+
+Step 2 of `docs/NEXT-5-STEPS-2026-12-06.md`. The large export's operating
+cases with friction against CAESAR's (`scripts/lfea-accdb-sys-rdg-006-nodewise.mjs`,
+local only; Bourdon NONE; inside as in "Node by node"):
+
+| Large export, friction on | Before | Now | Bar |
+|---|---|---|---|
+| IXP-WPT vs CASE 2 (T1 70 °C) | 247 / 1375, 53 solves | 247 / 1375, 36 solves | 260 |
+| IXP-WPT2 vs CASE 4 (T2 85 °C) | 204 / 1030, stopped at the 60-solve cap | **237 / 1349, settles in 43** | 276 |
+| IXP-WPT3 vs CASE 6 (T3 −2 °C) | 249 / 1147, 48 solves | 249 / 1147, 48 solves | 276 |
+| IXP-WP vs CASE 8, IXP-HYD vs CASE 1 | 286 / 1478, 3 solves | unchanged | — |
+
+Each cell: support values inside of 288 / displacements inside of 1515.
+
+**What stopped T2.** The iteration rechecked contacts only once the friction
+residual was within 1% of the largest capacity. T2 reached 1% once, at solve
+19, and closed one gap (1810 X). Then support 7720 (capacity 1258 N) crept
+0.014 mm a solve, Anderson's acceleration overshot it and started again, and
+the residual cycled near 13% for the remaining 41 solves. Contacts were never
+rechecked, so the pipe ended past three 3 mm gaps CAESAR closes (2050 at
+−4.8 mm, 2990 at +4.25 mm, 4250 at −7.36 mm), and the gapped X support at 8100
+carried 1.1 kN where CAESAR has 9.2 kN. A 200-solve cap did not help (207
+support values).
+
+**The fix.** Contacts are now rechecked once the residual is within 10%
+(`LFEA_SUPPORT_FRICTION_CONTACT_TOLERANCE`, sealed in the record as
+`contactTolerance`; the record stays `lfea-support-friction/v1`). T2 then
+closes eight gaps and settles in 43 solves, and 8100 holds the pipe at its
+3 mm gap with 9.0 kN (CAESAR 9.2 kN). The law, the convergence tolerance
+(1e-6) and the cap are unchanged, so a settled case is held to the same
+answer. The 1% was there because a gap checked on a far-off solve can flip
+from one stop to the other; at 10% no case here or in CI cycles. Variants
+tried on the same model:
+
+| Variant | T2 | T2 solves | T1, T3 |
+|---|---|---|---|
+| Recheck at 1% (before) | 204 / 1030 | 60, cap | 247, 249 |
+| 1%, cap 200 | 207 / 1033 | 200, cap | — |
+| 1%, acceleration restarted after 5 stalled solves | 237 / 1349 | 60, cap | 247, 249 |
+| 1%, restarted after 8 | 229 / 1343 | 60, cap | — |
+| Recheck at 5% | 237 / 1349 | 54 | — |
+| **Recheck at 10%** | **237 / 1349** | **43** | **247 (36 solves), 249** |
+| 10%, acceleration restarted after 5 | 237 / 1349 | 40 | — |
+| 10%, friction started from the friction-free contact state | 239 / 1368 | 54 | 253; T3 stops at the cap |
+
+10% alone gives the answer every settling variant gives, with the fewest
+changes. Starting from the friction-free contact state raised T1 to 253,
+but T3 then did not settle, and on BM4 the same start keeps 20030 closed
+(27/30 against 29/30, section "Support friction"); the start stays the
+contact state with its gaps open. On BM4 and BM1 every count is unchanged;
+BM4's CASE 2 settles in 27 solves (was 38). CI:
+`scripts/lfea-friction-gap-recheck-check.mjs` (a stand-in structure that
+stops at the cap past its gap when rechecked only at 1%, and settles held at
+the gap at 10%; BM1 seals the tolerance).
+
+**What is left: CAESAR's friction is not exactly μN.** At its +Y-only
+supports, CAESAR's lateral force over 0.3 × its own vertical load is:
+
+| CAESAR case | Sliding (ratio > 0.8) | Ratio, min / median / max | More than 5% off μN |
+|---|---|---|---|
+| CASE 2 (T1) | 48 | 0.879 / 0.986 / 1.132 | 18 |
+| CASE 4 (T2) | 47 | 0.884 / 1.002 / 1.147 | 20 |
+| CASE 6 (T3) | 50 | 0.873 / 0.985 / 1.145 | 27 |
+| CASE 8 (SUS) | 0 (all stick) | — | — |
+
+The N that would give μN matches no other case's vertical load either. That
+is what a friction iteration stopped on the change in normal force does:
+CAESAR's configuration defaults stop it when the normal forces change by less
+than 15% between iterations (friction normal-force variation 0.15). LFEA
+carries μN at every sliding support to 1e-6 of the largest capacity. So
+wherever CAESAR's force is off μN by more than 5%, that support's lateral
+values miss whatever LFEA does (two values at each of 18, 20 and 27 supports,
+less those under the small-load floor), and the loads they push follow. SUS
+matches (286/288) because nothing slides. The CASE 2 run 2050–2110 (and
+4490–4550) sits 2.8 mm off CAESAR in Z for this reason: CAESAR's 2070 carries
+110% of μN and its 2110 92%, and the difference pushes the run −Z.
+
+| Bar not reached | Short by | Cause |
+|---|---|---|
+| CASE 2 ≥ 260 | 13 | CAESAR's friction forces 88–113% of μN, 18 sliding supports more than 5% off; the runs and vertical loads they move |
+| CASE 4 ≥ 276 | 39 | The same: 88–115% of μN, 20 supports more than 5% off |
+| CASE 6 ≥ 276 | 27 | The same: 87–115% of μN, 27 supports more than 5% off |
+
+Matching these would mean copying CAESAR's iteration path (its starting
+state, its order and its 15% stop), not its law. Not done: the law is
+CAESAR's, LFEA's answer is the converged one, and the friction-free pairs
+(276 and 288) show the rest of the model agrees.
+
 ## ACCDB models other than BM4_L (2026-12-03)
 
 Until now the ACCDB adapter read BM4_L-shaped models only. Other models
@@ -798,11 +888,12 @@ largest support load / 1% of the largest translation.
 IXP-HYD with CASE 1 (HYD), IXP-WPT2 with CASE 4 (W+T2+P1) and IXP-WPT3 with
 CASE 6 (W+T3+P1), all with friction, as CAESAR ran them. Hydrotest: 286/288
 support values and 1478/1515 displacements inside, vertical total within 0.3%.
-T3: 249/288 and 1147/1515. T2: 204/288 and 1030/1515, its friction stopping at
-the 60-solve cap; the largest miss is the gapped X support at 8100 (CAESAR
-9.2 kN, LFEA 1.1 kN). Friction-free, T2 and T3 match far worse (110 and 114
-support values), so CAESAR's CASE 4 and 6 carry friction and the gap is in the
-friction solution. Open (`docs/NEXT-5-STEPS.md`, step 4).
+T3: 249/288 and 1147/1515. T2: 237/288 and 1349/1515, settling in 43 solves
+since 2026-12-06 (it was 204/288 and 1030/1515, stopped at the 60-solve cap
+with the gapped X support at 8100 carrying 1.1 kN where CAESAR has 9.2 kN;
+now 9.0 kN). Friction-free, T2 and T3 match far worse (110 and 114 support
+values), so CAESAR's CASE 4 and 6 carry friction. What remains is CAESAR's
+own friction tolerance (section "Friction on operating cases").
 
 **A bug it found.** ACCDB restraint gaps reached the gap solver 1000× too
 large: GAP is in the file's unit ("mm.") while the ACCDB bundle declares
