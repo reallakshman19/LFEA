@@ -17,7 +17,6 @@ export default defineConfig([
     'node_modules',
     // Third-party Pyodide runtime vendored for the StagedJSON→InputXML worker.
     'public/vendor/**',
-    'scripts/retired/**',
     'playwright-report/**',
     'test-results/**',
     'Docs/**',

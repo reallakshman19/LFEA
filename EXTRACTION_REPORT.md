@@ -71,10 +71,20 @@ Evidence and governance records still name their origin repository
 - `linear-piping-inputxml-analyzer-integration-check`
 - `qa-check` (AA3's combined-app QA runner)
 
-**Retired to `scripts/retired/`:** `lfea-001…006-source-guard`,
+**Retired to `scripts/retired/` (deleted 2026-12-06, see below):** `lfea-001…006-source-guard`,
 `w10.11-pipe-solver-source-guard`. These are per-PR delivery guards that
 diff pinned AA3 base commits against `HEAD`, so they cannot pass outside
 AA3's history.
+
+**Removed 2026-12-06 (obsolete, could never pass here).** To restore any of
+them, check them out from `e8f2324`.
+
+- The 12 BM2 / BM3 checks in class A below and the 13 helper scripts only they
+  used (`lfea-b3.26-bm2-*`, `lfea-b3.28-bm2-*`, `lfea-b3.29-bm2-*`,
+  `lfea-m028-bm3-*`, `lfea-m029-bm3-*`). The benchmark XML never existed in AA3
+  or here (ROADMAP 2.7).
+- `lfea-piping-phase-findings-check` and `lfea-bm4l-built-asset-check` (class A).
+- `scripts/retired/` (the 7 per-PR source guards above).
 
 **Not copied:** LAFEA, the combined shell (`src/main.js`, `index.html`,
 `analyze.html`, `bootstrap.js`), WRC/EMP.1, first-cut load estimation, the
@@ -89,10 +99,18 @@ noise), in both repos.
 
 ## The 53 known failures (all also fail in unmodified AA3)
 
-### A. Missing upstream inputs (19), which need files from the owner
+**Status 2026-12-06:** 38 still fail outside CI. `lfea-b3.4-recovery` is fixed and
+in CI. 14 class A checks were removed as obsolete (see "Removed or retired").
 
-- **BM2 / BM3 benchmark XML** (`benchmarks/LFEA/BM2`, `BM3`) is not in AA3.
-  Affected: `lfea-b3.25`, `b3.26` ×2, `b3.28`, `b3.29`,
+### A. Missing upstream inputs (19; 14 removed 2026-12-06, 5 remain)
+
+The 5 that remain are kept because other scripts still use them:
+`lfea-piping-release-readiness-check` imports the phase-6E and phase-6I
+anti-drift checks, and the CI check `lfea-piping-internal-evidence-collector-check`
+names `lfea-piping-a0-baseline-check` in its evidence plan.
+
+- ~~**BM2 / BM3 benchmark XML** (`benchmarks/LFEA/BM2`, `BM3`) is not in AA3.~~
+  **Removed 2026-12-06.** Affected: `lfea-b3.25`, `b3.26` ×2, `b3.28`, `b3.29`,
   `lfea-bm2-consolidated-latest-output`, `lfea-bm3-consolidated-latest-output`,
   `lfea-common-caesar-output-benchmark-policy`,
   `lfea-common-inputxml-restraint-correction`, `lfea-inputxml-load-diagnostics`,
@@ -102,10 +120,10 @@ noise), in both repos.
 - **Phase-6I anti-drift** expects `linear-piping-presentation-anti-drift-check`
   (combined-shell, removed above).
 - `lfea-piping-a0-baseline-check` needs a git `origin` remote and pinned
-  baseline. `lfea-piping-phase-findings-check`: `LFEA_PHASE_EVIDENCE_MISSING`.
-- `lfea-bm4l-built-asset-check` expects the combined app to emit BM4_L.ACCDB
-  under `dist/`. The standalone app does not import the pinned-ACCDB module
-  (see `docs/UNWIRED_MODULES.md`).
+  baseline. ~~`lfea-piping-phase-findings-check`: `LFEA_PHASE_EVIDENCE_MISSING`.~~ **Removed 2026-12-06.**
+- ~~`lfea-bm4l-built-asset-check` expects the combined app to emit BM4_L.ACCDB
+  under `dist/`.~~ **Removed 2026-12-06.** The standalone app does not import
+  the pinned-ACCDB module (see `docs/UNWIRED_MODULES.md`).
 
 ### B. Evidence tools, not standalone checks (13)
 
