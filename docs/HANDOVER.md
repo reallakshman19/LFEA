@@ -289,6 +289,7 @@ Main comparison scripts:
 
 | PR | What |
 |---|---|
+| #39 | Uniform g-loads (step 4): ACCDB `INPUT_UNIFORM` read (g times each element's W weight, carried by element order); U1–U3 and CAESAR's W+P1+T1 ± U combinations as cases, friction-free as CAESAR ran them (D8, `LFEA_UNIFORM_LOAD_CASES_FRICTION_FREE`); reducers condensed under the combined acceleration; large export CASE 13–20 at 271–284/288 support values (`lfea-uniform-load-check`); friction that does not settle under large lateral loads documented as open |
 | #38 | Open items (new step 3): Fa, Fl and Fv include the friction force and equal the node reactions (`lfea-friction-support-loads-check.mjs`); spring hangers locked in the hydrotest, as CAESAR does (`LFEA_HYDROTEST_HANGERS_LOCKED`, `lfea-hydrotest-hanger-lock-check.mjs`); the reducer guard and the stage-2 friction hashes brought up to date and into CI, the tee 20295 check kept out as ROADMAP 2.5's test; D2 decided (k = 1.33, labelled; seismic only when defined) |
 | #37 | Friction on operating cases (new step 2): contacts rechecked once friction is within 10% (was 1%), so the large export's T2 case settles (237/288, was 204 at the cap); the remaining gap is CAESAR's own friction tolerance (87–115% of μN); `lfea-friction-gap-recheck-check.mjs` |
 | #36 | Obsolete checks removed: the 12 BM2/BM3 checks and their 13 helpers, `lfea-piping-phase-findings-check`, `lfea-bm4l-built-asset-check` and `scripts/retired/`, none in CI and none could pass here; restore any from `e8f2324` |
