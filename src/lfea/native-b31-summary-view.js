@@ -33,6 +33,7 @@ export function lfeaB31SummaryPanel(doc, b31State, preFlight) {
   const cards = doc.createElement('div');
   cards.className = 'lfea-b31-summary__cards';
   for (const category of summary.categories) cards.append(categoryCard(doc, category));
+  if (summary.expansionEnvelope) cards.append(envelopeCard(doc, summary.expansionEnvelope));
   section.append(cards);
 
   section.append(subheading(doc, `Highest ${summary.top.length} ratios`));
@@ -76,6 +77,31 @@ function categoryCard(doc, category) {
   detail.textContent = `${mpa(row.stressMpa)} of ${mpa(row.allowableMpa)} MPa · ${row.kind ?? 'Element'} ${row.elementId} end ${row.end}`
     + `${row.node ? `, node ${row.node}` : ''} · ${row.caseLabel}`
     + (category.overCount ? ` · ${category.overCount} over` : '');
+  card.append(title, value, detail);
+  return card;
+}
+
+/** The sealed expansion envelope over T1-T3 (native-b31-expansion-envelope.js). */
+function envelopeCard(doc, envelope) {
+  const { record, governing } = envelope;
+  const card = doc.createElement('div');
+  card.className = 'lfea-b31-summary__card';
+  card.dataset.role = 'lfea-b31-summary-envelope';
+  card.dataset.category = 'EXPANSION_ENVELOPE';
+  card.dataset.over = record.overCount > 0 ? 'true' : 'false';
+  card.title = record.basis;
+  const title = doc.createElement('span');
+  title.className = 'lfea-b31-summary__card-title';
+  title.textContent = `Expansion envelope · ${record.pointCount} points over ${record.operatingCaseIds.length} operating cases`;
+  const value = doc.createElement('strong');
+  value.textContent = ratio(governing.ratio);
+  const detail = doc.createElement('span');
+  detail.className = 'lfea-b31-summary__card-detail';
+  detail.textContent = `${mpa(governing.stressMpa)} of ${mpa(governing.allowableMpa)} MPa · ${governing.kind ?? 'Element'} ${governing.elementId} end ${governing.end}`
+    + `${governing.node ? `, node ${governing.node}` : ''} · ${governing.caseLabel}`
+    + ` · governs at ${record.governingCaseCounts.map((row) => `${row.caseId} ${row.pointCount}`).join(', ')}`
+    + (record.overCount ? ` · ${record.overCount} over` : '')
+    + ' · per-temperature ranges only (LFEA_EXPANSION_ENVELOPE_PER_TEMPERATURE)';
   card.append(title, value, detail);
   return card;
 }

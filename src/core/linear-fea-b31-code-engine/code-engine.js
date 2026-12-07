@@ -71,7 +71,7 @@ const REDUCER_FACTOR_RULE_IDS = ['TABLE_1_1_SKETCH_3_1_REDUCER', 'TABLE_D300_RED
  * @param {{fx:number,fy:number,fz:number,mx:number,my:number,mz:number}} args.localAction B-3.4 recovered local action at this code point.
  * @param {{value:number, source:string}|null} args.pressureStressContribution Required (non-null) for SUSTAINED/OCCASIONAL; must be null for both range categories.
  * @param {{value:number, source:string}|null} args.coldTemperature Required for both range categories. For EXPANSION_RANGE_ENVELOPE it supplies only the Eq. (1b) `Sc` lookup and does not identify either CASE_RANGE endpoint.
- * @param {{value:number, source:string}|null} args.sustainedStress Required only for EXPANSION_RANGE_ENVELOPE as the Eq. (1b) `SL` term.
+ * @param {{value:number, source:string}|null} args.sustainedStress Required for EXPANSION_RANGE_ENVELOPE as the Eq. (1b) `SL` term. Optional for OCCASIONAL: when given, the local action is the occasional increment alone and the result is `SL` plus the increment's stress (para. 302.3.6(a), the absolute sum CAESAR uses by default).
  * @param {string|null} args.occasionalCategoryId Required for OCCASIONAL, matching one `profile.occasionalDurationFactors` entry; must be null otherwise.
  * @returns {Readonly<object>} Sealed `lfea-b31-code-result/v1`.
  */
@@ -127,10 +127,10 @@ export function compileCodeResult({
     // A reducer end in a range category is checked with the nominal section of
     // the pipe that matches that end (MATCHING_PIPE_SECTION_MODULUS_BY_REDUCER_END).
     acceptedSustainedSection = requirePipeSectionResolution(sustainedSectionResolution);
-  } else if (category !== SUSTAINED) {
+  } else if (category !== SUSTAINED && category !== OCCASIONAL) {
     if (sustainedSectionResolution !== null) {
       fail(
-        'sustainedSectionResolution must be null outside SUSTAINED; nominal-less-allowances properties are not authorised for this category.',
+        'sustainedSectionResolution must be null outside SUSTAINED and OCCASIONAL; nominal-less-allowances properties are not authorised for this category.',
         'CODE_ENGINE_SUSTAINED_SECTION_OVERRIDE_CATEGORY_MISMATCH',
       );
     }
@@ -212,9 +212,17 @@ export function compileCodeResult({
       'CODE_ENGINE_SOURCE_NOT_TRACEABLE',
     );
     acceptedSustainedStress = sustainedStress.value;
+  } else if (category === OCCASIONAL && sustainedStress !== null) {
+    // B31.3 para. 302.3.6(a): the occasional stress adds the sustained SL to the occasional loads' own stress.
+    requireTraceableDeclaredValue(
+      requireDeclaredValue({ sustainedStress }, 'sustainedStress', { minimum: 0 }),
+      'sustainedStress',
+      'CODE_ENGINE_SOURCE_NOT_TRACEABLE',
+    );
+    acceptedSustainedStress = sustainedStress.value;
   } else if (sustainedStress !== null) {
     fail(
-      'sustainedStress must be null outside EXPANSION_RANGE_ENVELOPE.',
+      'sustainedStress must be null outside EXPANSION_RANGE_ENVELOPE and OCCASIONAL.',
       'CODE_ENGINE_EXPANSION_RANGE_SUSTAINED_STRESS_CATEGORY_MISMATCH',
     );
   }
@@ -287,7 +295,7 @@ export function compileCodeResult({
     ? 0
     : (resultants.axialForce / mechanicalProperties.area) * indices.axial;
   const pressureValue = isRangeCategory ? 0 : pressureStressContribution.value;
-  const { stressTerms, calculatedStress } = isRangeCategory
+  const { stressTerms, calculatedStress: actionStress } = isRangeCategory
     && profile.displacementRangeCombinationRuleId === DISPLACEMENT_RANGE_EQ17_AXIAL_TORSION_RULE
     ? combineRangeStressTermsEq17(resultants, mechanicalProperties, indices)
     : combineStressTerms(
@@ -306,7 +314,18 @@ export function compileCodeResult({
     flexibilitySource: `${factorSet.sourceIdentity.standard}:${factorSet.sourceIdentity.edition}:${factorSet.sourceIdentity.ruleId}`,
   };
 
+  const occasionalSum = category === OCCASIONAL && acceptedSustainedStress !== null;
+  const calculatedStress = occasionalSum ? acceptedSustainedStress + actionStress : actionStress;
   const limitations = [...allowableLimitations];
+  if (occasionalSum) {
+    limitations.push({
+      code: 'CODE_ENGINE_OCCASIONAL_SUSTAINED_ABS_SUM',
+      register: 'section-10.5',
+      status: 'ACCEPTED',
+      disclosure: 'Occasional stress is the sustained SL plus the stress of the occasional increment (B31.3 para. 302.3.6(a)); stressTerms are those of the increment alone.',
+      details: { sustainedStress: acceptedSustainedStress, sustainedStressSource: sustainedStress.source, incrementStress: actionStress },
+    });
+  }
   if (factorSet.userOverride !== null) {
     limitations.push({
       code: 'CODE_ENGINE_APPROXIMATION_USER_FACTOR_OVERRIDE',

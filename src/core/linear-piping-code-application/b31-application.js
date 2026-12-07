@@ -17,7 +17,16 @@ import {
   requireArray,
   requireHash,
 } from './contracts.js';
-import { resolvePressureStressContribution } from './pressure-stress-derivation.js';
+import { createPressureStressResolver } from './pressure-stress-derivation.js';
+import {
+  OCCASIONAL_INCREMENT,
+  RANGE_CATEGORIES,
+  actionSourceCaseIds,
+  canonicalActionSource,
+  findCodePoint,
+  requireCase,
+  resolveAction,
+} from './action-sources.js';
 
 export const B31_APPLICATION_INPUT_KEYS = Object.freeze([
   'schema',
@@ -72,16 +81,9 @@ export const B31_RESULT_ENTRY_KEYS = Object.freeze([
   'codeResult',
 ]);
 
-const SINGLE_CASE_SOURCE_KEYS = Object.freeze(['kind', 'caseId']);
-const RANGE_SOURCE_KEYS = Object.freeze(['kind', 'fromCaseId', 'toCaseId']);
-const LOCAL_ACTION_FIELDS = Object.freeze(['fx', 'fy', 'fz', 'mx', 'my', 'mz']);
 const IMPLEMENTED_CATEGORIES = Object.freeze([
   'SUSTAINED',
   'OCCASIONAL',
-  'DISPLACEMENT_STRESS_RANGE',
-  'EXPANSION_RANGE_ENVELOPE',
-]);
-const RANGE_CATEGORIES = Object.freeze([
   'DISPLACEMENT_STRESS_RANGE',
   'EXPANSION_RANGE_ENVELOPE',
 ]);
@@ -138,7 +140,8 @@ function canonicalCases(source) {
         'PIPING_B31_CASE_PARENT_MISMATCH',
       );
     }
-    return deepFreeze({ caseId, loadCase, recovery });
+    // One pressure resolver per case: its checks share one acceptance of the case.
+    return deepFreeze({ caseId, loadCase, recovery, resolvePressureStressContribution: createPressureStressResolver(loadCase) });
   }).sort((left, right) => compareAscii(left.caseId, right.caseId));
   if (accepted.length === 0) {
     failCodeApplication('B31 application requires at least one physical case.', 'PIPING_B31_CASES_EMPTY');
@@ -167,33 +170,40 @@ function compileCheck(source, index, caseIndex, codeProfile, editionDataset) {
     acceptedSource.codePointId,
     caseIndex,
   );
-  const pressureStressContribution = RANGE_CATEGORIES.includes(category)
-    ? acceptedSource.pressureStressContribution
-    : resolvePressureStressContribution({
-      loadCase: requireCase(caseIndex, actionSource.caseId).loadCase,
-      frameElementRecord: acceptedSource.frameElementRecord,
-      // SUSTAINED stresses use the nominal-less-allowances section when cited.
-      sectionResolution: category === 'SUSTAINED' && acceptedSource.sustainedSectionResolution !== null
-        ? acceptedSource.sustainedSectionResolution
-        : acceptedSource.sectionResolution,
-      suppliedContribution: acceptedSource.pressureStressContribution,
-    });
-  const codeResult = compileCodeResult({
+  const common = {
     codeProfile,
     editionDataset,
     stressFactorSet: acceptedSource.stressFactorSet,
-    category,
     codePointId: nonEmptyString(acceptedSource.codePointId, `${field}.codePointId`),
     componentId: nonEmptyString(acceptedSource.componentId, `${field}.componentId`),
-    combinationId: nonEmptyString(acceptedSource.combinationId, `${field}.combinationId`),
     frameElementRecord: acceptedSource.frameElementRecord,
     sectionResolution: acceptedSource.sectionResolution,
     sustainedSectionResolution: acceptedSource.sustainedSectionResolution,
     materialResolution: acceptedSource.materialResolution,
+  };
+  // SUSTAINED and OCCASIONAL stresses use the nominal-less-allowances section when cited.
+  const primarySection = acceptedSource.sustainedSectionResolution ?? acceptedSource.sectionResolution;
+  let pressureStressContribution = acceptedSource.pressureStressContribution;
+  let sustainedStress = acceptedSource.sustainedStress;
+  if (actionSource.kind === OCCASIONAL_INCREMENT) {
+    ({ pressureStressContribution, sustainedStress } = occasionalIncrementInputs({
+      acceptedSource, actionSource, caseIndex, common, primarySection, field,
+    }));
+  } else if (!RANGE_CATEGORIES.includes(category)) {
+    pressureStressContribution = requireCase(caseIndex, actionSource.caseId).resolvePressureStressContribution({
+      frameElementRecord: acceptedSource.frameElementRecord,
+      sectionResolution: primarySection,
+      suppliedContribution: acceptedSource.pressureStressContribution,
+    });
+  }
+  const codeResult = compileCodeResult({
+    ...common,
+    category,
+    combinationId: nonEmptyString(acceptedSource.combinationId, `${field}.combinationId`),
     localAction: resolved.localAction,
     pressureStressContribution,
     coldTemperature: acceptedSource.coldTemperature,
-    sustainedStress: acceptedSource.sustainedStress,
+    sustainedStress,
     occasionalCategoryId: acceptedSource.occasionalCategoryId,
   });
   return deepFreeze({
@@ -204,96 +214,54 @@ function compileCheck(source, index, caseIndex, codeProfile, editionDataset) {
   });
 }
 
-function canonicalActionSource(source, category, field) {
-  if (!source || typeof source !== 'object' || Array.isArray(source)) {
-    failCodeApplication(`${field}.actionSource must be a record.`, 'PIPING_B31_ACTION_SOURCE_INVALID');
-  }
-  if (source.kind === 'SINGLE_CASE') {
-    exactKeys(source, SINGLE_CASE_SOURCE_KEYS, `${field}.actionSource`);
-    if (RANGE_CATEGORIES.includes(category)) {
-      failCodeApplication(
-        `${category} requires an explicit ordered case pair.`,
-        'PIPING_B31_RANGE_SOURCE_REQUIRED',
-      );
-    }
-    return deepFreeze({
-      kind: source.kind,
-      caseId: nonEmptyString(source.caseId, `${field}.actionSource.caseId`),
-    });
-  }
-  if (source.kind === 'CASE_RANGE') {
-    exactKeys(source, RANGE_SOURCE_KEYS, `${field}.actionSource`);
-    if (!RANGE_CATEGORIES.includes(category)) {
-      failCodeApplication(
-        'CASE_RANGE is only valid for DISPLACEMENT_STRESS_RANGE or EXPANSION_RANGE_ENVELOPE.',
-        'PIPING_B31_RANGE_CATEGORY_INVALID',
-      );
-    }
-    const fromCaseId = nonEmptyString(source.fromCaseId, `${field}.actionSource.fromCaseId`);
-    const toCaseId = nonEmptyString(source.toCaseId, `${field}.actionSource.toCaseId`);
-    if (fromCaseId === toCaseId) {
-      failCodeApplication('Case-range endpoints must be different.', 'PIPING_B31_RANGE_CASES_IDENTICAL');
-    }
-    return deepFreeze({ kind: source.kind, fromCaseId, toCaseId });
-  }
-  failCodeApplication(`${field}.actionSource.kind is unsupported.`, 'PIPING_B31_ACTION_SOURCE_INVALID');
-}
-
-function resolveAction(actionSource, componentId, codePointId, caseIndex) {
-  if (actionSource.kind === 'SINGLE_CASE') {
-    const bound = requireCase(caseIndex, actionSource.caseId);
-    const point = findCodePoint(bound.recovery, componentId, codePointId);
-    return {
-      localAction: point.local,
-      sourceRecoveryHashes: deepFreeze([bound.recovery.semanticHash]),
-    };
-  }
-  const fromCase = requireCase(caseIndex, actionSource.fromCaseId);
-  const toCase = requireCase(caseIndex, actionSource.toCaseId);
-  if (fromCase.recovery.mechanicalModelSemanticHash !== toCase.recovery.mechanicalModelSemanticHash
-    || fromCase.recovery.stiffnessStateHash !== toCase.recovery.stiffnessStateHash) {
+/**
+ * An occasional increment's two derived inputs. SL is the SUSTAINED stress of
+ * its sustained case at this code point, compiled from the same check inputs
+ * (so it equals that case's SUSTAINED check) and cited by its sealed hash.
+ * Both increment cases carry the same pressure, so the increment carries none.
+ */
+function occasionalIncrementInputs({ acceptedSource, actionSource, caseIndex, common, primarySection, field }) {
+  if (acceptedSource.sustainedStress !== null) {
     failCodeApplication(
-      'Displacement-range cases do not share one mechanical stiffness state.',
-      'PIPING_B31_RANGE_STIFFNESS_MISMATCH',
+      `${field}.sustainedStress must be null: an occasional increment takes SL from its sustained case.`,
+      'PIPING_B31_OCCASIONAL_SUSTAINED_STRESS_SUPPLIED',
     );
   }
-  const fromPoint = findCodePoint(fromCase.recovery, componentId, codePointId);
-  const toPoint = findCodePoint(toCase.recovery, componentId, codePointId);
+  const pressureIn = (caseId, suppliedContribution) => requireCase(caseIndex, caseId).resolvePressureStressContribution({
+    frameElementRecord: acceptedSource.frameElementRecord,
+    sectionResolution: primarySection,
+    suppliedContribution,
+  });
+  const sustainedCase = requireCase(caseIndex, actionSource.sustainedCaseId);
+  const sustained = compileCodeResult({
+    ...common,
+    category: 'SUSTAINED',
+    combinationId: actionSource.sustainedCaseId,
+    localAction: findCodePoint(sustainedCase.recovery, common.componentId, common.codePointId).local,
+    pressureStressContribution: pressureIn(actionSource.sustainedCaseId, acceptedSource.pressureStressContribution),
+    coldTemperature: null,
+    sustainedStress: null,
+    occasionalCategoryId: null,
+  });
+  const from = pressureIn(actionSource.fromCaseId, null)?.value ?? 0;
+  const to = pressureIn(actionSource.toCaseId, null)?.value ?? 0;
+  if (from !== to) {
+    failCodeApplication(
+      `Occasional increment ${actionSource.toCaseId} minus ${actionSource.fromCaseId} changes the pressure; its cases must share one pressure.`,
+      'PIPING_B31_OCCASIONAL_PRESSURE_MISMATCH',
+      { fromPressureStress: from, toPressureStress: to },
+    );
+  }
   return {
-    localAction: deepFreeze(Object.fromEntries(
-      LOCAL_ACTION_FIELDS.map((field) => [field, toPoint.local[field] - fromPoint.local[field]]),
-    )),
-    sourceRecoveryHashes: deepFreeze([
-      fromCase.recovery.semanticHash,
-      toCase.recovery.semanticHash,
-    ]),
+    pressureStressContribution: deepFreeze({
+      value: 0,
+      source: `OCCASIONAL_INCREMENT_PRESSURE_CANCELS:${actionSource.fromCaseId}:${actionSource.toCaseId}`,
+    }),
+    sustainedStress: deepFreeze({
+      value: sustained.calculatedStress,
+      source: `B31_SUSTAINED_SL:${actionSource.sustainedCaseId}:${sustained.semanticHash}`,
+    }),
   };
-}
-
-function requireCase(caseIndex, caseId) {
-  const result = caseIndex.get(caseId);
-  if (!result) {
-    failCodeApplication(`B31 action source references missing case ${caseId}.`, 'PIPING_B31_CASE_MISSING');
-  }
-  return result;
-}
-
-function findCodePoint(recovery, componentId, codePointId) {
-  const component = recovery.componentResultants.find((row) => row.componentId === componentId);
-  const point = component?.codePoints.find((row) => row.stationId === codePointId);
-  if (!point) {
-    failCodeApplication(
-      `Recovery ${recovery.semanticHash} does not contain code point ${componentId}:${codePointId}.`,
-      'PIPING_B31_CODE_POINT_MISSING',
-    );
-  }
-  if (point.consistency !== null && point.consistency.withinTolerance !== true) {
-    failCodeApplication(
-      `Recovered code point ${componentId}:${codePointId} failed its B-3.4 consistency check.`,
-      'PIPING_B31_CODE_POINT_INCONSISTENT',
-    );
-  }
-  return point;
 }
 
 function caseBinding(entry) {
@@ -365,12 +333,8 @@ export function requireLinearPipingB31Application(record) {
 }
 
 function requireOutputSourceBinding(actionSource, sourceHashes, bindingByCaseId) {
-  const expected = actionSource.kind === 'SINGLE_CASE'
-    ? [bindingByCaseId.get(actionSource.caseId)?.recoverySemanticHash]
-    : [
-      bindingByCaseId.get(actionSource.fromCaseId)?.recoverySemanticHash,
-      bindingByCaseId.get(actionSource.toCaseId)?.recoverySemanticHash,
-    ];
+  const expected = actionSourceCaseIds(actionSource)
+    .map((caseId) => bindingByCaseId.get(caseId)?.recoverySemanticHash);
   if (expected.some((value) => value === undefined)
     || JSON.stringify(sourceHashes) !== JSON.stringify(expected)) {
     failCodeApplication(

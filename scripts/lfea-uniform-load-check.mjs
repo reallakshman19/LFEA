@@ -214,7 +214,7 @@ assert.ok(perLength.preFlight.preparation.physicalPreparation.physicalCases.ever
 console.log('LFEA-UNIF-05 PASS no uniform load: identity unchanged, no U case; what the run cannot apply keeps its finding');
 
 // UNIF-06 --------------------------------------------------------------------
-const FRICTION_CASES = ['IXP-WPT', 'IXP-WPT.PU1.PU2'];
+const FRICTION_CASES = ['IXP-WPT', 'IXP-WPT.NF', 'IXP-WPT.PU1.PU2'];
 const frictionModel = await preFlightOf(withUniform([[0.16, null, null], [null, 0.107, null]]), FRICTION_CASES);
 const withFriction = solve(frictionModel.preFlight, FRICTION_CASES, {});
 const withoutFriction = solve(frictionModel.preFlight, FRICTION_CASES);
@@ -222,6 +222,7 @@ const statusOf = (solved, caseId) => solved.record.cases.find((row) => row.caseI
 assert.equal(withFriction.record.supportFriction.enabled, true, 'friction on, the default');
 assert.ok(withFriction.record.supportFriction.restraintCount > 0, 'BM4_L has friction supports');
 assert.equal(statusOf(withFriction, 'IXP-WPT.PU1.PU2'), LFEA_SUPPORT_FRICTION_STATUS.UNIFORM_LOAD_FRICTION_FREE);
+assert.equal(statusOf(withFriction, 'IXP-WPT.NF'), LFEA_SUPPORT_FRICTION_STATUS.UNIFORM_LOAD_FRICTION_FREE, 'the twin is friction-free too');
 assert.ok(![LFEA_SUPPORT_FRICTION_STATUS.UNIFORM_LOAD_FRICTION_FREE, LFEA_SUPPORT_FRICTION_STATUS.NOT_A_WEIGHT_CASE]
   .includes(statusOf(withFriction, 'IXP-WPT')), 'W+P1+T1 keeps its friction');
 const frictionRows = withFriction.get('IXP-WPT.PU1.PU2').reactions;
@@ -230,16 +231,29 @@ for (const row of frictionRows) {
     .find((r) => r.nodeId === row.nodeId && r.dof === row.dof && r.constraintId === row.constraintId);
   close(row.value, free?.value ?? 0, `friction-free combination at ${row.nodeId} ${row.dof}`, Math.abs(total(withoutFriction.get('IXP-WPT'), 'UY')));
 }
+const twinRows = withFriction.get('IXP-WPT.NF').reactions;
+for (const row of withoutFriction.get('IXP-WPT').reactions) {
+  const twin = twinRows.find((r) => r.nodeId === row.nodeId && r.dof === row.dof && r.constraintId === row.constraintId);
+  close(twin?.value ?? 0, row.value, `twin = friction-free W+P1+T1 at ${row.nodeId} ${row.dof}`, Math.abs(total(withoutFriction.get('IXP-WPT'), 'UY')));
+}
+const twinCase = frictionModel.preFlight.preparation.physicalPreparation.physicalCases.find((row) => row.caseId === 'IXP-WPT.NF');
+assert.equal(twinCase.caseRole, 'WEIGHT_PRESSURE_TEMPERATURE_NO_FRICTION');
+assert.equal(twinCase.loadCase.presentation.label, 'W+P1+T1 (no friction)');
+assert.match(twinCase.loadCase.presentation.description, /LFEA_OCCASIONAL_FRICTION_FREE_TWIN[\s\S]*NOT ENGINEER-REVIEWED/u);
+assert.deepEqual([...twinCase.primitiveIds].sort(), [...frictionModel.preFlight.preparation.physicalPreparation.physicalCases
+  .find((row) => row.caseId === 'IXP-WPT').primitiveIds].sort(), 'the twin carries W+P1+T1 exactly');
+assert.equal(plain.preFlight.preparation.physicalPreparation.physicalCases.some((row) => row.caseId === 'IXP-WPT.NF'), false,
+  'no uniform load, no twin');
 const lateral = (solved, caseId) => total(solved.get(caseId), 'UZ');
 assert.notEqual(lateral(withFriction, 'IXP-WPT'), lateral(withoutFriction, 'IXP-WPT'), 'friction does change W+P1+T1 in the same run');
 assert.deepEqual({ ...withFriction.record.uniformLoadFrictionFree }, {
-  sourceId: LFEA_UNIFORM_LOAD_FRICTION_FREE, reviewerIdentity: LFEA_UNIFORM_LOAD_FRICTION_FREE_REVIEWER, caseIds: ['IXP-WPT.PU1.PU2'],
+  sourceId: LFEA_UNIFORM_LOAD_FRICTION_FREE, reviewerIdentity: LFEA_UNIFORM_LOAD_FRICTION_FREE_REVIEWER, caseIds: ['IXP-WPT.NF', 'IXP-WPT.PU1.PU2'],
 });
 assert.ok(LFEA_UNIFORM_LOAD_FRICTION_FREE_REVIEWER.startsWith('NOT ENGINEER-REVIEWED'));
-assert.match(lfeaSupportFrictionLabel(withFriction.record), /No friction in IXP-WPT\.PU1\.PU2 \(uniform-load cases, as CAESAR ran them: LFEA_UNIFORM_LOAD_CASES_FRICTION_FREE\)/u);
+assert.match(lfeaSupportFrictionLabel(withFriction.record), /No friction in IXP-WPT\.NF, IXP-WPT\.PU1\.PU2 \(uniform-load cases and their W\+P1\+T1 twin, as CAESAR ran them: LFEA_UNIFORM_LOAD_CASES_FRICTION_FREE\)/u);
 const combinationCase = frictionModel.preFlight.preparation.physicalPreparation.physicalCases.find((row) => row.caseId === 'IXP-WPT.PU1.PU2');
 assert.match(combinationCase.loadCase.presentation.description, new RegExp(`without support friction[\\s\\S]*${LFEA_UNIFORM_LOAD_FRICTION_FREE}`, 'u'));
 assert.equal(solve(frictionModel.preFlight, ['IXP-WPT'], {}).record.uniformLoadFrictionFree, undefined, 'no uniform-load case run, no block');
-console.log(`LFEA-UNIF-06 PASS friction on: W+P1+T1+U1+U2 solves without it (${frictionRows.length} reactions equal the friction-off solve), W+P1+T1 keeps it; record and Results say so`);
+console.log(`LFEA-UNIF-06 PASS friction on: W+P1+T1+U1+U2 and its twin W+P1+T1 (no friction) solve without it (${frictionRows.length} reactions equal the friction-off solve), W+P1+T1 keeps it; record and Results say so`);
 
 console.log(JSON.stringify({ check: 'lfea-uniform-load', status: 'PASS', cantileverWeightPerLength: Number(w.toFixed(3)), bm4lReactionsCompared: compared }));

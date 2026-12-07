@@ -200,8 +200,11 @@ change". The plan as written:
 **Status (2026-12-07): uniform g-loads from an ACCDB done** (step 4 of
 `docs/NEXT-5-STEPS-2026-12-06.md`): U1… in g read, Un-alone and W+P1+T1 ± U
 cases built and solved without friction (D8), and compared with the large
-export's CASE 13–20, which also answers D3's benchmark gap. Left: wind,
-InputXML uniform loads, force-per-length vectors, and the OCC check (step 5).
+export's CASE 13–20, which also answers D3's benchmark gap. **The OCC check
+done 2026-12-07** (step 5): SL + |W+P1+T1 ± U − W+P1+T1 without friction|
+against 1.33 Sh (D2), CAESAR's default ABS; the increment's element end
+moments compared with the large export's CASE 13–20 − CASE 10. Left: wind,
+InputXML uniform loads and force-per-length vectors.
 
 - **What exists.** The engine already has an `OCCASIONAL` category
   (`src/core/linear-fea-b31-code-engine/categories.js`). It requires a
@@ -222,9 +225,17 @@ InputXML uniform loads, force-per-length vectors, and the OCC check (step 5).
   any model with wind), as ACCDB plus an output report. Until then,
   acceptance is closed-form: a cantilever under a g-load checked against
   hand calculation.
-- Remove "No occasional loads" from the alpha band.
+- Remove "No occasional loads" from the alpha band. (Done 2026-12-07: it now says seismic only, no wind.)
 
 ### P2.2 Load-case combinations and envelopes — M
+
+**Status (2026-12-07): the combinations the code check needs are done**
+(step 5 of `docs/NEXT-5-STEPS-2026-12-06.md`): algebraic (EXP = OPE − SUS,
+and the occasional increment OCC − twin, as action sources), ABS (SL + the
+increment, in the code engine) and a sealed expansion envelope (max over
+T1–T3 per code point). Left: user-defined combinations (SRSS, scalar), min /
+max envelopes on Results and per support, and ranges between two operating
+cases.
 
 - Reuse `src/core/linear-piping-multicase-application` (roadmap 2.4).
 - **Combination methods:** CAESAR's ALGEBRAIC (displacement and force

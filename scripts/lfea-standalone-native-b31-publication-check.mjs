@@ -52,9 +52,16 @@ assert.throws(
 );
 assert.throws(
   () => authority.stage(preFlight, {
-    ...input, checks: [{ ...input.checks[0], category: 'OCCASIONAL' }],
+    ...input, checks: [{ ...input.checks[0], category: 'OPERATING' }],
   }),
   (error) => error?.code === 'LFEA_NATIVE_B31_CATEGORY_UNSUPPORTED',
+);
+// OCCASIONAL is native since step 5, but only over an occasional increment.
+assert.throws(
+  () => authority.stage(preFlight, {
+    ...input, checks: [{ ...input.checks[0], category: 'OCCASIONAL' }],
+  }),
+  (error) => error?.code === 'LFEA_NATIVE_B31_ACTION_SOURCE_INVALID',
 );
 assert.throws(
   () => authority.stage(preFlight, {

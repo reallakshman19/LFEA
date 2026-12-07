@@ -42,8 +42,11 @@ const CASE_PRESENTATION = Object.freeze({
   WEIGHT_HYDROTEST: { label: 'WW+HP', description: 'Hydrotest: pipe full of water (1000 kg/m3, LFEA default), no insulation + hydrotest pressure', category: 'OTHER_CONDITION' },
   // CAESAR's uniform loads in g (U1, U2, ...): many cases share a role, so each shows its own label.
   UNIFORM_LOAD: { label: null, labelFromCase: true, description: 'Uniform load (g times element weight) alone', category: 'OTHER_CONDITION' },
-  WEIGHT_PRESSURE_TEMPERATURE_UNIFORM: { label: null, labelFromCase: true, description: 'Weight + pressure + thermal + uniform loads (seismic)', category: 'OTHER_CONDITION' },
-  WEIGHT_TEMPERATURE_UNIFORM: { label: null, labelFromCase: true, description: 'Weight + thermal + uniform loads (seismic)', category: 'OTHER_CONDITION' },
+  WEIGHT_PRESSURE_TEMPERATURE_UNIFORM: { label: null, labelFromCase: true, description: 'Weight + pressure + thermal + uniform loads (seismic)', category: 'OTHER_CONDITION', needsSeismicBase: true },
+  WEIGHT_TEMPERATURE_UNIFORM: { label: null, labelFromCase: true, description: 'Weight + thermal + uniform loads (seismic)', category: 'OTHER_CONDITION', needsSeismicBase: true },
+  // The seismic cases' friction-free base: the occasional check subtracts it from each.
+  WEIGHT_PRESSURE_TEMPERATURE_NO_FRICTION: { label: 'W+P1+T1 (no friction)', description: 'Weight + pressure + thermal without support friction: the base of the seismic occasional check', category: 'OTHER_CONDITION', seismicBase: true },
+  WEIGHT_TEMPERATURE_NO_FRICTION: { label: 'W+T1 (no friction)', description: 'Weight + thermal without support friction: the base of the seismic occasional check', category: 'OTHER_CONDITION', seismicBase: true },
   APPLIED_FORCE_SET: { label: null, description: 'Declared applied force set', category: 'FORCE_SET' },
   AUTHORED_APPLIED_MECHANICAL: { label: null, description: 'Authored nodal load', category: 'AUTHORED' },
 });
@@ -107,6 +110,8 @@ export class LfeaPipelineCaseSelectionPanelController {
             ?? (presentation?.labelFromCase ? row.loadCase?.presentation?.label : null) ?? token,
           description: presentation?.description ?? row.caseRole,
           category: presentation?.category ?? 'OTHER',
+          seismicBase: presentation?.seismicBase === true,
+          needsSeismicBase: presentation?.needsSeismicBase === true,
         };
       })
       .sort((left, right) => compareCases(left, right));
@@ -273,6 +278,11 @@ export class LfeaPipelineCaseSelectionPanelController {
               this.selectionExplicit = true;
             }
             if (checked) this.selected.add(caseId); else this.selected.delete(caseId);
+            // A seismic case brings its friction-free base: the occasional check needs both.
+            if (checked && row.needsSeismicBase) {
+              for (const base of available.filter((entry) => entry.seismicBase)) this.selected.add(base.caseId);
+              this.refresh();
+            }
             this.saveSelectionPreference();
           },
         ));

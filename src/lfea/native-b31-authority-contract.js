@@ -12,6 +12,12 @@ import {
   LFEA_NATIVE_B31_OPERATING_CASE_ROLES as OPERATING_PHYSICAL_CASE_ROLES,
   canonicalLfeaNativeB31ExpansionCheck,
 } from './native-b31-expansion-check.js';
+import {
+  LFEA_NATIVE_B31_OCCASIONAL_CATEGORY as OCCASIONAL_CATEGORY,
+  LFEA_NATIVE_B31_SEISMIC_BASE_ROLES as SEISMIC_BASE_ROLES,
+  LFEA_NATIVE_B31_SEISMIC_CASE_ROLES as SEISMIC_CASE_ROLES,
+  canonicalLfeaNativeB31OccasionalCheck,
+} from './native-b31-occasional-check.js';
 
 export const LFEA_NATIVE_B31_AUTHORITY_SCHEMA = 'lfea-native-b31-authority/v1';
 export const LFEA_NATIVE_B31_CURRENTNESS = Object.freeze({ NONE: 'NONE', CURRENT: 'CURRENT', STALE: 'STALE' });
@@ -102,10 +108,10 @@ function canonicalCheck(value, index) {
   const field = `b31AuthorityInput.checks[${index}]`;
   exactKeys(value, CHECK_KEYS, field);
   const category = requiredText(value.category, `${field}.category`);
-  if (category !== SUSTAINED_CATEGORY && category !== EXPANSION_CATEGORY) {
+  if (![SUSTAINED_CATEGORY, EXPANSION_CATEGORY, OCCASIONAL_CATEGORY].includes(category)) {
     throw b31Error(
       'LFEA_NATIVE_B31_CATEGORY_UNSUPPORTED',
-      `${field}.category must be SUSTAINED or EXPANSION_RANGE_ENVELOPE in the native publication boundary.`,
+      `${field}.category must be SUSTAINED, ${EXPANSION_CATEGORY} or OCCASIONAL in the native publication boundary.`,
     );
   }
   const end = requiredText(value.end, `${field}.end`);
@@ -113,6 +119,7 @@ function canonicalCheck(value, index) {
     throw b31Error('LFEA_NATIVE_B31_END_INVALID', `${field}.end must be I or J.`);
   }
   if (category === EXPANSION_CATEGORY) return canonicalLfeaNativeB31ExpansionCheck(value, field, end);
+  if (category === OCCASIONAL_CATEGORY) return canonicalLfeaNativeB31OccasionalCheck(value, field, end);
   const actionSource = canonicalSingleCase(value.actionSource, `${field}.actionSource`);
   const evaluationCaseId = requiredText(value.evaluationCaseId, `${field}.evaluationCaseId`);
   const combinationId = requiredText(value.combinationId, `${field}.combinationId`);
@@ -194,13 +201,25 @@ function requireCaseCustody(preFlight, checks) {
     }
     if (!roles.includes(physicalCase.caseRole)) {
       throw b31Error('LFEA_NATIVE_B31_RANGE_CASE_ROLE_INVALID',
-        `B31 expansion check ${check.checkId} needs a ${what} case; ${caseId} is ${physicalCase.caseRole}.`);
+        `B31 ${check.category === OCCASIONAL_CATEGORY ? 'occasional' : 'expansion'} check ${check.checkId} needs a ${what} case; ${caseId} is ${physicalCase.caseRole}.`);
     }
+    return physicalCase;
   };
   for (const check of checks) {
     if (check.category === EXPANSION_CATEGORY) {
       role(check, check.actionSource.fromCaseId, SUSTAINED_PHYSICAL_CASE_ROLES, 'sustained');
       role(check, check.actionSource.toCaseId, OPERATING_PHYSICAL_CASE_ROLES, 'operating');
+      continue;
+    }
+    if (check.category === OCCASIONAL_CATEGORY) {
+      role(check, check.actionSource.sustainedCaseId, SUSTAINED_PHYSICAL_CASE_ROLES, 'sustained');
+      const base = role(check, check.actionSource.fromCaseId, SEISMIC_BASE_ROLES, 'friction-free W+P1+T1');
+      const seismic = role(check, check.actionSource.toCaseId, SEISMIC_CASE_ROLES, 'seismic (uniform-load) operating');
+      // The twin and its combinations share one base: W+P1+T1 with W+P1+T1 +/- U, W+T1 with W+T1 +/- U.
+      if (SEISMIC_BASE_ROLES.indexOf(base.caseRole) !== SEISMIC_CASE_ROLES.indexOf(seismic.caseRole)) {
+        throw b31Error('LFEA_NATIVE_B31_RANGE_CASE_ROLE_INVALID',
+          `B31 occasional check ${check.checkId}: ${check.actionSource.fromCaseId} is not the base of ${check.actionSource.toCaseId}.`);
+      }
       continue;
     }
     const physicalCase = caseById.get(check.actionSource.caseId);

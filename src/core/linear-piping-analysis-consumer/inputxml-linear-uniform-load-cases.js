@@ -32,6 +32,11 @@ import { elementAuthorityError } from './inputxml-linear-element-authority-suppo
  * CASE 13-20 so (none of its +Y-only supports carries a sideways load there),
  * and friction is not relied on under seismic load. Un alone carries no
  * friction either: friction acts in weight cases (support-friction.js).
+ *
+ * With the combinations comes their twin: W+P1+T1 (or W+T1) again, also
+ * without friction (CAESAR's CASE 10). The occasional check takes each
+ * combination minus this twin as the seismic increment, CAESAR's pairing
+ * (CASE 13 - CASE 10); LFEA_OCCASIONAL_FRICTION_FREE_TWIN.
  */
 export const LFEA_UNIFORM_LOAD_SOURCE = 'LFEA_UNIFORM_G_LOADS_FROM_CAESAR';
 export const LFEA_UNIFORM_LOAD_REVIEWER = 'NOT ENGINEER-REVIEWED (LFEA uniform loads: g times element weight, equivalent static)';
@@ -45,9 +50,25 @@ export const UNIFORM_OPERATING_CASE_ROLES = Object.freeze({
 export const LFEA_UNIFORM_LOAD_FRICTION_FREE = 'LFEA_UNIFORM_LOAD_CASES_FRICTION_FREE';
 export const LFEA_UNIFORM_LOAD_FRICTION_FREE_REVIEWER = 'NOT ENGINEER-REVIEWED (LFEA: uniform-load cases solved without support friction, as CAESAR ran them)';
 
+export const UNIFORM_TWIN_CASE_ROLES = Object.freeze({
+  withPressure: 'WEIGHT_PRESSURE_TEMPERATURE_NO_FRICTION',
+  withoutPressure: 'WEIGHT_TEMPERATURE_NO_FRICTION',
+});
+export const LFEA_OCCASIONAL_FRICTION_FREE_TWIN = 'LFEA_OCCASIONAL_FRICTION_FREE_TWIN';
+
 /** True for an operating combination with uniform loads (solved without support friction). */
 export function isUniformLoadOperatingRole(caseRole) {
   return Object.values(UNIFORM_OPERATING_CASE_ROLES).includes(caseRole);
+}
+
+/** True for the combinations' friction-free W+P1+T1 (or W+T1) twin. */
+export function isUniformTwinRole(caseRole) {
+  return Object.values(UNIFORM_TWIN_CASE_ROLES).includes(caseRole);
+}
+
+/** True for every case solved without friction for the seismic check: the combinations and their twin. */
+export function isUniformLoadFrictionFreeRole(caseRole) {
+  return isUniformLoadOperatingRole(caseRole) || isUniformTwinRole(caseRole);
 }
 const PLUS = 'P';
 const MINUS = 'M';
@@ -114,6 +135,15 @@ export function appendUniformLoadCases({ cases, structural, loadCaseProfile, mod
   }
   const base = operatingBase(cases, primitives);
   if (base === null) return;
+  cases.push(caseRecord({
+    structural, loadCaseProfile, modelReference,
+    caseToken: `${base.token}.NF`, caseRole: base.twinRole,
+    primitives: base.primitives,
+    loadCaseClass: 'MIXED_PHYSICAL', label: `${base.label} (no friction)`,
+    description: `${base.label} solved without support friction, the base the occasional check subtracts from each `
+      + `operating combination with uniform loads (CAESAR's CASE 10 for its CASE 13-20; ${LFEA_OCCASIONAL_FRICTION_FREE_TWIN}, `
+      + `${LFEA_UNIFORM_LOAD_FRICTION_FREE_REVIEWER}).`,
+  }));
   for (const pair of uniformPairs(vectors)) {
     for (const senses of senseCombinations(pair.length)) {
       const terms = pair.map((row, index) => ({ row, sense: senses[index] }));
@@ -157,13 +187,13 @@ function senseCombinations(count) {
 function operatingBase(cases, primitives) {
   if (cases.some((row) => row.caseRole === 'WEIGHT_PRESSURE_TEMPERATURE')) {
     return {
-      token: 'WPT', label: 'W+P1+T1', role: UNIFORM_OPERATING_CASE_ROLES.withPressure,
+      token: 'WPT', label: 'W+P1+T1', role: UNIFORM_OPERATING_CASE_ROLES.withPressure, twinRole: UNIFORM_TWIN_CASE_ROLES.withPressure,
       primitives: [...primitives.gravity, ...primitives.pressure, ...primitives.thermal],
     };
   }
   if (cases.some((row) => row.caseRole === 'WEIGHT_TEMPERATURE')) {
     return {
-      token: 'WT', label: 'W+T1', role: UNIFORM_OPERATING_CASE_ROLES.withoutPressure,
+      token: 'WT', label: 'W+T1', role: UNIFORM_OPERATING_CASE_ROLES.withoutPressure, twinRole: UNIFORM_TWIN_CASE_ROLES.withoutPressure,
       primitives: [...primitives.gravity, ...primitives.thermal],
     };
   }

@@ -6,6 +6,7 @@ import {
   requireLinearPipingInterfaceSet,
 } from '../linear-piping-interface/index.js';
 import {
+  actionSourceCaseIds,
   requireLinearPipingB31Application,
   requireLinearPipingQualifiedApplicationResult,
   requireNozzleAllowableAssessment,
@@ -203,9 +204,7 @@ function requireCurrentApplicationChain(input) {
 
 function codeSourceCaseProvenance(entry, b31Application) {
   const source = entry.actionSource;
-  const sourceCaseIds = source.kind === 'SINGLE_CASE'
-    ? [source.caseId]
-    : [source.fromCaseId, source.toCaseId];
+  const sourceCaseIds = actionSourceCaseIds(source);
   const bindings = new Map(b31Application.caseBindings.map((binding) => [binding.caseId, binding]));
   const sourcePhysicalLoadCaseHashes = sourceCaseIds.map((caseId) => {
     const binding = bindings.get(caseId);

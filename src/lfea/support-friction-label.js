@@ -41,7 +41,7 @@ export function lfeaSupportFrictionLabel(record) {
   return `Support friction at ${block.restraintCount} support restraint(s), ${setting}, solved per weight case `
     + `(${LFEA_SUPPORT_FRICTION_SOURCE}; CAESAR's friction law with its default friction stiffness, 1,000,000 lb/in): `
     + `${perCase || 'no weight case run'}.${without.length ? ` No friction in ${without.join(', ')} (not weight cases).` : ''}`
-    + `${seismic ? ` No friction in ${seismic.caseIds.join(', ')} (uniform-load cases, as CAESAR ran them: ${seismic.sourceId}).` : ''}`
+    + `${seismic ? ` No friction in ${seismic.caseIds.join(', ')} (uniform-load cases and their W+P1+T1 twin, as CAESAR ran them: ${seismic.sourceId}).` : ''}`
     + `${unsettled.length ? ` Did not converge in ${unsettled.join(', ')}: the last solved state is shown.` : ''}`
     + `${notApplied} ${LFEA_SUPPORT_FRICTION_REVIEWER}.`;
 }

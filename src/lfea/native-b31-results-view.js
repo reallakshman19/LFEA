@@ -124,5 +124,9 @@ function b31BasisLabel(state) {
   const expansion = (state.authority?.checks ?? []).some((row) => row.category === 'DISPLACEMENT_STRESS_RANGE')
     ? ' Expansion: operating minus sustained, SE = √((|Sa|+Sb)² + (2St)²) on the nominal section, allowable f(1.25Sc + 0.25Sh), f = 1.'
     : '';
-  return `Allowables entered by user (${source}); W = 1; unity stress factors on straight pipe; sustained wall less corrosion allowance; pressure term P·di²/(Do²−di²).${expansion} NOT ENGINEER-REVIEWED.`;
+  const factor = state.authority?.codeProfile?.occasionalDurationFactors?.[0]?.durationFactor?.value ?? null;
+  const occasional = (state.authority?.checks ?? []).some((row) => row.category === 'OCCASIONAL')
+    ? ` Occasional: sustained SL + |seismic case − W+P1+T1 without friction| on the sustained section, allowable k·Sh, k = ${factor} (LFEA default).`
+    : '';
+  return `Allowables entered by user (${source}); W = 1; unity stress factors on straight pipe; sustained wall less corrosion allowance; pressure term P·di²/(Do²−di²).${expansion}${occasional} NOT ENGINEER-REVIEWED.`;
 }

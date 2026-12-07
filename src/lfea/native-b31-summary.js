@@ -8,6 +8,8 @@
  * (utilization = calculated / allowable); nothing is recalculated. A check
  * is "over" when its published utilization exceeds 1. Pa are shown as MPa.
  */
+import { sealLfeaB31ExpansionEnvelope } from './native-b31-expansion-envelope.js';
+
 export const LFEA_B31_SUMMARY_SCHEMA = 'lfea-b31-code-summary/v1';
 export const LFEA_B31_SUMMARY_TOP_COUNT = 20;
 
@@ -50,8 +52,27 @@ export function buildLfeaB31CodeSummary(b31State, preFlight) {
     pass: overCount === 0,
     maxRatio: rows[0].ratio,
     categories: Object.freeze(categories),
+    // With T2 or T3: the sealed per-point envelope of the expansion ranges.
+    expansionEnvelope: envelopeView(sealLfeaB31ExpansionEnvelope(application), locate),
     top: Object.freeze(rows.slice(0, LFEA_B31_SUMMARY_TOP_COUNT)),
     rows: Object.freeze(rows),
+  });
+}
+
+function envelopeView(envelope, locate) {
+  if (envelope === null) return null;
+  const point = envelope.points.find((row) => row.governingCheckId === envelope.governing.governingCheckId);
+  const end = String(point.codePointId).endsWith('.J') ? 'J' : 'I';
+  const where = locate(point.componentId, end);
+  return Object.freeze({
+    record: envelope,
+    governing: Object.freeze({
+      elementId: point.componentId, end, kind: where.kind, node: where.node,
+      caseLabel: caseLabel(`${point.governingCaseId}-MINUS-${point.fromCaseId}`),
+      stressMpa: point.calculatedStress / PA_PER_MPA,
+      allowableMpa: point.allowableStress / PA_PER_MPA,
+      ratio: point.utilization,
+    }),
   });
 }
 
@@ -100,8 +121,11 @@ function locator(bindings) {
 
 function caseLabel(combinationId) {
   const text = String(combinationId ?? '');
-  const range = text.split('-MINUS-');
-  return range.length === 2 ? `${range[0]} − ${range[1]}` : text;
+  // Occasional: SUS-PLUS-OCC-MINUS-BASE reads "SUS + |OCC − BASE|".
+  const [sustained, increment] = text.includes('-PLUS-') ? text.split('-PLUS-') : [null, text];
+  const range = increment.split('-MINUS-');
+  const label = range.length === 2 ? `${range[0]} − ${range[1]}` : increment;
+  return sustained === null ? label : `${sustained} + |${label}|`;
 }
 
 function titleCase(value) {
