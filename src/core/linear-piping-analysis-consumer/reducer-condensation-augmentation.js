@@ -187,17 +187,22 @@ export function buildSegmentMetaIndex(structuralPreparation, sourceSegments) {
  * `contents` replaces the model's fluid and insulation densities (the
  * hydrotest: water, no insulation).
  */
-export function reducerGravityRequest(meta, frameElement, gravityIncluded, contents) {
+export function reducerGravityRequest(meta, frameElement, gravityIncluded, contents, accelerationG) {
   const analysis = meta?.analysis ?? {};
   const axes = frameElement.localAxes?.axes ?? null;
+  // A case with uniform loads on the reducer: its weight under the combined
+  // acceleration (in g, global axes); the condensation's weight vector is
+  // linear in it. Otherwise gravity alone, as before.
+  const combined = accelerationG === undefined ? null : accelerationG;
+  const magnitude = combined === null ? 1 : Math.hypot(...combined);
   return {
-    enabled: gravityIncluded === true,
-    acceleration: INPUTXML_GRAVITY_ACCELERATION.value,
+    enabled: combined === null ? gravityIncluded === true : magnitude > 0,
+    acceleration: INPUTXML_GRAVITY_ACCELERATION.value * (magnitude > 0 ? magnitude : 1),
     // The global gravity direction expressed on the element's own triad. The
     // component weights are computed by the condensation from these densities,
     // exactly as the benchmark does, rather than from a pre-summed line load --
     // a condensed first moment needs to know which part of the weight sits where.
-    directionLocal: projectGravityToLocal(axes),
+    directionLocal: projectGravityToLocal(axes, combined !== null && magnitude > 0 ? combined : undefined),
     fluidDensity: contents?.fluidDensity ?? finiteOrZero(analysis.fluidDensity),
     insulationThickness: finiteOrZero(analysis.insulationThickness),
     insulationDensity: contents?.insulationDensity ?? finiteOrZero(analysis.insulationDensity),
@@ -222,13 +227,13 @@ export function reducerThermalRequest(temperaturePrimitive) {
   };
 }
 
-function projectGravityToLocal(axes) {
+function projectGravityToLocal(axes, globalDirection) {
   if (!axes || !axes.x || !axes.y || !axes.z) {
     failLinearPipingAnalysis(
       'A reducer needs its compiled local triad to express gravity in local components.',
       'REDUCER_LOCAL_AXES_UNAVAILABLE', {});
   }
-  const global = [0, -1, 0];
+  const global = globalDirection ?? [0, -1, 0];
   return [axes.x, axes.y, axes.z].map((axis) =>
     axis[0] * global[0] + axis[1] * global[1] + axis[2] * global[2]);
 }

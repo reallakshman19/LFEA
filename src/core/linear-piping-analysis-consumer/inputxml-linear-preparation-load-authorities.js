@@ -75,7 +75,40 @@ export function loadBindingFor({
     ...hydrotestAuthority({
       segment, element, analysis, gravity, physicalSection, rigidAuthority, modelId, sourceBundleSemanticHash, capabilityProfile,
     }),
+    ...uniformLoadAuthority({ segment, element, analysis, gravity, modelId, sourceBundleSemanticHash }),
   });
+}
+
+/**
+ * CAESAR's uniform loads in g (U1, U2, ...) on one segment: each vector is a
+ * multiple of the element's own weight, the same weight the W case carries
+ * (pipe, contents and insulation, or a rigid's weight), acting along the
+ * vector. 0.16 g in X is a load in +X of 0.16 times the weight. Only where the
+ * model declares a uniform load in g (ACCDB INPUT_UNIFORM, read by
+ * accdb-to-canonical-geometry.js), so other models keep their load bindings.
+ */
+function uniformLoadAuthority({ segment, element, analysis, gravity, modelId, sourceBundleSemanticHash }) {
+  const declared = analysis.uniformLoads ?? null;
+  if (declared === null || declared.vectors.length === 0) return {};
+  const payload = {
+    kind: 'UNIFORM_G_LOAD_INPUT_CUSTODY',
+    unit: 'G',
+    vectors: declared.vectors.map((row) => ({ vector: row.vector, x: row.x, y: row.y, z: row.z })),
+    weightPerLength: gravity.lineForcePerLength,
+    operatingGravitySemanticHash: gravity.semanticHash,
+  };
+  return {
+    uniform: Object.freeze({
+      ...payload, semanticHash: semanticHash(payload),
+      sourceEvidence: authoritySourceEvidence({
+        sourceId: `${modelId}-UNIFORM-${segment.id}`,
+        sourceRevision: sourceBundleSemanticHash,
+        sourceFeatureId: element.sourceFeatureId,
+        uniformLoadSet: declared.pointer,
+        enteredOnElementId: declared.enteredOnElementId,
+      }),
+    }),
+  };
 }
 
 /**

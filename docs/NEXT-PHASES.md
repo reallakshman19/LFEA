@@ -197,6 +197,12 @@ change". The plan as written:
 
 ### P2.1 Occasional loads — L 🔒(D2, D3)
 
+**Status (2026-12-07): uniform g-loads from an ACCDB done** (step 4 of
+`docs/NEXT-5-STEPS-2026-12-06.md`): U1… in g read, Un-alone and W+P1+T1 ± U
+cases built and solved without friction (D8), and compared with the large
+export's CASE 13–20, which also answers D3's benchmark gap. Left: wind,
+InputXML uniform loads, force-per-length vectors, and the OCC check (step 5).
+
 - **What exists.** The engine already has an `OCCASIONAL` category
   (`src/core/linear-fea-b31-code-engine/categories.js`). It requires a
   declared occasional factor (`CODE_ENGINE_OCCASIONAL_FACTOR_NOT_DECLARED`).

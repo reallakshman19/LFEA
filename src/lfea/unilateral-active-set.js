@@ -31,9 +31,14 @@ import {
   LFEA_SUPPORT_FRICTION_STATUS,
   iterateLfeaSupportFriction,
   lfeaFrictionCaseIds,
+  lfeaFrictionFreeUniformCaseIds,
   lfeaFrictionRestraints,
   lfeaSupportFrictionSkipped,
 } from './support-friction.js';
+import {
+  LFEA_UNIFORM_LOAD_FRICTION_FREE,
+  LFEA_UNIFORM_LOAD_FRICTION_FREE_REVIEWER,
+} from '../core/linear-piping-analysis-consumer/inputxml-linear-uniform-load-cases.js';
 import {
   hangerLockRecord,
   hangerLockSpringsFor,
@@ -104,6 +109,8 @@ export function solveWithLfeaUnilateralActiveSet(preparation, requestedCaseIds, 
     frictionSettingSourceId: options.supportFrictionSettingSourceId
       ?? (options.supportFriction === undefined ? LFEA_SUPPORT_FRICTION_SETTING_DEFAULT : LFEA_SUPPORT_FRICTION_SETTING_EXPLICIT),
     frictionCases: lfeaFrictionCaseIds(preparation),
+    // Operating combinations with uniform loads: no friction (LFEA_UNIFORM_LOAD_FRICTION_FREE).
+    uniformFrictionFree: lfeaFrictionFreeUniformCaseIds(preparation),
     // Spring hangers locked in the hydrotest (hydrotest-hanger-lock.js).
     hangerLocks: lfeaHydrotestHangerLocks(preparation),
   };
@@ -141,7 +148,8 @@ function caseSolver(caseId, solve, trialCase) {
 function withFriction(contact, context, solveCase) {
   const skipped = !context.frictionOn ? LFEA_SUPPORT_FRICTION_STATUS.SWITCHED_OFF
     : context.friction.restraints.length === 0 ? LFEA_SUPPORT_FRICTION_STATUS.NOT_APPLICABLE
-      : !context.frictionCases.has(contact.caseId) ? LFEA_SUPPORT_FRICTION_STATUS.NOT_A_WEIGHT_CASE : null;
+      : context.uniformFrictionFree.has(contact.caseId) ? LFEA_SUPPORT_FRICTION_STATUS.UNIFORM_LOAD_FRICTION_FREE
+        : !context.frictionCases.has(contact.caseId) ? LFEA_SUPPORT_FRICTION_STATUS.NOT_A_WEIGHT_CASE : null;
   const friction = skipped !== null ? { ...lfeaSupportFrictionSkipped(skipped), contactState: contact.state, contactChanges: [] }
     : iterateLfeaSupportFriction({
       friction: context.friction,
@@ -235,6 +243,20 @@ function caseRecord(caseId, status, state, context, solveCount, history) {
   });
 }
 
+/** The record block naming the uniform-load combinations solved without friction, or nothing. */
+function uniformFrictionFreeRecord(cases) {
+  const caseIds = cases.filter((row) => row.friction?.status === LFEA_SUPPORT_FRICTION_STATUS.UNIFORM_LOAD_FRICTION_FREE)
+    .map((row) => row.caseId);
+  if (caseIds.length === 0) return {};
+  return {
+    uniformLoadFrictionFree: Object.freeze({
+      sourceId: LFEA_UNIFORM_LOAD_FRICTION_FREE,
+      reviewerIdentity: LFEA_UNIFORM_LOAD_FRICTION_FREE_REVIEWER,
+      caseIds: Object.freeze(caseIds),
+    }),
+  };
+}
+
 function activeSetRecord(cases, found, context) {
   const statuses = cases.map((row) => row.status);
   const status = statuses.every((value) => value === LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_APPLICABLE)
@@ -268,6 +290,8 @@ function activeSetRecord(cases, found, context) {
     },
     // Present only where a hydrotest case locks a hanger, so other records keep their identity.
     ...(hangerLockRecord(context.hangerLocks) === null ? {} : { hydrotestHangerLock: hangerLockRecord(context.hangerLocks) }),
+    // Present only where a uniform-load combination was solved without friction, so other records keep their identity.
+    ...uniformFrictionFreeRecord(cases),
     status,
     cases,
   };

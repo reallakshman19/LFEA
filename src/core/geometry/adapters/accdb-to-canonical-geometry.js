@@ -38,6 +38,7 @@ export function accdbTablesToCanonicalGeometry(sourceTables, options = {}) {
   const forcmntByPointer = groupByField(tables.INPUT_FORCMNT.rows, 'FORCMNT_PTR');
   const sifsByNode = groupByField(tables.INPUT_SIFTEES.rows, 'NODE');
   const restraintsByNode = groupByField(tables.INPUT_RESTRAINTS.rows, 'NODE_NUM');
+  const uniformByPointer = groupByField(tables.INPUT_UNIFORM?.rows ?? [], 'UNIF_PTR');
 
   const nodesById = new Map();
   const ensureNode = (nodeId) => {
@@ -114,6 +115,9 @@ export function accdbTablesToCanonicalGeometry(sourceTables, options = {}) {
         analysis: analysisMetadataForRow(row, carry, units, diagnostics, sourceElementId),
       },
     };
+    // Only where the model declares one, so a model without uniform loads keeps its identity.
+    const uniformLoads = uniformLoadsForRow(row, carry, uniformByPointer, sourceElementId);
+    if (uniformLoads !== null) segment.meta.analysis.uniformLoads = uniformLoads;
 
     if (reducerGeometry) segment.meta.reducer = reducerGeometry;
     if (rigidDeclaration) {
@@ -238,6 +242,48 @@ const MODEL_TABLE_NAMES = Object.freeze([
   'INPUT_NODAL_COORDINATES', 'INPUT_OFFSETS', 'INPUT_REDUCERS', 'INPUT_RESTRAINTS',
   'INPUT_RIGIDS', 'INPUT_SIFTEES', 'INPUT_UNITS',
 ]);
+
+/**
+ * Read when present, never required: an export without it, or a caller that
+ * passes only the eleven model tables, gets the uniform-load finding instead
+ * (accdb-unread-features.js). The intake seals it only when it has rows, so a
+ * model without uniform loads keeps its identity.
+ */
+export const OPTIONAL_MODEL_TABLE_NAMES = Object.freeze(['INPUT_UNIFORM']);
+
+/** CAESAR's UTYPE for a uniform load given in g (a multiple of the element's weight). */
+const ACCDB_UNIFORM_TYPE_G = 1;
+
+/**
+ * The uniform loads (CAESAR U1, U2, ...) on one element. CAESAR carries a
+ * uniform load forward from the element where it is entered to every later
+ * element until another is entered, so ULOAD_PTR is read the way the
+ * inherited element fields are: by element order. A set is the INPUT_UNIFORM
+ * rows of its UNIF_PTR, one per vector (VECTOR_NUM); a blank component is
+ * zero and a vector with no component is not defined. A vector in g
+ * (UTYPE 1) is read as a multiple of the element's weight; a vector in
+ * force per length is listed as not applied.
+ */
+function uniformLoadsForRow(row, carry, uniformByPointer, sourceElementId) {
+  const pointer = accdbNumberOrNull(row.ULOAD_PTR);
+  if (pointer != null && pointer > 0) {
+    const rows = [...(uniformByPointer.get(pointer) ?? [])]
+      .sort((left, right) => Number(left.VECTOR_NUM) - Number(right.VECTOR_NUM));
+    const vectors = [];
+    const notApplied = [];
+    for (const vectorRow of rows) {
+      const components = ['UX', 'UY', 'UZ'].map((name) => accdbNumberOrNull(vectorRow[name]) ?? 0);
+      if (components.every((value) => value === 0)) continue;
+      const entry = { vector: Number(vectorRow.VECTOR_NUM), x: components[0], y: components[1], z: components[2] };
+      if (accdbNumberOrNull(vectorRow.UTYPE) === ACCDB_UNIFORM_TYPE_G) vectors.push(entry);
+      else notApplied.push({ ...entry, utype: accdbNumberOrNull(vectorRow.UTYPE) });
+    }
+    carry.uniformLoads = rows.length === 0 ? null : {
+      pointer, enteredOnElementId: sourceElementId, unit: 'G', vectors, notApplied,
+    };
+  }
+  return carry.uniformLoads ?? null;
+}
 
 function requireModelTables(tables) {
   const missing = MODEL_TABLE_NAMES.filter((name) => !tables?.[name] || !Array.isArray(tables[name].rows));

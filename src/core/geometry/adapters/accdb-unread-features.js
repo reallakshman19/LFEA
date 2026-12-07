@@ -80,6 +80,9 @@ export function diagnoseAccdbUnreadFeatures(tables, diagnostics) {
   const elementRows = tables?.INPUT_BASIC_ELEMENT_DATA?.rows ?? [];
   const control = tables?.INPUT_CONTROL?.rows?.[0] ?? null;
   for (const feature of POINTER_FEATURES) {
+    // Uniform loads in g are read (uniform-load cases, inputxml-linear-uniform-load-cases.js);
+    // only those the run cannot apply stay on this list.
+    if (feature.pointer === 'ULOAD_PTR' && uniformLoadsAllRead(tables, elementRows)) continue;
     const elementIds = elementRows
       .filter((row) => positive(row[feature.pointer]))
       .map((row) => String(row.ELEMENTID));
@@ -93,6 +96,23 @@ export function diagnoseAccdbUnreadFeatures(tables, diagnostics) {
   diagnoseExtraConditions(elementRows, diagnostics);
   diagnoseVerticalAxis(control, diagnostics);
   return diagnostics;
+}
+
+/**
+ * True where every uniform-load set an element points to is in INPUT_UNIFORM
+ * and every vector it defines is in g (UTYPE 1), the kind the run applies.
+ * A missing table, a missing set or a vector in force per length keeps the
+ * not-applied finding.
+ */
+function uniformLoadsAllRead(tables, elementRows) {
+  const pointers = [...new Set(elementRows.filter((row) => positive(row.ULOAD_PTR)).map((row) => Number(row.ULOAD_PTR)))];
+  if (pointers.length === 0) return false;
+  const rows = tables?.INPUT_UNIFORM?.rows ?? [];
+  return pointers.every((pointer) => {
+    const set = rows.filter((row) => Number(row.UNIF_PTR) === pointer);
+    const defined = set.filter((row) => ['UX', 'UY', 'UZ'].some((name) => nonzero(row[name])));
+    return set.length > 0 && defined.every((row) => Number(row.UTYPE) === 1);
+  });
 }
 
 function diagnoseExtraConditions(elementRows, diagnostics) {

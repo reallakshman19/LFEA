@@ -27,14 +27,12 @@ import { appendInputXmlHangerCases } from './inputxml-linear-hanger-cases.js';
 import { collectConstantEffortHangerLoads, collectHangerPreloads } from './inputxml-linear-hanger-preloads.js';
 import { collectDisplacementMovements } from './inputxml-linear-displacement-loads.js';
 import {
-  appendOtherTemperatureCases,
-  collectOtherTemperaturePrimitives,
-  otherTemperaturesBuilt,
-  withoutUnbuiltOtherTemperature,
+  appendOtherTemperatureCases, collectOtherTemperaturePrimitives, otherTemperaturesBuilt, withoutUnbuiltOtherTemperature,
 } from './inputxml-linear-other-temperature-cases.js';
 import {
   appendHydrotestCase, collectHydrotestPrimitives, hydrotestBuilt, withoutUnbuiltHydrotest,
 } from './inputxml-linear-hydrotest-case.js';
+import { appendUniformLoadCases, collectUniformLoadPrimitives } from './inputxml-linear-uniform-load-cases.js';
 
 export function compileInputXmlLinearPhysicalCases(
   sourcePreparation,
@@ -51,7 +49,7 @@ export function compileInputXmlLinearPhysicalCases(
   const loadCaseProfile = inputXmlLinearPhysicalLoadCaseProfile();
   const modelReference = modelReferenceFromCompilation(structural.compilation);
   const sourceLoadBySegment = new Map(prepared.loadBindings.map((row) => [row.segmentId, row]));
-  const primitives = { gravity: [], pressure: [], thermal: [], hanger: [], thermal2: [], thermal3: [], hydrotestWeight: [], hydrotestPressure: [] };
+  const primitives = { gravity: [], pressure: [], thermal: [], hanger: [], thermal2: [], thermal3: [], hydrotestWeight: [], hydrotestPressure: [], uniform: new Map(), uniformVectors: new Map() };
   const ledger = [];
 
   for (const segmentBinding of [...structural.segmentBindings]
@@ -158,6 +156,7 @@ export function compileInputXmlLinearPhysicalCases(
     }
     collectOtherTemperaturePrimitives({ segmentBinding, sourceLoad, prepared, primitives, ledger });
     collectHydrotestPrimitives({ segmentBinding, sourceLoad, prepared, primitives, ledger, gravityDirection });
+    collectUniformLoadPrimitives({ segmentBinding, sourceLoad, prepared, primitives, ledger });
   }
 
   primitives.hanger.push(...collectHangerPreloads(structural, gravityDirection, ledger));
@@ -175,6 +174,7 @@ export function compileInputXmlLinearPhysicalCases(
   appendOtherTemperatureCases({ cases, structural, loadCaseProfile, modelReference, primitives, built: otherBuilt });
   const hydroBuilt = hydrotestBuilt(primitives, structural);
   appendHydrotestCase({ cases, structural, loadCaseProfile, modelReference, primitives, built: hydroBuilt });
+  appendUniformLoadCases({ cases, structural, loadCaseProfile, modelReference, primitives });
   cases.sort((left, right) => compareAscii(left.caseId, right.caseId));
   const casesByPrimitive = indexPrimitiveCases(cases);
   const thermalComplete = thermalCoverageComplete(primitives, structural);

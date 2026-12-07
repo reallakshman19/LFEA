@@ -24,6 +24,9 @@ const ROLE_LABELS = Object.freeze({
   WEIGHT_PRESSURE_TEMPERATURE_3: 'Operating at T3 (weight + pressure + T3)',
   WEIGHT_TEMPERATURE_3: 'Operating at T3 (weight + T3)',
   WEIGHT_HYDROTEST: 'Hydrotest (water at 1000 kg/m³, no insulation, + hydrotest pressure)',
+  UNIFORM_LOAD: 'Uniform load alone (g times element weight)',
+  WEIGHT_PRESSURE_TEMPERATURE_UNIFORM: 'Operating with uniform loads (weight + pressure + temperature ± U)',
+  WEIGHT_TEMPERATURE_UNIFORM: 'Operating with uniform loads (weight + temperature ± U)',
 });
 const ACTION_FIELDS = Object.freeze(['fx', 'fy', 'fz', 'mx', 'my', 'mz']);
 const MM_PER_M = 1000;

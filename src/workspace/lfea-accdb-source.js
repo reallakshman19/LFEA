@@ -18,6 +18,13 @@ export const LFEA_ACCDB_MODEL_TABLES = Object.freeze([
   'INPUT_RIGIDS', 'INPUT_SIFTEES', 'INPUT_UNITS',
 ]);
 
+/**
+ * Read when present and kept only when it has rows (accdb-to-canonical-geometry.js
+ * OPTIONAL_MODEL_TABLE_NAMES): every table passed on enters the model identity,
+ * so a model without uniform loads keeps the identity it had before they were read.
+ */
+export const LFEA_ACCDB_OPTIONAL_MODEL_TABLES = Object.freeze(['INPUT_UNIFORM']);
+
 export function isLfeaAccdbFileName(fileName) {
   return /\.(accdb|mdb)$/iu.test(String(fileName ?? '').trim());
 }
@@ -28,7 +35,10 @@ export async function readLfeaAccdbSource(file, { readTables = readAccdbNamedTab
   const buffer = await file.arrayBuffer();
   const bytes = new Uint8Array(buffer);
   const readLog = [];
-  const tables = await readTables(bytes, LFEA_ACCDB_MODEL_TABLES, readLog);
+  // One read: a caller's reader (the checks edit what it returns) sees every table at once.
+  const read = await readTables(bytes, [...LFEA_ACCDB_MODEL_TABLES, ...LFEA_ACCDB_OPTIONAL_MODEL_TABLES], readLog);
+  const tables = Object.fromEntries(Object.entries(read).filter(([name, table]) => (
+    !LFEA_ACCDB_OPTIONAL_MODEL_TABLES.includes(name) || (table?.rows?.length ?? 0) > 0)));
   const missing = LFEA_ACCDB_MODEL_TABLES.filter((name) => !tables[name]);
   if (missing.includes('INPUT_BASIC_ELEMENT_DATA') || missing.includes('INPUT_NODAL_COORDINATES')
     || missing.includes('INPUT_UNITS')) {
