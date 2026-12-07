@@ -115,18 +115,18 @@ displacements inside.
    - Misses sit at friction loads beside lateral gaps, and one run (4449–4570) sits 2.9 mm off in Z. Friction may hold a run in more than one place, so the iteration can settle where CAESAR does not.
    - This is step 2 of the new plan.
 2. **Speed.** One OPE case with friction takes about 33 minutes in Node on the large export (438 elements). About 37 s per solve suggests each solve re-runs far more than the stiffness factorization (not profiled yet). In the browser it freezes the page. Every friction investigation costs 80-minute runs. This is step 1 of the new plan.
-3. **Derived support loads (Fa, Fl, Fv) leave out the friction force.** It is in the node reactions, and Results labels this. This is step 3.
+3. **Derived support loads (Fa, Fl, Fv) leave out the friction force.** It is in the node reactions, and Results labels this. This is step 3. **Done 2026-12-06** (`feature/step3-open-items`): Fa, Fl and Fv now include it and equal the node reactions.
 4. **T3 below 82 °C is an extrapolation.** The default coefficient curve is back-calculated at 82, 120 and 325 °C. The large export's T3 is −2 °C. A CAESAR material table (P2.3, D4) would replace it.
 5. **Bend pressure stiffening uses P1 in every case**, the hydrotest included, where it is authorized.
 6. **T2/T3 completeness.**
    - CAESAR pairs D2/D3 displacements and P2/P3 pressures with T2/T3. Neither is read: a model with displacements gets no T2/T3 case, and P2/P3 stay on the unread list.
-   - Spring hangers in the hydrotest are not locked or preloaded.
+   - Spring hangers in the hydrotest are not locked or preloaded. **Done 2026-12-06:** locked, as in CAESAR's hydrotest case (`LFEA_HYDROTEST_HANGERS_LOCKED`).
 7. **Checks that fail outside CI, not reviewed:**
    - `lfea-b3.23-reducer-condensation-check`: its source guard finds `compileTenCylinderReducerAuthority` reachable from production, which has been true since PR #26;
    - `lfea-m047-tee-rigid-thermal-check`: the tee 20295 gap, ROADMAP 2.5;
    - `lfea-m047-stage2-friction-check`: a pinned L5 hash.
 
-   All three fail on `main` too. Step 3 reviews them.
+   All three fail on `main` too. Step 3 reviews them. **Done 2026-12-06:** the reducer guard is updated to the authorised promotion and the stage-2 hashes re-pinned (metadata only), both now in CI; the tee check is retired from the CI candidates as ROADMAP 2.5's acceptance test.
 8. **Insulation rule from one model.** "CAESAR's WW has no insulation" rests on BM4_L's CASE 1 (to 0.004%) and the large export's CASE 1 (within 0.3%). Both agree, but it is inferred, so it is labelled.
 
 ## 5. The branch, file by file

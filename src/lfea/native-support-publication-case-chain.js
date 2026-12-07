@@ -16,6 +16,8 @@ import {
   requireRunnableSupportPreFlight,
 } from './native-support-authority-contract.js';
 
+const TRANSLATIONS = Object.freeze(['UX', 'UY', 'UZ']);
+
 export function buildLfeaNativeSupportCaseChains(
   preFlightRecord,
   executionState,
@@ -74,8 +76,27 @@ export function buildLfeaNativeSupportCaseChains(
         execution: rawCase.execution,
         recovery: recovered.recovery,
       }),
+      supportInputSlots: supportInputSlots(raw, rawCase.caseId),
     });
   }));
+}
+
+/**
+ * The reaction slots a case's support friction acts on, read from the raw
+ * batch's sealed active-set record (support-friction.js): each spring's
+ * direction and each force's DOF. Interface recovery adds them to the support
+ * at that node, so Fa, Fl and Fv carry the friction force as the node
+ * reaction does.
+ */
+function supportInputSlots(raw, caseId) {
+  const row = raw.unilateralActiveSet?.cases.find((candidate) => candidate.caseId === caseId);
+  const slots = new Map();
+  const add = (nodeId, dof) => slots.set(`${nodeId}:${dof}`, { nodeId, dof });
+  for (const spring of row?.supportSprings ?? []) {
+    TRANSLATIONS.forEach((dof, index) => { if (spring.direction[index] !== 0) add(spring.nodeId, dof); });
+  }
+  for (const force of row?.supportForces ?? []) add(force.nodeId, force.dof);
+  return [...slots.keys()].sort(compareAscii).map((key) => slots.get(key));
 }
 
 export function lfeaNativeSupportPublicationCurrentnessReasons(

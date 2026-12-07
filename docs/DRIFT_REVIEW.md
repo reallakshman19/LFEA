@@ -39,7 +39,7 @@ That term reads `outerDiameter` / `innerDiameter`. The commit also made
 
 | Check | Finding | Recommendation |
 |---|---|---|
-| `lfea-m047-tee-rigid-thermal` | Fails at its own introducing commit `b4f193b7` (2026-08-11). Tee 20295 FLEXb in-plane: ours 1.32142, pinned CAESAR 1.323, a 0.12% difference against a 0.1% tolerance. The other tee in the check passes. | Engineering review of tee 20295: run/branch mean diameters 0.157302 / 0.157327 m, and the mean-diameter basis from `07cb824f`. If the CAESAR value is a 3-decimal rounding, a ±0.0005 absolute tolerance (≈0.04%) still fails, so the gap is real. Do not widen the tolerance without a source basis. |
+| `lfea-m047-tee-rigid-thermal` | Fails at its own introducing commit `b4f193b7` (2026-08-11). Tee 20295 FLEXb in-plane: ours 1.32142, pinned CAESAR 1.323, a 0.12% difference against a 0.1% tolerance. The other tee in the check passes. | Engineering review of tee 20295: run/branch mean diameters 0.157302 / 0.157327 m, and the mean-diameter basis from `07cb824f`. If the CAESAR value is a 3-decimal rounding, a ±0.0005 absolute tolerance (≈0.04%) still fails, so the gap is real. Do not widen the tolerance without a source basis. **2026-12-06:** kept out of CI as ROADMAP 2.5's acceptance test (owner), unchanged. |
 
 ## 3. New governance gates the fixtures don't satisfy yet
 
@@ -52,7 +52,7 @@ That term reads `outerDiameter` / `innerDiameter`. The commit also made
 
 | Check | Finding | Recommendation |
 |---|---|---|
-| `lfea-b3.23-reducer-condensation` | The guard (`18f5d5cb`, 08-23) forbids the candidate reducer authority in the production consumer. `21a05efc` (10-10) "transmit ten-cylinder reducer local stiffness and loads to global assembly" wired it in, and `c74e77e2` added a pressure-basis rejection. | If that promotion was authorised, update the guard to the promoted state and add a production-readiness assertion. If not, revert the wiring. |
+| `lfea-b3.23-reducer-condensation` | The guard (`18f5d5cb`, 08-23) forbids the candidate reducer authority in the production consumer. `21a05efc` (10-10) "transmit ten-cylinder reducer local stiffness and loads to global assembly" wired it in, and `c74e77e2` added a pressure-basis rejection. | If that promotion was authorised, update the guard to the promoted state and add a production-readiness assertion. If not, revert the wiring. **Done 2026-12-06:** it was authorised (`reducer-production-authorization.js`); the guard now allows only the augmentation, behind that authorization and under the unqualified-sampling limitation, and the check is in CI. |
 | `lfea-b3.6-sparse-assembly` | Expects `sparseMultiply` from `../lafea-linear-solve/sparse-matrix.js`. The LAFEA separation moved the neutral primitives to `shared-linear-solve`, and `lfea-linear-solver-neutral-dependency-check` passes. | Update the import pattern only. No numerical impact; **safe to apply.** |
 | `lfea-standalone-native-execution` | Expects `requireAxisCustody` in the execution element authorities. It was removed by `2d76b1bb` / `865f8b7d` (2026-08-24, S6 tee modifiers into shared element authority). | Find where axis custody is enforced now and point the check there. If nothing enforces it any more, that is a regression. |
 | `lfea-inputxml-model-health-source` | The source set now includes `accdb-source-binding.js` (`585a897a`, 2026-08-18) | Add the file to the expected set after confirming it belongs to model health. Low risk. |
@@ -64,7 +64,7 @@ That term reads `outerDiameter` / `innerDiameter`. The commit also made
 
 | Check | Finding | Recommendation |
 |---|---|---|
-| `lfea-m047-stage2-friction` | For case L5, row count, row semantic hash and every row value equal the frozen baseline; only `executionSemanticHash` differs | Re-pin the execution hash after confirming which execution-metadata field changed. **Numerics are unaffected.** |
+| `lfea-m047-stage2-friction` | For case L5, row count, row semantic hash and every row value equal the frozen baseline; only `executionSemanticHash` differs | Re-pin the execution hash after confirming which execution-metadata field changed. **Numerics are unaffected.** **Done 2026-12-06:** the field is the absolute force-equilibrium floor (`diagnostics.forceEquilibrium.absoluteLimit` 1 N, `absoluteAccepted`; AA3 PR #1516). L6 and L14 had moved the same way (the check stops at L5). All three re-pinned with the reason in the baseline; the check is in CI. |
 
 ## 6. Governance / release-evidence checks: never passed locally (unverified)
 

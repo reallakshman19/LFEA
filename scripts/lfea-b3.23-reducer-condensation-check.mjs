@@ -16,6 +16,12 @@ import {
   requireReducerCondensationProductionReady,
   sealReducerCondensationRequest,
 } from '../src/core/linear-fea-reducer-condensation/index.js';
+import { requireReducerOwnerAuthorization } from '../src/core/linear-fea-reducer-condensation/production-readiness.js';
+import {
+  PRODUCTION_CAPABILITY_PROFILE,
+  productionComponentLimitation,
+} from '../src/core/linear-piping-analysis-consumer/production-capability-profile.js';
+import { REDUCER_PRODUCTION_AUTHORIZATION } from '../src/core/linear-piping-analysis-consumer/reducer-production-authorization.js';
 
 const CAESAR_PIPE_SHEAR_CORRECTION_FACTOR = 0.5;
 
@@ -108,7 +114,7 @@ assert.throws(
     && error?.readiness?.productionUseAuthorized === false,
   'Candidate reducer authority must fail closed at the production boundary.',
 );
-assertCandidateReducerNotReachedByProduction(readiness);
+assertCandidateReducerReachedOnlyUnderOwnerAuthorization(readiness);
 
 let axialCompliance = 0;
 let torsionalCompliance = 0;
@@ -181,18 +187,51 @@ console.log(JSON.stringify({
 }, null, 2));
 console.log('LFEA B-3.23 ten-cylinder reducer condensation PASS');
 
-function assertCandidateReducerNotReachedByProduction(currentReadiness) {
+/**
+ * Production has used the ten-cylinder reducer since 2026-08-27 under the
+ * owner's authorization (reducer-production-authorization.js), on by default
+ * since 2026-12-03 (PR #26). That is not S4 qualification -- the readiness
+ * above stays BLOCK -- so production may reach the candidate authority only
+ * through the reducer augmentation, only behind that authorization (which must
+ * name every blocker it leaves open), and only under the disclosed limitation
+ * UNQUALIFIED_SAMPLING_REDUCER_TEN_CYLINDER_MIDPOINT. Before 2026-12-06 this
+ * guard required that production never reach it, which predates the owner's
+ * authorization and failed outside CI.
+ */
+function assertCandidateReducerReachedOnlyUnderOwnerAuthorization(currentReadiness) {
   if (currentReadiness.productionUseAuthorized) return;
   const root = new URL('../src/core/linear-piping-analysis-consumer/', import.meta.url);
-  const offending = fs.readdirSync(root, { withFileTypes: true })
+  const read = (name) => fs.readFileSync(new URL(name, root), 'utf8');
+  const files = fs.readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith('.js'))
-    .filter((entry) => fs.readFileSync(new URL(entry.name, root), 'utf8')
-      .includes('compileTenCylinderReducerAuthority'))
-    .map((entry) => entry.name)
-    .sort();
-  assert.deepEqual(
-    offending,
-    [],
-    'Candidate reducer condensation authority must not be reachable from the production linear-piping consumer.',
+    .map((entry) => entry.name);
+  const compiling = files.filter((name) => read(name).includes('compileTenCylinderReducerAuthority')).sort();
+  assert.deepEqual(compiling, ['reducer-condensation-augmentation.js'],
+    'Only the reducer augmentation may compile the candidate reducer authority in production.');
+  const augmenting = files.filter((name) => name !== 'reducer-condensation-augmentation.js'
+    && /\baugmentFrameElementReducer\(/u.test(read(name))).sort();
+  assert.deepEqual(augmenting, ['inputxml-linear-element-authorities.js'],
+    'Only the element authorities may apply the reducer augmentation.');
+  const site = read('inputxml-linear-element-authorities.js');
+  const gate = site.indexOf('requireReducerOwnerAuthorization(REDUCER_PRODUCTION_AUTHORIZATION)');
+  const use = site.indexOf('augmentFrameElementReducer({');
+  assert.ok(gate >= 0 && use > gate, 'The reducer augmentation runs only after the owner authorization is checked.');
+  assert.match(site, /capability\.reducerExactMechanics === true/u, 'The augmentation follows the capability profile.');
+  assert.equal(requireReducerOwnerAuthorization(REDUCER_PRODUCTION_AUTHORIZATION), REDUCER_PRODUCTION_AUTHORIZATION);
+  for (const code of REDUCER_PRODUCTION_BLOCKER_CODES) {
+    assert.ok(REDUCER_PRODUCTION_AUTHORIZATION.blockersExplicitlyNotClosed.includes(code),
+      `The owner authorization names ${code} as not closed.`);
+  }
+  assert.throws(
+    () => requireReducerOwnerAuthorization({ ...REDUCER_PRODUCTION_AUTHORIZATION, blockersExplicitlyNotClosed: [] }),
+    (error) => error?.code === 'REDUCER_OWNER_AUTHORIZATION_INCOMPLETE',
+    'An authorization that leaves a blocker unnamed is refused.',
+  );
+  assert.equal(PRODUCTION_CAPABILITY_PROFILE.reducerExactMechanics, true, 'Ten-cylinder reducers are on by default.');
+  assert.equal(productionComponentLimitation('REDUCER'), 'UNQUALIFIED_SAMPLING_REDUCER_TEN_CYLINDER_MIDPOINT',
+    'A production reducer carries the unqualified-sampling limitation, never a clean exact label.');
+  assert.equal(
+    productionComponentLimitation('REDUCER', { ...PRODUCTION_CAPABILITY_PROFILE, reducerExactMechanics: false }),
+    'GENERIC_APPROX_REDUCER_UNIFORM_SECTION',
   );
 }

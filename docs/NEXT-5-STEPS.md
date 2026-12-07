@@ -128,9 +128,11 @@ Acceptance:
   2026-12-04 friction-free count (260); SUS meets it (274). The differences
   sit at friction loads beside lateral gaps and one run (4449–4570) 2.9 mm off
   in Z (policy, "Support friction"). Open.
-- Not done: derived support loads (Fa, Fl, Fv) leave out the friction force,
-  which is in the node reactions (labelled on Results). `lfea-m047-stage2-friction`
-  still fails on its pinned L5 hash, the same hash before this change; not reviewed.
+- Not done here: derived support loads (Fa, Fl, Fv) left out the friction force,
+  which is in the node reactions (labelled on Results), and `lfea-m047-stage2-friction`
+  failed on its pinned L5 hash. Both done on 2026-12-06 (step 3 of
+  `docs/NEXT-5-STEPS-2026-12-06.md`): Fa, Fl and Fv include friction, and the
+  hashes are re-pinned (metadata only), the check in CI.
 
 The design in `docs/NEXT-PHASES.md` P1.1 stands: a force-based Coulomb
 iteration nested after the normal-contact active set, sealed as

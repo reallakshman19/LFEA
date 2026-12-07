@@ -34,6 +34,12 @@ import {
   lfeaFrictionRestraints,
   lfeaSupportFrictionSkipped,
 } from './support-friction.js';
+import {
+  hangerLockRecord,
+  hangerLockSpringsFor,
+  lfeaHydrotestHangerLocks,
+  withHangerLocks,
+} from './hydrotest-hanger-lock.js';
 
 export * from './unilateral-active-set-contract.js';
 export { lfeaUnilateralCandidates } from './unilateral-candidates.js';
@@ -98,12 +104,17 @@ export function solveWithLfeaUnilateralActiveSet(preparation, requestedCaseIds, 
     frictionSettingSourceId: options.supportFrictionSettingSourceId
       ?? (options.supportFriction === undefined ? LFEA_SUPPORT_FRICTION_SETTING_DEFAULT : LFEA_SUPPORT_FRICTION_SETTING_EXPLICIT),
     frictionCases: lfeaFrictionCaseIds(preparation),
+    // Spring hangers locked in the hydrotest (hydrotest-hanger-lock.js).
+    hangerLocks: lfeaHydrotestHangerLocks(preparation),
   };
   const cases = requestedCaseIds.map((caseId) => {
-    const solveCase = caseSolver(caseId, solve, options.trialCase);
-    return withFriction(found.candidates.length === 0
+    const locks = hangerLockSpringsFor(context.hangerLocks, caseId);
+    const unlocked = caseSolver(caseId, solve, options.trialCase);
+    const solveCase = locks.length === 0 ? unlocked : (inputs) => unlocked(withHangerLocks(inputs, locks));
+    const row = withFriction(found.candidates.length === 0
       ? { caseId, status: LFEA_UNILATERAL_ACTIVE_SET_STATUS.NOT_APPLICABLE, state: initialContactState(context), solveCount: 0, history: [] }
       : iterateCase(caseId, context, solveCase), context, solveCase);
+    return locks.length === 0 ? row : Object.freeze({ ...row, supportSprings: Object.freeze([...locks, ...(row.supportSprings ?? [])]) });
   });
   return solve(requestedCaseIds, activeSetRecord(cases, found, context));
 }
@@ -255,6 +266,8 @@ function activeSetRecord(cases, found, context) {
       restraintCount: context.friction.restraints.length,
       notApplied: context.friction.notApplied,
     },
+    // Present only where a hydrotest case locks a hanger, so other records keep their identity.
+    ...(hangerLockRecord(context.hangerLocks) === null ? {} : { hydrotestHangerLock: hangerLockRecord(context.hangerLocks) }),
     status,
     cases,
   };

@@ -182,6 +182,8 @@
     "scripts/lfea-support-friction-check.mjs",
     "scripts/lfea-fast-iteration-check.mjs",
     "scripts/lfea-friction-gap-recheck-check.mjs",
+    "scripts/lfea-friction-support-loads-check.mjs",
+    "scripts/lfea-hydrotest-hanger-lock-check.mjs",
     "scripts/lfea-accdb-other-conditions-check.mjs",
     "scripts/lfea-preflight-phase1-indexed-model-check.mjs",
     "scripts/lfea-preflight-phase1-live-ui-check.mjs",
@@ -284,6 +286,8 @@
     "scripts/stagedjson-to-inputxml-argv-check.mjs",
     "scripts/stagedjson-to-inputxml-python-check.mjs",
     "scripts/stagedjson-to-inputxml-vendor-check.mjs",
-    "scripts/stagedjson-to-inputxml-worker-client-check.mjs"
+    "scripts/stagedjson-to-inputxml-worker-client-check.mjs",
+    "scripts/lfea-b3.23-reducer-condensation-check.mjs",
+    "scripts/lfea-m047-stage2-friction-check.mjs"
   ]
 }

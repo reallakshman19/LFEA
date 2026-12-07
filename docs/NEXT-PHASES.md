@@ -50,8 +50,8 @@ secant iteration on CAESAR's friction law, with its default friction
 stiffness and Anderson's acceleration, at most 60 solves per case, not the
 rigid stick-then-slip design below. The acceptance below is met; step 2's
 added large-export acceptance is met in SUS and 13 support values short in OPE
-(247 of 288, asked 260). Not done: derived support loads leave out the friction force (it is in the node
-reactions), and `lfea-m047-stage2-friction` is not reviewed.
+(247 of 288, asked 260). Derived support loads include the friction force since 2026-12-06, and
+`lfea-m047-stage2-friction` is re-pinned (metadata only) and in CI (step 3 of `docs/NEXT-5-STEPS-2026-12-06.md`).
 
 - **Before (to 2026-12-04).** `GENERIC_APPROX_FRICTION_IGNORED`: supports slide freely, and
   the count is recorded in `unilateral-active-set.js`. This is BM4's
@@ -110,7 +110,8 @@ reactions), and `lfea-m047-stage2-friction` is not reviewed.
     comparison and its own pass marks.
   - Review `lfea-m047-stage2-friction` (a known failure: its L5 execution
     hash changed) and the pinned `m047-friction-migration-baseline.json`.
-    Bring it into CI if it can be re-pinned honestly.
+    Bring it into CI if it can be re-pinned honestly. **Done 2026-12-06:** the
+    change is the absolute force-equilibrium floor; rows identical; re-pinned, in CI.
 - **Acceptance:**
   - BM4 SUS vs CASE 17: within-5% counts at least the CASE 19 levels in
     the policy doc. Node 20030 Z displacement is within 0.05 mm of CAESAR.
