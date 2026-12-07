@@ -8,6 +8,7 @@ import {
 const SKIPPED = new Set([
   LFEA_SUPPORT_FRICTION_STATUS.SWITCHED_OFF,
   LFEA_SUPPORT_FRICTION_STATUS.NOT_A_WEIGHT_CASE,
+  LFEA_SUPPORT_FRICTION_STATUS.UNIFORM_LOAD_FRICTION_FREE,
 ]);
 
 /**
@@ -34,11 +35,13 @@ export function lfeaSupportFrictionLabel(record) {
     + `${row.friction.solveCount} solve(s), ${row.friction.status}`).join('; ');
   const without = record.cases.filter((row) => row.friction?.status === LFEA_SUPPORT_FRICTION_STATUS.NOT_A_WEIGHT_CASE)
     .map((row) => row.caseId);
+  const seismic = record.uniformLoadFrictionFree;
   const unsettled = solved.filter((row) => ![LFEA_SUPPORT_FRICTION_STATUS.CONVERGED, LFEA_SUPPORT_FRICTION_STATUS.NOT_APPLICABLE]
     .includes(row.friction.status)).map((row) => row.caseId);
   return `Support friction at ${block.restraintCount} support restraint(s), ${setting}, solved per weight case `
     + `(${LFEA_SUPPORT_FRICTION_SOURCE}; CAESAR's friction law with its default friction stiffness, 1,000,000 lb/in): `
     + `${perCase || 'no weight case run'}.${without.length ? ` No friction in ${without.join(', ')} (not weight cases).` : ''}`
+    + `${seismic ? ` No friction in ${seismic.caseIds.join(', ')} (uniform-load cases, as CAESAR ran them: ${seismic.sourceId}).` : ''}`
     + `${unsettled.length ? ` Did not converge in ${unsettled.join(', ')}: the last solved state is shown.` : ''}`
     + `${notApplied} ${LFEA_SUPPORT_FRICTION_REVIEWER}.`;
 }

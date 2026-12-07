@@ -40,6 +40,10 @@ const CASE_PRESENTATION = Object.freeze({
   WEIGHT_PRESSURE_TEMPERATURE_3: { label: 'W+P1+T3', description: 'Weight + pressure + third operating temperature', category: 'OTHER_CONDITION' },
   WEIGHT_TEMPERATURE_3: { label: 'W+T3', description: 'Weight + third operating temperature', category: 'OTHER_CONDITION' },
   WEIGHT_HYDROTEST: { label: 'WW+HP', description: 'Hydrotest: pipe full of water (1000 kg/m3, LFEA default), no insulation + hydrotest pressure', category: 'OTHER_CONDITION' },
+  // CAESAR's uniform loads in g (U1, U2, ...): many cases share a role, so each shows its own label.
+  UNIFORM_LOAD: { label: null, labelFromCase: true, description: 'Uniform load (g times element weight) alone', category: 'OTHER_CONDITION' },
+  WEIGHT_PRESSURE_TEMPERATURE_UNIFORM: { label: null, labelFromCase: true, description: 'Weight + pressure + thermal + uniform loads (seismic)', category: 'OTHER_CONDITION' },
+  WEIGHT_TEMPERATURE_UNIFORM: { label: null, labelFromCase: true, description: 'Weight + thermal + uniform loads (seismic)', category: 'OTHER_CONDITION' },
   APPLIED_FORCE_SET: { label: null, description: 'Declared applied force set', category: 'FORCE_SET' },
   AUTHORED_APPLIED_MECHANICAL: { label: null, description: 'Authored nodal load', category: 'AUTHORED' },
 });
@@ -99,7 +103,8 @@ export class LfeaPipelineCaseSelectionPanelController {
         const token = row.caseId.slice(row.caseId.indexOf('-') + 1);
         return {
           caseId: row.caseId,
-          label: presentation?.label ?? token,
+          label: presentation?.label
+            ?? (presentation?.labelFromCase ? row.loadCase?.presentation?.label : null) ?? token,
           description: presentation?.description ?? row.caseRole,
           category: presentation?.category ?? 'OTHER',
         };

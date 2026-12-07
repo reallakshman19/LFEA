@@ -10,6 +10,7 @@ import { REDUCER_PRODUCTION_AUTHORIZATION } from './reducer-production-authoriza
 import { requireReducerOwnerAuthorization } from '../linear-fea-reducer-condensation/index.js';
 import { augmentPipingComponentBourdon } from './bourdon-expansion-augmentation.js';
 import { hydrotestContentsFor } from './inputxml-linear-hydrotest-case.js';
+import { reducerUniformAccelerationG } from './inputxml-linear-uniform-load-cases.js';
 import {
   compareAscii,
   componentLedgerRow,
@@ -207,7 +208,8 @@ export function compileInputXmlLinearElementAuthorities(input) {
           section: section,
           material: material.materialState,
           gravity: reducerGravityRequest(segmentMetaById.get(String(element.elementId)), built.frameElement, true,
-            hydrotestContentsFor(distributedByElement.get(element.elementId))),
+            hydrotestContentsFor(distributedByElement.get(element.elementId)),
+            reducerUniformAccelerationG(distributedByElement.get(element.elementId), element.elementId, structural, sourcePreparation)),
           thermal: reducerThermalRequest(temperatureByElement.get(element.elementId) ?? null),
           sourceEvidence: {
             sourceId: `REDUCER:${String(element.elementId)}`,

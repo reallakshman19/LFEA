@@ -76,7 +76,7 @@ fail in CI.
 ```powershell
 node scripts/run-ci-checks.mjs
 ```
-288 checks in `scripts/ci-checks.json` (287 run here; the browser check runs
+289 checks in `scripts/ci-checks.json` (288 run here; the browser check runs
 with Playwright); locally it takes over 10 minutes, so run it in the
 background.
 
@@ -289,6 +289,7 @@ Main comparison scripts:
 
 | PR | What |
 |---|---|
+| #39 | Uniform g-loads (step 4): ACCDB `INPUT_UNIFORM` read (g times each element's W weight, carried by element order); U1–U3 and CAESAR's W+P1+T1 ± U combinations as cases, friction-free as CAESAR ran them (D8, `LFEA_UNIFORM_LOAD_CASES_FRICTION_FREE`); reducers condensed under the combined acceleration; large export CASE 13–20 at 271–284/288 support values (`lfea-uniform-load-check`); friction that does not settle under large lateral loads documented as open |
 | #38 | Open items (new step 3): Fa, Fl and Fv include the friction force and equal the node reactions (`lfea-friction-support-loads-check.mjs`); spring hangers locked in the hydrotest, as CAESAR does (`LFEA_HYDROTEST_HANGERS_LOCKED`, `lfea-hydrotest-hanger-lock-check.mjs`); the reducer guard and the stage-2 friction hashes brought up to date and into CI, the tee 20295 check kept out as ROADMAP 2.5's test; D2 decided (k = 1.33, labelled; seismic only when defined) |
 | #37 | Friction on operating cases (new step 2): contacts rechecked once friction is within 10% (was 1%), so the large export's T2 case settles (237/288, was 204 at the cap); the remaining gap is CAESAR's own friction tolerance (87–115% of μN); `lfea-friction-gap-recheck-check.mjs` |
 | #36 | Obsolete checks removed: the 12 BM2/BM3 checks and their 13 helpers, `lfea-piping-phase-findings-check`, `lfea-bm4l-built-asset-check` and `scripts/retired/`, none in CI and none could pass here; restore any from `e8f2324` |
@@ -318,16 +319,23 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
 
 - Results are NOT ENGINEER-REVIEWED.
 - Support friction is not applied (`GENERIC_APPROX_FRICTION_IGNORED`).
-- No occasional loads (wind or seismic). The code check covers sustained
-  and expansion only.
+- No wind loads. Seismic runs only as CAESAR's uniform g-loads from an
+  ACCDB, equivalent static (U1–U3 and the W+P1+T1 ± U combinations, since
+  2026-12-07), without support friction (D8).
+- Support friction can fail to settle under a large lateral load in a weight
+  case: a support just past μN creeps out about 15% per solve and the case
+  stops at the 60-solve cap, shown as `NOT_CONVERGED_SOLVE_CAP` with the last
+  solved state (`docs/PRACTICAL_ANALYSIS_POLICY.md`, "Uniform g-loads"). The code check covers sustained and expansion only: no
+  occasional check yet (step 5 of `docs/NEXT-5-STEPS-2026-12-06.md`).
 - No material database: Sc and Sh are typed in.
   - CAESAR-matched thermal strain exists for carbon and C-Mn steels only
     (48 CAESAR numbers, back-calculated on A106 B; since 2026-12-03).
   - Each check set covers one material.
 - Not read yet:
-  - ACCDB hangers, specified displacements, uniform and wind loads, nozzle
-    flexibility, and T4–T9 / P2–P9 (each named on import, see
-    `accdb-unread-features.js`);
+  - ACCDB hangers, specified displacements, uniform loads in force per
+    length, wind loads, nozzle flexibility, and T4–T9 / P2–P9 (each named on
+    import, see `accdb-unread-features.js`);
+  - InputXML uniform loads (no benchmark has them);
   - an InputXML reducer's own small-end wall, when the file has no reducer
     record (the next element's wall stands in);
   - mitred bends (treated as smooth).
@@ -404,7 +412,10 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   usually also has a friction-free copy of SUS and OPE (BM4 CASE 19/20, BM4_L
   CASE 6/5, the large export CASE 12/10). Compare LFEA with those until P1.1
   lands. Test: at supports that are +Y only, a friction-free case has zero
-  lateral load.
+  lateral load. By that test the large export's seismic CASE 13–20 are
+  friction-free too, so LFEA solves its uniform-load combinations without
+  friction (D8, `LFEA_UNIFORM_LOAD_CASES_FRICTION_FREE`). Run the test before
+  assuming a CAESAR case's friction setting.
 - **The sparse Cholesky must stay bitwise identical.** Execution hashes are
   pinned across the checks, so `sparse-cholesky.js` may skip work but never
   reorder an operation. `lfea-fast-iteration-check` (FAST-01) compares it with
@@ -433,6 +444,23 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   at CAESAR's rigid 1e12 lb/in, and the case drops the hanger's constant-effort
   load (`HCE-…`). A hanger on a node a rigid restraint already holds in Y is
   not locked: a support spring may not act on a held DOF.
+- **A reducer drops every line load on it.** The ten-cylinder condensation
+  replaces them with its own weight, always −Y. A new line load on a reducer
+  (the uniform g-loads did) has to reach it as an acceleration:
+  `reducerAccelerationG` in `inputxml-linear-element-authorities.js` sums
+  gravity and each U vector with its sign, and `reducerGravityRequest` takes
+  that as its direction and magnitude. `lfea-uniform-load-check` UNIF-02 fails
+  without it.
+- **An optional ACCDB table changes the model's identity.** The intake seals
+  every table it is given, so `INPUT_UNIFORM` is read only when it has rows
+  (`LFEA_ACCDB_OPTIONAL_MODEL_TABLES`); BM4_L's is empty and its identity and
+  pinned hashes are unchanged. `MODEL_TABLE_NAMES` (11) is pinned by the
+  anti-drift check: put a new optional table in `OPTIONAL_MODEL_TABLE_NAMES`.
+- **A combination case is built from raw primitives.** A case record's
+  `loadCase.primitives` are compiled (they carry `limitations`); reusing them
+  in another case fails the primitive schema. `operatingBase` in
+  `inputxml-linear-uniform-load-cases.js` takes the raw gravity, pressure and
+  thermal lists.
 - **Comparing iteration speed-ups.** `createLfeaNativeExecutionAuthority({ trialSolves: false })`
   solves every iteration through the governed gateway: slower, same batch.
 - **Allowables.** BM1 and BM4 leave `ALLOWABLESTRESS` at CAESAR's

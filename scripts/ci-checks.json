@@ -184,6 +184,7 @@
     "scripts/lfea-friction-gap-recheck-check.mjs",
     "scripts/lfea-friction-support-loads-check.mjs",
     "scripts/lfea-hydrotest-hanger-lock-check.mjs",
+    "scripts/lfea-uniform-load-check.mjs",
     "scripts/lfea-accdb-other-conditions-check.mjs",
     "scripts/lfea-preflight-phase1-indexed-model-check.mjs",
     "scripts/lfea-preflight-phase1-live-ui-check.mjs",

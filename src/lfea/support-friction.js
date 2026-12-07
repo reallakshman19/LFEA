@@ -10,7 +10,7 @@ import {
   subtract,
 } from './support-friction-secant.js';
 
-export { lfeaFrictionCaseIds, lfeaFrictionRestraints } from './support-friction-candidates.js';
+export { lfeaFrictionCaseIds, lfeaFrictionFreeUniformCaseIds, lfeaFrictionRestraints } from './support-friction-candidates.js';
 export { LFEA_SUPPORT_FRICTION_STIFFNESS } from './support-friction-secant.js';
 
 /**
@@ -86,6 +86,8 @@ export const LFEA_SUPPORT_FRICTION_STATUS = Object.freeze({
   STOPPED_SOLVE_FAILED: 'STOPPED_SOLVE_FAILED',
   NOT_APPLICABLE: 'NOT_APPLICABLE',
   NOT_A_WEIGHT_CASE: 'NOT_A_WEIGHT_CASE',
+  // An operating combination with uniform loads (LFEA_UNIFORM_LOAD_FRICTION_FREE).
+  UNIFORM_LOAD_FRICTION_FREE: 'UNIFORM_LOAD_FRICTION_FREE',
   SWITCHED_OFF: 'SWITCHED_OFF',
 });
 const K_F = LFEA_SUPPORT_FRICTION_STIFFNESS;

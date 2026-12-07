@@ -7,6 +7,7 @@
  *
  *   node scripts/lfea-accdb-sys-rdg-006-nodewise.mjs            (about 80 minutes: the friction cases)
  *   node scripts/lfea-accdb-sys-rdg-006-nodewise.mjs --rows out.json
+ *   node scripts/lfea-accdb-sys-rdg-006-nodewise.mjs --only IXP-WPT.   (the seismic cases only)
  *
  * Every support in the model has friction (mu 0.3). CAESAR gives both pairs:
  *   - friction-free, CASE 12 (SUS W+P1) and CASE 10 (OPE W+T1+P1): LFEA runs
@@ -18,6 +19,13 @@
  *   - the other conditions (step 4 of docs/NEXT-5-STEPS.md), which CAESAR ran
  *     with friction: CASE 4 (OPE W+T2+P1), CASE 6 (OPE W+T3+P1) and CASE 1
  *     (HYD WW+HP), against IXP-WPT2, IXP-WPT3 and IXP-HYD with friction on.
+ *   - the seismic cases (step 4 of docs/NEXT-5-STEPS-2026-12-06.md), CASE
+ *     13-20 (OPE W+T1+P1 +/- U1 +/- U2, +/- U2 +/- U3, uniform loads in g),
+ *     against IXP-WPT.PU1.PU2 ... IXP-WPT.MU2.PU3, friction-free as CAESAR
+ *     ran them (no +Y-only support carries a sideways load there). They run
+ *     with friction on, the default, which LFEA does not apply to them
+ *     (LFEA_UNIFORM_LOAD_CASES_FRICTION_FREE). Each
+ *     reports its support loads' X and Z totals beside the vertical one.
  *
  * Conventions:
  *   - CAESAR's restraint summary is the load on the restraint; it is negated
@@ -43,7 +51,21 @@ if (!existsSync(MODEL)) {
   process.exit(0);
 }
 const rowsOut = process.argv.includes('--rows') ? process.argv[process.argv.indexOf('--rows') + 1] : null;
-const PAIRS = Object.freeze([
+// --only <text>: run only the pairs whose key contains it (e.g. --only U for the seismic cases).
+const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
+// CAESAR's seismic cases, W+T1+P1 with the uniform g-loads (U1 0.16 g in X,
+// U2 0.107 g in Y, U3 0.16 g in Z), friction-free as CAESAR ran them: none of
+// its 52 +Y-only supports carries a sideways load in CASE 13-20, as in CASE 10
+// and 12 (step 4 of docs/NEXT-5-STEPS-2026-12-06.md). Run with support
+// friction on, the app's default: LFEA solves these cases without it
+// (LFEA_UNIFORM_LOAD_CASES_FRICTION_FREE, owner decision 2026-12-07).
+const SEISMIC = Object.freeze([
+  ['PU1.PU2', 13], ['MU1.MU2', 14], ['PU1.MU2', 15], ['MU1.PU2', 16],
+  ['PU2.PU3', 17], ['MU2.MU3', 18], ['PU2.MU3', 19], ['MU2.PU3', 20],
+].map(([token, number]) => Object.freeze({
+  key: `IXP-WPT.${token}`, caseId: `IXP-WPT.${token}`, cii: `CASE ${number} (OPE)`, friction: true,
+})));
+const ALL_PAIRS = Object.freeze([
   Object.freeze({ key: 'IXP-WP', caseId: 'IXP-WP', cii: 'CASE 12 (SUS)', friction: false }),
   Object.freeze({ key: 'IXP-WPT', caseId: 'IXP-WPT', cii: 'CASE 10 (OPE)', friction: false }),
   Object.freeze({ key: 'IXP-WP friction', caseId: 'IXP-WP', cii: 'CASE 8 (SUS)', friction: true }),
@@ -51,7 +73,10 @@ const PAIRS = Object.freeze([
   Object.freeze({ key: 'IXP-WPT2 friction', caseId: 'IXP-WPT2', cii: 'CASE 4 (OPE)', friction: true }),
   Object.freeze({ key: 'IXP-WPT3 friction', caseId: 'IXP-WPT3', cii: 'CASE 6 (OPE)', friction: true }),
   Object.freeze({ key: 'IXP-HYD friction', caseId: 'IXP-HYD', cii: 'CASE 1 (HYD)', friction: true }),
+  ...SEISMIC,
 ]);
+const PAIRS = only === null ? ALL_PAIRS : ALL_PAIRS.filter((pair) => pair.key.includes(only));
+assert.ok(PAIRS.length > 0, `--only ${only} matches no pair.`);
 const DEFAULT_CASES = Object.freeze(['IXP-W', 'IXP-WP', 'IXP-WPT']);
 const JOINING_ANCHOR_NODE = '70';
 
@@ -70,6 +95,16 @@ export const PASS_MARKS = Object.freeze({
   'IXP-WPT2 friction': Object.freeze({ reactionsInside: 237, displacementsInside: 1349 }),
   'IXP-WPT3 friction': Object.freeze({ reactionsInside: 249, displacementsInside: 1147 }),
   'IXP-HYD friction': Object.freeze({ reactionsInside: 286, displacementsInside: 1478 }),
+  // Set 2026-12-07 with the uniform g-loads, friction-free as CAESAR ran them
+  // (step 4 of docs/NEXT-5-STEPS-2026-12-06.md).
+  'IXP-WPT.PU1.PU2': Object.freeze({ reactionsInside: 279, displacementsInside: 1510 }),
+  'IXP-WPT.MU1.MU2': Object.freeze({ reactionsInside: 284, displacementsInside: 1482 }),
+  'IXP-WPT.PU1.MU2': Object.freeze({ reactionsInside: 279, displacementsInside: 1509 }),
+  'IXP-WPT.MU1.PU2': Object.freeze({ reactionsInside: 283, displacementsInside: 1482 }),
+  'IXP-WPT.PU2.PU3': Object.freeze({ reactionsInside: 271, displacementsInside: 1498 }),
+  'IXP-WPT.MU2.MU3': Object.freeze({ reactionsInside: 274, displacementsInside: 1414 }),
+  'IXP-WPT.PU2.MU3': Object.freeze({ reactionsInside: 273, displacementsInside: 1413 }),
+  'IXP-WPT.MU2.PU3': Object.freeze({ reactionsInside: 276, displacementsInside: 1497 }),
 });
 
 const bytes = readFileSync(MODEL);
@@ -94,9 +129,13 @@ if (!preFlight.solveAuthorized) {
   });
 }
 // CASE 12 and CASE 10 are friction-free: support friction off, as on the Model tab.
-// CASE 8, 2, 4, 6 and 1 carry friction: on, the default.
-const states = new Map([false, true].map((supportFriction) => {
-  const requestedCaseIds = supportFriction ? undefined : DEFAULT_CASES;
+// CASE 8, 2, 4, 6 and 1 carry friction: on, the default. CASE 13-20 run with
+// it on too: LFEA solves the uniform-load cases friction-free by its own rule.
+const states = new Map([false, true].filter((supportFriction) => PAIRS.some((pair) => pair.friction === supportFriction)).map((supportFriction) => {
+  const requestedCaseIds = [...new Set([
+    ...(supportFriction ? [] : DEFAULT_CASES),
+    ...PAIRS.filter((pair) => pair.friction === supportFriction).map((pair) => pair.caseId),
+  ])];
   const state = createLfeaNativeExecutionAuthority({ supportFriction }).run(preFlight, { requestedCaseIds });
   assert.equal(state.currentness, 'CURRENT', `All cases must solve: ${state.error ?? state.reason ?? ''}`);
   return [supportFriction, state];
@@ -153,7 +192,7 @@ for (const { key, caseId, cii, friction } of PAIRS) {
   const movedFloor = 0.01 * Math.max(...moved.map((row) => Math.abs(row.cii)));
   const supportInside = support.filter((row) => inside(row, supportFloor)).length;
   const movedInside = moved.filter((row) => inside(row, movedFloor)).length;
-  const sum = (rows, key) => Math.round(rows.filter((row) => row.dof === 'UY').reduce((total, row) => total + row[key], 0));
+  const sum = (rows, key, dof = 'UY') => Math.round(rows.filter((row) => row.dof === dof).reduce((total, row) => total + row[key], 0));
 
   report[key] = {
     caesarCase: cii,
@@ -167,6 +206,11 @@ for (const { key, caseId, cii, friction } of PAIRS) {
       inside: supportInside,
       floorN: Math.round(supportFloor),
       verticalN: { lfea: sum(support, 'ours'), caesar: sum(support, 'cii') },
+      // The uniform loads' lateral share (zero in the other cases).
+      horizontalN: {
+        x: { lfea: sum(support, 'ours', 'UX'), caesar: sum(support, 'cii', 'UX') },
+        z: { lfea: sum(support, 'ours', 'UZ'), caesar: sum(support, 'cii', 'UZ') },
+      },
       liftedOff: {
         lfea: plusY.filter((row) => Math.abs(row.ours) < 0.5).map((row) => row.node),
         caesar: plusY.filter((row) => Math.abs(row.cii) < 0.5).map((row) => row.node),
@@ -183,6 +227,9 @@ for (const { key, caseId, cii, friction } of PAIRS) {
     },
   };
   allRows[key] = { support, moved };
+  if (SEISMIC.some((pair) => pair.key === key)) {
+    assert.equal(activeSet?.friction?.status, 'UNIFORM_LOAD_FRICTION_FREE', `${key}: solved without friction, as CAESAR ran it.`);
+  }
   const marks = PASS_MARKS[key];
   assert.ok(supportInside >= marks.reactionsInside, `${key}: ${supportInside} support values inside, mark ${marks.reactionsInside}.`);
   assert.ok(movedInside >= marks.displacementsInside, `${key}: ${movedInside} displacements inside, mark ${marks.displacementsInside}.`);
