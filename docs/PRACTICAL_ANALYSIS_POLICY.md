@@ -851,6 +851,49 @@ iteration, but any weight case with friction and a large lateral load would.
 Fixing it changes the friction iteration that every pinned friction hash
 depends on, so it is its own step.
 
+**Tried and parked (2026-12-07, owner: settle).** A day's attempt found no
+change that beats the iteration above on every case, so `main` keeps it
+unchanged. It settles every validated case (large export CASE 1, 2, 4, 6
+and 8; BM1; BM4), and a case that does not settle is published as
+`NOT_CONVERGED_SOLVE_CAP`, never as a quiet answer. What was tried, with
+friction on (BM4_L given CASE 13–20's U1–U3 for the seismic rows):
+
+- **Iterating on the springs' stiffness k instead of the movement.** For a
+  support standing alone (free movement a, compliance b) the next stiffness
+  μN/|s| = μN/|a| + (bμN/|a|)k is a straight line in k, so it settles in
+  three solves (closed form s = a − bμN at 1.02, 1.15 and 2 μN), against
+  dozens on the movement. BM4_L W+P1+T1: 41 solves → 17; its seismic cases
+  36–49 → 13–18; reactions equal to 5.5e-7 of the largest. But on the large
+  export, neighbouring supports often need opposite corrections (CASE 6:
+  4510 at 0.83 μN wants a stiffer spring, 4530 at 1.08 μN a softer one),
+  and one Anderson mix over 90 supports undoes one of them each step:
+  CASE 2 36 → 58 solves, CASE 6 48 → the cap, all-sticking CASE 1 and 8
+  3 → 9.
+- **Starting frictionless, or from a frictionless and an all-sticking
+  solve** (each support's straight line through the two extremes): the
+  all-sticking cases settle in 2–4 solves, the operating cases do not.
+- **A trust region** (each spring within 4× of its plain step) and **a gentler
+  restart rule** (on the fitted misses, not the largest residual): CASE 2, 4
+  and 6 all stopped at the cap.
+- **Each support extrapolating on its own** (a per-support secant): the
+  supports are too strongly coupled; every BM4_L seismic case hit the cap.
+- **A direction guard** (a support whose accelerated step goes against its
+  plain step takes the plain step), the best variant: CASE 2 42, CASE 4 35,
+  CASE 6 72 (with the cap at 100), and five of the eight seismic cases
+  settle (45–96 solves) against two within 60 today; CASE 14–16 not in 100.
+- **On the movement, never letting the acceleration pull a growing support
+  back toward zero:** BM4_L seismic 33–39 solves (36–49 today); not enough.
+
+Wherever a variant and today's iteration both settle, the support loads and
+displacements match CAESAR at the same counts, so the answer is the same
+and only the path differs. A next attempt should change the method rather
+than tune it: for example, solve the support friction forces directly as a
+problem constrained to |F| ≤ μN per support (with N fixed, a convex one), or
+Newton's method on the stiffnesses with a line search on the energy.
+Revisit when wind loads are run with friction, when friction is to apply to
+occasional loads (an owner decision; D8 keeps it off), or when a real model
+reports `NOT_CONVERGED_SOLVE_CAP` on an operating case.
+
 ## ACCDB models other than BM4_L (2026-12-03)
 
 Until now the ACCDB adapter read BM4_L-shaped models only. Other models

@@ -325,7 +325,10 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
 - Support friction can fail to settle under a large lateral load in a weight
   case: a support just past μN creeps out about 15% per solve and the case
   stops at the 60-solve cap, shown as `NOT_CONVERGED_SOLVE_CAP` with the last
-  solved state (`docs/PRACTICAL_ANALYSIS_POLICY.md`, "Uniform g-loads"). The code check covers sustained and expansion only: no
+  solved state (`docs/PRACTICAL_ANALYSIS_POLICY.md`, "Uniform g-loads").
+  A fix was tried on 2026-12-07 and parked (owner: settle): no variant beat
+  today's iteration on every large-export case; what was tried, the numbers
+  and when to revisit are in the same section. The code check covers sustained and expansion only: no
   occasional check yet (step 5 of `docs/NEXT-5-STEPS-2026-12-06.md`).
 - No material database: Sc and Sh are typed in.
   - CAESAR-matched thermal strain exists for carbon and C-Mn steels only
