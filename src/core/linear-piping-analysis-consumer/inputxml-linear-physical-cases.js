@@ -166,7 +166,7 @@ export function compileInputXmlLinearPhysicalCases(
   primitives.gravity.push(...primitives.constantEffort);
   // Specified-displacement D1 acts where T1 does, so it rides with the T1
   // primitives (counted apart from them by thermalCoverageComplete); D2 and D3 with T2 and T3.
-  primitives.thermal.push(...collectDisplacementMovements(structural, ledger));
+  primitives.thermal.push(...collectDisplacementMovements(structural, ledger, 1));
   collectOtherTemperatureMovements(structural, ledger, primitives);
   const forceSets = collectAppliedForceSets(structural, ledger);
   const otherBuilt = otherTemperaturesBuilt(primitives, structural);

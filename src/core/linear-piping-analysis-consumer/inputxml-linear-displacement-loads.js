@@ -21,7 +21,7 @@ export const DISPLACEMENT_VECTOR_CASE_NOT_BUILT_CODE = 'SPECIFIED_DISPLACEMENT_V
  * hold or move with D1 alone has exactly the rows it had before D2 and D3
  * were read.
  */
-export function collectDisplacementMovements(structural, ledger, vector = 1) {
+export function collectDisplacementMovements(structural, ledger, vector) {
   const primitives = [];
   const bindings = structural.constraintBindings
     .filter((row) => row.sourceKind === 'DISPLACEMENTS')
