@@ -25,7 +25,9 @@
  *
  * Only tables already in the eleven-table model contract are read: the
  * pointer columns and the T/P fields of INPUT_BASIC_ELEMENT_DATA, and the
- * feature counts and vertical axis of INPUT_CONTROL.
+ * feature counts and vertical axis of INPUT_CONTROL. The optional tables
+ * (INPUT_UNIFORM, INPUT_DISPLMNT) are consulted only to drop a finding for
+ * what the run does apply.
  */
 export const ACCDB_UNREAD_FEATURE_LABELLED_DEFAULT = 'ACCDB_UNREAD_FEATURE_OMITTED_V1';
 const NOT_REVIEWED = 'NOT ENGINEER-REVIEWED (feature declared in the CAESAR model, not modelled here)';
@@ -83,6 +85,9 @@ export function diagnoseAccdbUnreadFeatures(tables, diagnostics) {
     // Uniform loads in g are read (uniform-load cases, inputxml-linear-uniform-load-cases.js);
     // only those the run cannot apply stay on this list.
     if (feature.pointer === 'ULOAD_PTR' && uniformLoadsAllRead(tables, elementRows)) continue;
+    // Specified displacements are read when every set is in INPUT_DISPLMNT
+    // (accdb-source-child-features.js): D1-D3 move with T1-T3.
+    if (feature.pointer === 'DISP_PTR' && displacementsAllRead(tables, elementRows)) continue;
     const elementIds = elementRows
       .filter((row) => positive(row[feature.pointer]))
       .map((row) => String(row.ELEMENTID));
@@ -93,6 +98,7 @@ export function diagnoseAccdbUnreadFeatures(tables, diagnostics) {
       `The model declares ${count} ${feature.noun}(s)${elementIds.length > 0 ? ` on element(s) ${listed(elementIds)}` : ''}. ${feature.effect}`,
       { sourceElementIds: elementIds, declaredCount, controlField: feature.count, pointerField: feature.pointer });
   }
+  diagnoseUnrunDisplacementVectors(tables, elementRows, diagnostics);
   diagnoseExtraConditions(elementRows, diagnostics);
   diagnoseVerticalAxis(control, diagnostics);
   return diagnostics;
@@ -113,6 +119,30 @@ function uniformLoadsAllRead(tables, elementRows) {
     const defined = set.filter((row) => ['UX', 'UY', 'UZ'].some((name) => nonzero(row[name])));
     return set.length > 0 && defined.every((row) => Number(row.UTYPE) === 1);
   });
+}
+
+/** True where every displacement set an element points to is in INPUT_DISPLMNT. */
+function displacementsAllRead(tables, elementRows) {
+  const pointers = [...new Set(elementRows.filter((row) => positive(row.DISP_PTR)).map((row) => Number(row.DISP_PTR)))];
+  if (pointers.length === 0) return false;
+  const rows = tables?.INPUT_DISPLMNT?.rows ?? [];
+  return pointers.every((pointer) => rows.some((row) => Number(row.DISP_PTR) === pointer));
+}
+
+/**
+ * D4-D9 pair with T4-T9, which no case runs: a non-zero value there is named
+ * (the DOF is still held at zero, as in every case without its own vector).
+ */
+function diagnoseUnrunDisplacementVectors(tables, elementRows, diagnostics) {
+  if (!displacementsAllRead(tables, elementRows)) return;
+  const rows = (tables.INPUT_DISPLMNT.rows ?? []).filter((row) => Number(row.VECTOR_NUM) > 3
+    && ['DX', 'DY', 'DZ', 'RX', 'RY', 'RZ'].some((name) => nonzero(row[name])));
+  if (rows.length === 0) return;
+  const vectors = [...new Set(rows.map((row) => Number(row.VECTOR_NUM)))].sort((a, b) => a - b);
+  const nodes = [...new Set(rows.map((row) => String(numberOrNull(row.NODE_NUM))))];
+  push(diagnostics, 'warn', 'ADVISORY', 'ACCDB_DISPLACEMENT_VECTORS_NOT_RUN',
+    `The model gives displacement vector(s) ${vectors.map((n) => `D${n}`).join(', ')} at node(s) ${listed(nodes)}. They pair with T4-T9, which no case here runs; D1-D3 are applied with T1-T3.`,
+    { vectors, nodeIds: nodes });
 }
 
 function diagnoseExtraConditions(elementRows, diagnostics) {

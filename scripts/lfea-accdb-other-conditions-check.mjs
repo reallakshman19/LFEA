@@ -13,9 +13,10 @@
  *           IXP-WPT to 1e-9.
  * OTHER-03  the coefficient a temperature load carries is sealed: changed or
  *           removed, the load is refused; zero is refused when it is sealed.
- * OTHER-04  a case is built only where every element has its value, and T2/T3
- *           not at all where the model has specified displacements; rows of a
- *           case not built are blocked and say why.
+ * OTHER-04  a case is built only where every element has its value (specified
+ *           displacements no longer stop T2/T3: D2 and D3 move with them,
+ *           lfea-accdb-displacement-check); rows of a case not built are
+ *           blocked and say why, a D2 movement row with the D2 code.
  * OTHER-05  the hydrotest against CAESAR CASE 1 (HYD) WW+HP: water at
  *           1000 kg/m3 without insulation (LFEA_HYDROTEST_WATER_DEFAULT), the
  *           model's own Bourdon setting (BM4_L was run with it on, the default)
@@ -38,8 +39,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readAccdbNamedTables } from '../src/core/fea-benchmarks/caesar-accdb-reader-core.js';
 import { requireLoadPrimitive, sealLoadPrimitive } from '../src/core/linear-fea-load-case/index.js';
+import { DISPLACEMENT_VECTOR_CASE_NOT_BUILT_CODE } from '../src/core/linear-piping-analysis-consumer/inputxml-linear-displacement-loads.js';
 import {
-  OTHER_TEMPERATURE_DISPLACEMENT_CODE,
   OTHER_TEMPERATURE_INCOMPLETE_CODE,
   otherTemperaturesBuilt,
   withoutUnbuiltOtherTemperature,
@@ -146,12 +147,14 @@ console.log('LFEA-OTHER-03 PASS the coefficient each temperature load carries is
 
 // OTHER-04
 const two = { segmentBindings: [{}, {}] };
-assert.deepEqual([...otherTemperaturesBuilt({ thermal2: [1, 2], thermal3: [1] }, two, 0)], ['T2']);
-assert.deepEqual([...otherTemperaturesBuilt({ thermal2: [1, 2], thermal3: [1, 2] }, two, 1)], []);
+assert.deepEqual([...otherTemperaturesBuilt({ thermal2: [1, 2], thermal3: [1] }, two)], ['T2']);
+assert.deepEqual([...otherTemperaturesBuilt({ thermal2: [1, 2], thermal3: [1, 2] }, two)], ['T2', 'T3']);
 const t2Row = { ledgerId: 'IXLOAD:THERMAL-T2:S1', disposition: 'COMPILED', primitiveIds: ['E1-T2'], limitationCode: null };
-assert.equal(withoutUnbuiltOtherTemperature(t2Row, new Set(), 0).limitationCode, OTHER_TEMPERATURE_INCOMPLETE_CODE);
-assert.equal(withoutUnbuiltOtherTemperature(t2Row, new Set(), 2).limitationCode, OTHER_TEMPERATURE_DISPLACEMENT_CODE);
-assert.equal(withoutUnbuiltOtherTemperature(t2Row, new Set(['T2']), 0), t2Row);
+assert.equal(withoutUnbuiltOtherTemperature(t2Row, new Set()).limitationCode, OTHER_TEMPERATURE_INCOMPLETE_CODE);
+assert.equal(withoutUnbuiltOtherTemperature(t2Row, new Set(['T2'])), t2Row);
+const d3Row = { ledgerId: 'IXLOAD:DISPLACEMENT-D3:X', disposition: 'COMPILED_WITH_DECLARED_LIMITATION', primitiveIds: ['D3-X-UY'], limitationCode: 'L' };
+assert.equal(withoutUnbuiltOtherTemperature(d3Row, new Set(['T2'])).limitationCode, DISPLACEMENT_VECTOR_CASE_NOT_BUILT_CODE);
+assert.equal(withoutUnbuiltOtherTemperature(d3Row, new Set(['T3'])), d3Row);
 assert.equal(hydrotestBuilt({ hydrotestWeight: [1], hydrotestPressure: [1] }, two), false);
 assert.equal(hydrotestBuilt({ hydrotestWeight: [1, 2], hydrotestPressure: [] }, two), false);
 assert.equal(hydrotestBuilt({ hydrotestWeight: [1, 2], hydrotestPressure: [1] }, two), true);

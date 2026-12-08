@@ -127,6 +127,11 @@ added large-export acceptance is met in SUS and 13 support values short in OPE
 
 ### P1.2 ACCDB specified displacements — M
 
+**Status (2026-12-08): displacements done** (step 1 of
+`docs/NEXT-5-STEPS-2026-12-08.md`): `INPUT_DISPLMNT` read as an optional
+table, D1–D3 paired with T1–T3 for both formats, the acceptance below met in
+`lfea-accdb-displacement-check`. Hangers are step 2.
+
 - InputXML `DISPLACEMENTS` are read (`inputxml-specified-displacement.js`);
   ACCDB displacements are not. Since 2026-12-03 they are at least named:
   `ACCDB_DISPLACEMENT_NOT_APPLIED` (CONDITIONAL) lists the elements, from

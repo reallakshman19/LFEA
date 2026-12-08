@@ -187,6 +187,7 @@
     "scripts/lfea-uniform-load-check.mjs",
     "scripts/lfea-b31-occasional-check.mjs",
     "scripts/lfea-accdb-other-conditions-check.mjs",
+    "scripts/lfea-accdb-displacement-check.mjs",
     "scripts/lfea-preflight-phase1-indexed-model-check.mjs",
     "scripts/lfea-preflight-phase1-live-ui-check.mjs",
     "scripts/lfea-preflight-phase1-master-authority-check.mjs",

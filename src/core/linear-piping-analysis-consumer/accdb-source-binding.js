@@ -1,6 +1,7 @@
 import { accdbTablesToCanonicalGeometry } from '../geometry/adapters/accdb-to-canonical-geometry.js';
 import { joinAccdbConnectedAnchors } from '../geometry/adapters/accdb-connected-anchors.js';
 import {
+  accdbDisplacementsByPointer,
   accdbRestraintsByNode,
   childFeatureRecords,
 } from './accdb-source-child-features.js';
@@ -42,6 +43,9 @@ export function parseAccdbModelHealthSource(sourceTables, options) {
   const reducersByPointer = indexByPointer(tables.INPUT_REDUCERS.rows, 'RED_PTR');
   const sifsByNode = groupByNode(tables.INPUT_SIFTEES.rows, 'NODE');
   const restraintsByNode = accdbRestraintsByNode(tables.INPUT_RESTRAINTS.rows, elementRows);
+  // Optional (accdb-to-canonical-geometry.js OPTIONAL_MODEL_TABLE_NAMES): without it a
+  // DISP_PTR finds no set, and the unread-feature finding stays.
+  const displacementsByPointer = accdbDisplacementsByPointer(tables.INPUT_DISPLMNT?.rows);
 
   // The same SI factors the geometry adapter resolved (label, or the file's
   // own conversion factor): the closure check compares like with like, and
@@ -77,7 +81,7 @@ export function parseAccdbModelHealthSource(sourceTables, options) {
       rawDelta: rawDeltaFor(row, lengthToMetres),
       rawAttributes: Object.freeze({ ...row }),
       childFeatures: Object.freeze(childFeatureRecords({
-        sourceFeatureId, row, rigidsByPointer, reducersByPointer, restraintsByNode, sifsByNode,
+        sourceFeatureId, row, rigidsByPointer, reducersByPointer, restraintsByNode, sifsByNode, displacementsByPointer,
       })),
       fieldEvidence: Object.freeze(fieldEvidence),
       canonicalSegmentId: segment?.id ?? null,

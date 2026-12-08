@@ -27,7 +27,7 @@ import { appendInputXmlHangerCases } from './inputxml-linear-hanger-cases.js';
 import { collectConstantEffortHangerLoads, collectHangerPreloads } from './inputxml-linear-hanger-preloads.js';
 import { collectDisplacementMovements } from './inputxml-linear-displacement-loads.js';
 import {
-  appendOtherTemperatureCases, collectOtherTemperaturePrimitives, otherTemperaturesBuilt, withoutUnbuiltOtherTemperature,
+  appendOtherTemperatureCases, collectOtherTemperatureMovements, collectOtherTemperaturePrimitives, otherTemperaturesBuilt, withoutUnbuiltOtherTemperature,
 } from './inputxml-linear-other-temperature-cases.js';
 import {
   appendHydrotestCase, collectHydrotestPrimitives, hydrotestBuilt, withoutUnbuiltHydrotest,
@@ -164,12 +164,12 @@ export function compileInputXmlLinearPhysicalCases(
   // rides with the gravity primitives into every weight-bearing case.
   primitives.constantEffort = collectConstantEffortHangerLoads(structural, gravityDirection, ledger);
   primitives.gravity.push(...primitives.constantEffort);
-  // Specified-displacement D1 acts where T1 does, so it rides with the
-  // temperature primitives (counted apart from them by thermalCoverageComplete).
-  primitives.thermal.push(...collectDisplacementMovements(structural, ledger));
+  // Specified-displacement D1 acts where T1 does, so it rides with the T1
+  // primitives (counted apart from them by thermalCoverageComplete); D2 and D3 with T2 and T3.
+  primitives.thermal.push(...collectDisplacementMovements(structural, ledger, 1));
+  collectOtherTemperatureMovements(structural, ledger, primitives);
   const forceSets = collectAppliedForceSets(structural, ledger);
-  const displacementCount = primitives.thermal.length - temperatureCount(primitives);
-  const otherBuilt = otherTemperaturesBuilt(primitives, structural, displacementCount);
+  const otherBuilt = otherTemperaturesBuilt(primitives, structural);
   const cases = buildCases(structural, loadCaseProfile, modelReference, primitives, forceSets);
   appendOtherTemperatureCases({ cases, structural, loadCaseProfile, modelReference, primitives, built: otherBuilt });
   const hydroBuilt = hydrotestBuilt(primitives, structural);
@@ -180,7 +180,7 @@ export function compileInputXmlLinearPhysicalCases(
   const thermalComplete = thermalCoverageComplete(primitives, structural);
   const finalizedLedger = ledger.map((row) => Object.freeze({
     ...withoutUnbuiltHydrotest(withoutUnbuiltOtherTemperature(
-      withoutUnbuiltThermalCase(row, thermalComplete), otherBuilt, displacementCount), hydroBuilt),
+      withoutUnbuiltThermalCase(row, thermalComplete), otherBuilt), hydroBuilt),
     caseIds: Object.freeze(uniqueAscii(
       row.primitiveIds.flatMap((primitiveId) => casesByPrimitive.get(primitiveId) ?? []),
     )),
