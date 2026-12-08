@@ -7,10 +7,12 @@ why) and `docs/NEXT-PHASES.md` (what to build next). Written 2026-11-30, at
 at `main` = `e8f2324` (step 4 merged), then after step 1 of the new plan (fast
 iterations, PR #35) and the obsolete-check removal (PR #36) merged.
 
-**Latest session:** `docs/HANDOVER-REPORT-2026-12-06.md` (steps 1–4 of
-`docs/NEXT-5-STEPS.md`: Bourdon, friction, raw units, T2/T3/hydrotest; open
-findings) and `docs/NEXT-5-STEPS-2026-12-06.md` (the next five coding steps,
-in order). The session before: `docs/HANDOVER-REPORT-2026-12-04.md`.
+**Latest session:** `docs/HANDOVER-REPORT-2026-12-08.md` (all five steps of
+`docs/NEXT-5-STEPS-2026-12-06.md` merged, PRs #34–#40: fast iterations,
+friction on operating cases, uniform g-loads, the occasional check; where
+LFEA stands against CAESAR; open findings) and `docs/NEXT-5-STEPS-2026-12-08.md`
+(the next five coding steps, in order). The sessions before:
+`docs/HANDOVER-REPORT-2026-12-06.md`, `docs/HANDOVER-REPORT-2026-12-04.md`.
 
 ## 1. What LFEA is
 
@@ -252,6 +254,10 @@ Main comparison scripts:
   minutes since 2026-12-06; it was 80). The same file, compared with CAESAR node by node: support loads
   and displacements, IXP-WP against CASE 12 and IXP-WPT against CASE 10 (the
   model's friction-free pair). Its pass marks are only raised.
+- `lfea-b31-occasional-caesar-comparison.mjs`: **local only, not in CI**
+  (about 11 minutes). The same file: the occasional increments' element end
+  moments and forces against CASE 13–20 − CASE 10, and the app's own
+  occasional check. Its pass marks are only raised.
 
 `lfea-caesar-end-key.mjs` maps LFEA element ends to CAESAR rows.
 
