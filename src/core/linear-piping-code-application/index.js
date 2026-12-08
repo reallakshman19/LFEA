@@ -41,6 +41,8 @@ export {
   computeB31ApplicationEvidenceHash,
 } from './b31-application.js';
 
+export { actionSourceCaseIds } from './action-sources.js';
+
 export {
   compileLinearPipingB31Application,
   requireLinearPipingB31Application,

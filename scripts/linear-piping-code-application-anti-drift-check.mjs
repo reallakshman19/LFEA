@@ -48,20 +48,30 @@ assert.doesNotMatch(nozzle, /compileSolverExecution|compileResultRecovery/u);
 const b31 = fs.readFileSync(path.join(ROOT, 'b31-application.js'), 'utf8');
 assert.match(b31, /requireResultRecovery/u);
 assert.match(b31, /compileCodeResult/u);
-const subtractionMatches = b31.match(/toPoint\.local\[field\]\s*-\s*fromPoint\.local\[field\]/gu) ?? [];
+// Action sources live in action-sources.js (step 5, 2026-12-07), which
+// b31-application.js imports; the subtraction is still written once.
+const actionSources = fs.readFileSync(path.join(ROOT, 'action-sources.js'), 'utf8');
+const subtraction = /toPoint\.local\[field\]\s*-\s*fromPoint\.local\[field\]/gu;
+const subtractionMatches = [b31, actionSources].flatMap((source) => source.match(subtraction) ?? []);
 assert.equal(
   subtractionMatches.length,
   1,
-  'CASE_RANGE resultant subtraction must have one implementation and be reused by both range categories.',
+  'CASE_RANGE resultant subtraction must have one implementation, reused by both range categories and the occasional increment.',
 );
+assert.match(b31, /resolveAction,\s*\}\s*from\s*'\.\/action-sources\.js';/u, 'b31-application.js resolves actions through action-sources.js.');
 assert.match(
-  b31,
-  /const RANGE_CATEGORIES = Object\.freeze\(\[\s*'DISPLACEMENT_STRESS_RANGE',\s*'EXPANSION_RANGE_ENVELOPE',\s*\]\);/u,
+  actionSources,
+  /export const RANGE_CATEGORIES = Object\.freeze\(\[\s*'DISPLACEMENT_STRESS_RANGE',\s*'EXPANSION_RANGE_ENVELOPE',\s*\]\);/u,
   'CASE_RANGE must admit exactly DISPLACEMENT_STRESS_RANGE and EXPANSION_RANGE_ENVELOPE.',
 );
 assert.match(
-  b31,
+  actionSources,
   /CASE_RANGE is only valid for DISPLACEMENT_STRESS_RANGE or EXPANSION_RANGE_ENVELOPE/u,
+);
+assert.match(
+  actionSources,
+  /if \(category !== 'OCCASIONAL'\)[\s\S]{0,120}OCCASIONAL_INCREMENT is only valid for OCCASIONAL/u,
+  'OCCASIONAL_INCREMENT must admit exactly OCCASIONAL.',
 );
 assert.match(
   b31,
@@ -70,8 +80,8 @@ assert.match(
 );
 assert.match(
   b31,
-  /sustainedStress:\s*acceptedSource\.sustainedStress/u,
-  'EXPANSION_RANGE_ENVELOPE sustainedStress must be wired into compileCodeResult.',
+  /let sustainedStress = acceptedSource\.sustainedStress;[\s\S]*compileCodeResult\(\{[\s\S]*?\bsustainedStress,\n/u,
+  'EXPANSION_RANGE_ENVELOPE sustainedStress must be wired into compileCodeResult (an occasional increment derives its own).',
 );
 assert.match(b31, /recoveryEvidenceHash/u);
 assert.match(b31, /computeB31ApplicationEvidenceHash/u);

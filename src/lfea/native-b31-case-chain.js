@@ -4,6 +4,7 @@ import {
   recoverComponentCodePoint,
   requireResultRecovery,
 } from '../core/linear-fea-result-recovery/index.js';
+import { actionSourceCaseIds } from '../core/linear-piping-code-application/action-sources.js';
 import { semanticHash } from '../core/shared-piping-model/canonical-json.js';
 import { deepFreeze } from '../core/shared-piping-model/immutable.js';
 import { compileInputXmlExecutionElementAuthorities } from '../core/linear-piping-analysis-consumer/inputxml-linear-execution-elements.js';
@@ -112,7 +113,7 @@ function requireCheckCaseCoverage(chains, checks) {
   const currentCaseIds = new Set(chains.map((row) => row.caseId));
   for (const check of checks) {
     const source = check.actionSource;
-    const caseIds = source.kind === 'CASE_RANGE' ? [source.fromCaseId, source.toCaseId] : [source.caseId];
+    const caseIds = actionSourceCaseIds(source);
     for (const caseId of caseIds) {
       if (!currentCaseIds.has(caseId)) {
         throw lfeaNativeB31Error('LFEA_NATIVE_B31_CURRENT_CASE_EXECUTION_REQUIRED',

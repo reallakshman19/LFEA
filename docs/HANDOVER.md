@@ -76,7 +76,7 @@ fail in CI.
 ```powershell
 node scripts/run-ci-checks.mjs
 ```
-289 checks in `scripts/ci-checks.json` (288 run here; the browser check runs
+290 checks in `scripts/ci-checks.json` (289 run here; the browser check runs
 with Playwright); locally it takes over 10 minutes, so run it in the
 background.
 
@@ -120,7 +120,7 @@ CI (`.github/workflows/ci.yml`) runs lint, `check:ci`, build plus
 | `src/workspace/` | Inherited LFEA pipeline UI: source workflow, pre-flight, diagnostics, model review, SVG, workbench, ACCDB intake, defaults (`lfea-thermal-default.js`, `lfea-hanger-design.js`, `lfea-default-case-selection.js`, `lfea-geometry-allowance.js`) |
 | `src/core/linear-fea-*` | The FEA engine: material, section, frame element, piping components (bend/reducer/tee/valve), model compiler, load case, solver, result recovery, B31 code engine, B31J factor calculator |
 | `src/core/geometry`, `piping-topology`, `shared-*`, `support-restraints` | Common geometry, InputXML/ACCDB adapters, topology, shared piping model, canonical JSON and semantic hashing |
-| `scripts/` | About 460 check scripts. `scripts/ci-checks.json` lists the 288 that CI runs. |
+| `scripts/` | About 460 check scripts. `scripts/ci-checks.json` lists the 289 that CI runs. |
 | `benchmarks/LFEA/` | `BM1/`, `BM4/` (`InputXML_BM4.xml`, `Output_BM4.xml`), `BM4/BM4_L/BM4_L.ACCDB`, `CAESAR_ACCDB/` profiles, `B31J/`, `B31_APPENDIX_D/`, `SPRING_DRAFT/` |
 | `e2e/` | Playwright specs. Only `lfea-standalone.spec.js` runs in CI; it **imports** `lfea-standalone-real-model.spec.js`. |
 | `docs/` | `ROADMAP.md`, `NEXT-PHASES.md`, `PRACTICAL_ANALYSIS_POLICY.md`, `AUDIT.md`, `DRIFT_REVIEW.md`, `UNWIRED_MODULES.md` |
@@ -289,6 +289,7 @@ Main comparison scripts:
 
 | PR | What |
 |---|---|
+| #40 | Occasional check and expansion envelope (step 5): each seismic combination minus a friction-free W+P1+T1 twin (`IXP-WPT.NF`, CAESAR's CASE 13 − CASE 10), checked as SL + S(increment) against 1.33 Sh (D2, labelled; `OCCASIONAL_INCREMENT` action source, `CODE_ENGINE_OCCASIONAL_SUSTAINED_ABS_SUM`); sealed `lfea-b31-expansion-envelope/v1` over T1–T3; one pressure resolver per case (BM4_L publish 142 s → 20 s); large export moment increments 716–762/868 (CASE 13–16) and 542–578/868 (CASE 17–20) within 5% of CAESAR's, 7840 occasional checks none over (highest 0.749); friction under large lateral loads tried and parked (docs) |
 | #39 | Uniform g-loads (step 4): ACCDB `INPUT_UNIFORM` read (g times each element's W weight, carried by element order); U1–U3 and CAESAR's W+P1+T1 ± U combinations as cases, friction-free as CAESAR ran them (D8, `LFEA_UNIFORM_LOAD_CASES_FRICTION_FREE`); reducers condensed under the combined acceleration; large export CASE 13–20 at 271–284/288 support values (`lfea-uniform-load-check`); friction that does not settle under large lateral loads documented as open |
 | #38 | Open items (new step 3): Fa, Fl and Fv include the friction force and equal the node reactions (`lfea-friction-support-loads-check.mjs`); spring hangers locked in the hydrotest, as CAESAR does (`LFEA_HYDROTEST_HANGERS_LOCKED`, `lfea-hydrotest-hanger-lock-check.mjs`); the reducer guard and the stage-2 friction hashes brought up to date and into CI, the tee 20295 check kept out as ROADMAP 2.5's test; D2 decided (k = 1.33, labelled; seismic only when defined) |
 | #37 | Friction on operating cases (new step 2): contacts rechecked once friction is within 10% (was 1%), so the large export's T2 case settles (237/288, was 204 at the cap); the remaining gap is CAESAR's own friction tolerance (87–115% of μN); `lfea-friction-gap-recheck-check.mjs` |
@@ -325,8 +326,15 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
 - Support friction can fail to settle under a large lateral load in a weight
   case: a support just past μN creeps out about 15% per solve and the case
   stops at the 60-solve cap, shown as `NOT_CONVERGED_SOLVE_CAP` with the last
-  solved state (`docs/PRACTICAL_ANALYSIS_POLICY.md`, "Uniform g-loads"). The code check covers sustained and expansion only: no
-  occasional check yet (step 5 of `docs/NEXT-5-STEPS-2026-12-06.md`).
+  solved state (`docs/PRACTICAL_ANALYSIS_POLICY.md`, "Uniform g-loads").
+  A fix was tried on 2026-12-07 and parked (owner: settle): no variant beat
+  today's iteration on every large-export case; what was tried, the numbers
+  and when to revisit are in the same section.
+- The occasional check covers the seismic uniform-load cases only (since
+  2026-12-07, step 5): SL + |combination − W+P1+T1 without friction| against
+  1.33 Sh (D2), CAESAR's default ABS. No wind, no user-defined combinations
+  (SRSS, scalar), and the expansion envelope takes the largest per-temperature
+  range: ranges between two operating cases are not formed.
 - No material database: Sc and Sh are typed in.
   - CAESAR-matched thermal strain exists for carbon and C-Mn steels only
     (48 CAESAR numbers, back-calculated on A106 B; since 2026-12-03).
@@ -461,6 +469,21 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   in another case fails the primitive schema. `operatingBase` in
   `inputxml-linear-uniform-load-cases.js` takes the raw gravity, pressure and
   thermal lists.
+- **Three action sources.** A B31 check reads one case (`SINGLE_CASE`), a
+  range (`CASE_RANGE`, the range categories only) or an occasional increment
+  (`OCCASIONAL_INCREMENT {sustainedCaseId, fromCaseId, toCaseId}`, OCCASIONAL
+  only), all in `src/core/linear-piping-code-application/action-sources.js`.
+  Anything that lists a check's cases uses `actionSourceCaseIds`; the
+  anti-drift check pins the one subtraction. The application derives an
+  occasional check's SL itself: a native occasional check never carries
+  `sustainedStress`.
+- **One pressure resolver per case.** The application resolves each check's
+  pressure through its case's `createPressureStressResolver` (built once in
+  `canonicalCases`). Calling `resolvePressureStressContribution` per check
+  re-validates the whole physical case each time: checks × primitives. With
+  three calls per occasional check that took BM4_L's code check with the
+  seismic cases to 142 s (20 s now); on the large export it ran 25 minutes
+  without finishing.
 - **Comparing iteration speed-ups.** `createLfeaNativeExecutionAuthority({ trialSolves: false })`
   solves every iteration through the governed gateway: slower, same batch.
 - **Allowables.** BM1 and BM4 leave `ALLOWABLESTRESS` at CAESAR's

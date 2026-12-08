@@ -252,14 +252,33 @@ test('B43-T02', 'SUSTAINED override uses its own area and section modulus with i
   };
 });
 
-test('B43-T03', 'OCCASIONAL refuses a sustained-only section override', () => {
+// Since step 5 (2026-12-07): B31.3 para. 302.3.6(a) computes occasional
+// stresses as SL is computed (para. 320, nominal wall less allowances), so
+// OCCASIONAL takes the sustained section exactly as SUSTAINED does.
+test('B43-T03', 'OCCASIONAL uses the sustained section with the SUSTAINED ratios and refuses a different outer diameter', () => {
+  const nominal = compileCodeResult(categoryArgs('OCCASIONAL'));
+  const reduced = compileCodeResult({
+    ...categoryArgs('OCCASIONAL'),
+    sustainedSectionResolution: sustainedSection,
+  });
+  assertClose(
+    reduced.stressTerms.axial / nominal.stressTerms.axial,
+    expectedAxialRatio,
+    'occasional axial stress scaling',
+  );
+  assertClose(
+    reduced.stressTerms.inPlaneBending / nominal.stressTerms.inPlaneBending,
+    expectedBendingRatio,
+    'occasional bending stress scaling',
+  );
   expectCode(
     () => compileCodeResult({
       ...categoryArgs('OCCASIONAL'),
-      sustainedSectionResolution: sustainedSection,
+      sustainedSectionResolution: mismatchedSection,
     }),
-    'CODE_ENGINE_SUSTAINED_SECTION_OVERRIDE_CATEGORY_MISMATCH',
+    'CODE_ENGINE_SUSTAINED_SECTION_OVERRIDE_GEOMETRY_MISMATCH',
   );
+  return { axialRatio: expectedAxialRatio, bendingRatio: expectedBendingRatio };
 });
 
 test('B43-T04', 'DISPLACEMENT_STRESS_RANGE refuses a sustained-only section override', () => {

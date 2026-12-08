@@ -135,11 +135,30 @@ export function resolvePressureStressContribution({
   sectionResolution,
   suppliedContribution,
 }) {
+  return createPressureStressResolver(loadCase)({ frameElementRecord, sectionResolution, suppliedContribution });
+}
+
+/**
+ * One physical case's resolver, for many checks: the case is accepted once and
+ * its PRESSURE primitives indexed by element (the first per element, as a scan
+ * finds it), so each check costs a lookup, not a re-validation of the case.
+ */
+export function createPressureStressResolver(loadCase) {
   const acceptedLoadCase = requirePhysicalLoadCase(loadCase);
-  const element = requireFrameElement(frameElementRecord);
-  const pressurePrimitive = acceptedLoadCase.primitives.find(
-    (primitive) => primitive.kind === 'PRESSURE' && primitive.elementId === element.elementId,
+  const pressureByElement = new Map();
+  for (const primitive of acceptedLoadCase.primitives) {
+    if (primitive.kind === 'PRESSURE' && !pressureByElement.has(primitive.elementId)) {
+      pressureByElement.set(primitive.elementId, primitive);
+    }
+  }
+  return ({ frameElementRecord, sectionResolution, suppliedContribution }) => resolveFromPrimitive(
+    pressureByElement.get(requireFrameElement(frameElementRecord).elementId),
+    sectionResolution,
+    suppliedContribution,
   );
+}
+
+function resolveFromPrimitive(pressurePrimitive, sectionResolution, suppliedContribution) {
   if (pressurePrimitive === undefined) return suppliedContribution;
 
   requireNoUnsupportedEffects(pressurePrimitive);

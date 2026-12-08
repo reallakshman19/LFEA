@@ -27,7 +27,10 @@
  * Everything but OTHER-05 runs with support friction off: linear, and quick.
  * OTHER-06  the B31.3 expansion check runs for each operating case
  *           (WPT, WPT2, WPT3 minus WP) and the status says the Code tab names
- *           the governing range.
+ *           the governing range. The sealed expansion envelope keeps, at each
+ *           point, the largest of the three, is bound to the application's
+ *           identity (a tampered one is refused), and is absent with one
+ *           operating case.
  *
  * PASS_MARKS are only ever raised (docs/HANDOVER.md, rule 2).
  */
@@ -53,6 +56,9 @@ import { createLfeaNativeB31PublicationAuthority } from '../src/lfea/native-b31-
 import { createLfeaNativeExecutionAuthority } from '../src/lfea/native-execution-authority.js';
 import { createLfeaNativeResultsAuthority } from '../src/lfea/native-results-authority.js';
 import { runLfeaPracticalB31Check } from '../src/lfea/practical-b31-check.js';
+import { requireLfeaB31ExpansionEnvelope, sealLfeaB31ExpansionEnvelope } from '../src/lfea/native-b31-expansion-envelope.js';
+import { buildLfeaB31CodeSummary } from '../src/lfea/native-b31-summary.js';
+import { lfeaB31SummaryPanel } from '../src/lfea/native-b31-summary-view.js';
 import { createLfeaAccdbIntake, prepareLfeaAccdbPreFlight, readLfeaAccdbSource } from '../src/workspace/lfea-accdb-source.js';
 import { lfeaDefaultRequestedCaseIds } from '../src/workspace/lfea-default-case-selection.js';
 import { authorizeLinearPipingInputXmlPreFlight } from '../src/workspace/linear-piping-inputxml-prefea.js';
@@ -216,7 +222,46 @@ const expansionIds = b31.getState().application.results.map((row) => row.checkId
 for (const caseId of ['IXP-WPT', 'IXP-WPT2', 'IXP-WPT3']) {
   assert.ok(expansionIds.some((id) => id.endsWith(`-${caseId}-IXP-WP`)), `Expansion checks for ${caseId} minus IXP-WP.`);
 }
-console.log('LFEA-OTHER-06 PASS the B31.3 expansion check runs for WPT, WPT2 and WPT3, and the status names the governing range');
+// The envelope over T1-T3, sealed beside the per-temperature ranges.
+const application = b31.getState().application;
+const envelope = sealLfeaB31ExpansionEnvelope(application);
+assert.deepEqual([...envelope.operatingCaseIds], ['IXP-WPT', 'IXP-WPT2', 'IXP-WPT3']);
+const rangeRows = application.results.filter((row) => row.codeResult.category === 'DISPLACEMENT_STRESS_RANGE');
+assert.equal(envelope.pointCount * 3, rangeRows.length, 'every point has a range per operating case');
+for (const point of envelope.points) {
+  const own = rangeRows.filter((row) => row.codeResult.componentId === point.componentId && row.codeResult.codePointId === point.codePointId);
+  assert.equal(point.utilization, Math.max(...own.map((row) => row.codeResult.utilization)), `${point.codePointId}: the largest range`);
+  assert.equal(own.find((row) => row.checkId === point.governingCheckId).actionSource.toCaseId, point.governingCaseId);
+}
+assert.equal(envelope.governing.utilization, Math.max(...rangeRows.map((row) => row.codeResult.utilization)));
+assert.equal(envelope.applicationSemanticHash, application.semanticHash);
+assert.equal(requireLfeaB31ExpansionEnvelope(envelope, application), envelope);
+const tampered = { ...envelope, points: envelope.points.map((row, index) => (index === 0 ? { ...row, utilization: row.utilization / 2 } : row)) };
+assert.throws(() => requireLfeaB31ExpansionEnvelope(tampered, application), { code: 'LFEA_B31_EXPANSION_ENVELOPE_STALE' });
+assert.equal(sealLfeaB31ExpansionEnvelope({ ...application, results: application.results.filter((row) => !row.checkId.includes('-IXP-WPT2-') && !row.checkId.includes('-IXP-WPT3-')) }), null,
+  'one operating case: no envelope');
+const envelopeCard = buildLfeaB31CodeSummary(b31.getState(), preFlight).expansionEnvelope;
+assert.equal(envelopeCard.record.semanticHash, envelope.semanticHash);
+assert.equal(envelopeCard.governing.ratio, envelope.governing.utilization);
+assert.match(envelope.basis, /^LFEA_EXPANSION_ENVELOPE_PER_TEMPERATURE: .*NOT ENGINEER-REVIEWED\.$/u);
+// The Code tab card, rendered on a minimal document stand-in.
+const element = () => {
+  const node = { children: [], dataset: {}, style: {}, textContent: '', title: '', className: '' };
+  node.append = (...children) => node.children.push(...children);
+  node.addEventListener = () => {};
+  return node;
+};
+const flatten = (node) => [node, ...(node.children ?? []).flatMap((child) => (typeof child === 'object' ? flatten(child) : []))];
+const panel = lfeaB31SummaryPanel({ createElement: element }, b31.getState(), preFlight);
+const card = flatten(panel).find((node) => node.dataset.role === 'lfea-b31-summary-envelope');
+assert.ok(card, 'the Code tab shows the envelope card');
+const cardText = flatten(card).map((node) => node.textContent).join(' | ');
+assert.match(cardText, new RegExp(`Expansion envelope · ${envelope.pointCount} points over 3 operating cases`, 'u'));
+assert.match(cardText, new RegExp(`governs at ${envelope.governingCaseCounts.map((row) => `${row.caseId} ${row.pointCount}`).join(', ')}`, 'u'));
+assert.match(cardText, /per-temperature ranges only \(LFEA_EXPANSION_ENVELOPE_PER_TEMPERATURE\)/u);
+assert.equal(card.title, envelope.basis);
+console.log(`LFEA-OTHER-06 PASS the B31.3 expansion check runs for WPT, WPT2 and WPT3; the sealed envelope keeps the largest of the three at ${envelope.pointCount} points `
+  + `(governs: ${envelope.governingCaseCounts.map((row) => `${row.caseId} ${row.pointCount}`).join(', ')}; highest ${envelope.governing.utilization.toFixed(3)})`);
 
 console.log(JSON.stringify({
   check: 'lfea-accdb-other-conditions', status: 'PASS', seconds: Math.round((Date.now() - started) / 1000),

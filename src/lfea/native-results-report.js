@@ -27,6 +27,8 @@ const ROLE_LABELS = Object.freeze({
   UNIFORM_LOAD: 'Uniform load alone (g times element weight)',
   WEIGHT_PRESSURE_TEMPERATURE_UNIFORM: 'Operating with uniform loads (weight + pressure + temperature ± U)',
   WEIGHT_TEMPERATURE_UNIFORM: 'Operating with uniform loads (weight + temperature ± U)',
+  WEIGHT_PRESSURE_TEMPERATURE_NO_FRICTION: 'Operating without friction (weight + pressure + temperature), the seismic base',
+  WEIGHT_TEMPERATURE_NO_FRICTION: 'Operating without friction (weight + temperature), the seismic base',
 });
 const ACTION_FIELDS = Object.freeze(['fx', 'fy', 'fz', 'mx', 'my', 'mz']);
 const MM_PER_M = 1000;

@@ -1,5 +1,5 @@
 import { isCaesarUnsetSentinel } from '../core/geometry/adapters/caesar-unset-sentinel.js';
-import { isUniformLoadOperatingRole } from '../core/linear-piping-analysis-consumer/inputxml-linear-uniform-load-cases.js';
+import { isUniformLoadFrictionFreeRole } from '../core/linear-piping-analysis-consumer/inputxml-linear-uniform-load-cases.js';
 import { TRANSLATIONS, compareAscii } from './unilateral-candidates.js';
 
 /**
@@ -85,18 +85,19 @@ export function lfeaFrictionSupports(friction, constraints, contactInputs) {
 
 /**
  * Friction acts in the cases that carry the pipe's weight (owner decision D1),
- * except the operating combinations with uniform loads, solved without it as
- * CAESAR ran them (owner decision 2026-12-07, LFEA_UNIFORM_LOAD_FRICTION_FREE).
+ * except the operating combinations with uniform loads and their W+P1+T1
+ * twin, solved without it as CAESAR ran them (owner decision 2026-12-07,
+ * LFEA_UNIFORM_LOAD_FRICTION_FREE; LFEA_OCCASIONAL_FRICTION_FREE_TWIN).
  */
 export function lfeaFrictionCaseIds(preparation) {
   return new Set(physicalCases(preparation)
-    .filter((row) => String(row.caseRole ?? '').startsWith('WEIGHT') && !isUniformLoadOperatingRole(row.caseRole))
+    .filter((row) => String(row.caseRole ?? '').startsWith('WEIGHT') && !isUniformLoadFrictionFreeRole(row.caseRole))
     .map((row) => row.caseId));
 }
 
-/** The weight cases solved without friction: the operating combinations with uniform loads. */
+/** The weight cases solved without friction: the operating combinations with uniform loads and their twin. */
 export function lfeaFrictionFreeUniformCaseIds(preparation) {
-  return new Set(physicalCases(preparation).filter((row) => isUniformLoadOperatingRole(row.caseRole)).map((row) => row.caseId));
+  return new Set(physicalCases(preparation).filter((row) => isUniformLoadFrictionFreeRole(row.caseRole)).map((row) => row.caseId));
 }
 
 function physicalCases(preparation) {

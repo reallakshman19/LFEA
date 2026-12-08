@@ -99,6 +99,27 @@ export function buildB31SustainedCheck({ preFlight, elementId, end, caseId, chec
 }
 
 /**
+ * Build one OCCASIONAL check: the sustained case's SL plus the stress of the
+ * seismic increment, toCase (W+P1+T1 +/- U) minus fromCase (its friction-free
+ * twin), as CAESAR's default ABS combination. Section, indices and pressure
+ * input are the sustained check's, so the SL inside is that check's stress.
+ */
+export function buildB31OccasionalCheck({
+  preFlight, elementId, end, sustainedCaseId, fromCaseId, toCaseId, checkId, fitting = null, occasionalCategoryId,
+}) {
+  const sustained = buildB31SustainedCheck({ preFlight, elementId, end, caseId: sustainedCaseId, checkId, fitting });
+  return Object.freeze({
+    ...sustained,
+    category: 'OCCASIONAL',
+    combinationId: `${sustainedCaseId}-PLUS-${toCaseId}-MINUS-${fromCaseId}`,
+    actionSource: Object.freeze({ kind: 'OCCASIONAL_INCREMENT', sustainedCaseId, fromCaseId, toCaseId }),
+    evaluationCaseId: toCaseId,
+    sectionBasisReason: `B31.3 occasional (para. 302.3.6(a)) on the sustained section: ${sustained.sectionBasisReason.replace(/^B31\.3 sustained section/u, 'section')}`,
+    occasionalCategoryId,
+  });
+}
+
+/**
  * Build one DISPLACEMENT_STRESS_RANGE (expansion) check: the action range from
  * the sustained case to the operating case (CAESAR's EXP = OPE - SUS), with
  * the fitting's displacement SIFs (or unity), on the nominal (uncorroded)
