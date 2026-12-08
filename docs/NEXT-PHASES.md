@@ -8,6 +8,10 @@
 > **2026-12-06:** the next five steps are in `docs/NEXT-5-STEPS-2026-12-06.md`:
 > faster friction iterations, friction on operating cases, open items, then
 > uniform g-loads and the occasional check (P2.1, P2.2).
+> **2026-12-08:** all five are done (PRs #35–#40). The next five are in
+> `docs/NEXT-5-STEPS-2026-12-08.md`: ACCDB displacements and hangers (P1.2),
+> the residual mismatches (P1.4), hygiene and the v0.2.0-alpha release
+> (P1.5), then materials (P2.3). New decision D9 (the release) is listed there.
 
 Written 2026-11-30, at `main` = `45b14d2` (v0.1.0-alpha.1). This plan
 supersedes the ordering in `docs/ROADMAP.md`; that file stays as the
