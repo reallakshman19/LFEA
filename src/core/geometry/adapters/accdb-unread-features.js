@@ -26,8 +26,9 @@
  * Only tables already in the eleven-table model contract are read: the
  * pointer columns and the T/P fields of INPUT_BASIC_ELEMENT_DATA, and the
  * feature counts and vertical axis of INPUT_CONTROL. The optional tables
- * (INPUT_UNIFORM, INPUT_DISPLMNT) are consulted only to drop a finding for
- * what the run does apply.
+ * (INPUT_UNIFORM, INPUT_DISPLMNT, INPUT_HANGERS) are consulted only to drop a
+ * finding for what the run does apply, and to name what a read hanger declares
+ * that is not used.
  */
 export const ACCDB_UNREAD_FEATURE_LABELLED_DEFAULT = 'ACCDB_UNREAD_FEATURE_OMITTED_V1';
 const NOT_REVIEWED = 'NOT ENGINEER-REVIEWED (feature declared in the CAESAR model, not modelled here)';
@@ -88,6 +89,8 @@ export function diagnoseAccdbUnreadFeatures(tables, diagnostics) {
     // Specified displacements are read when every set is in INPUT_DISPLMNT
     // (accdb-source-child-features.js): D1-D3 move with T1-T3.
     if (feature.pointer === 'DISP_PTR' && displacementsAllRead(tables, elementRows)) continue;
+    // Hangers are read when every set is in INPUT_HANGERS (accdb-source-child-features.js).
+    if (feature.pointer === 'HGR_PTR' && setsAllRead(tables?.INPUT_HANGERS, 'HANGER_PTR', elementRows, 'HGR_PTR')) continue;
     const elementIds = elementRows
       .filter((row) => positive(row[feature.pointer]))
       .map((row) => String(row.ELEMENTID));
@@ -99,6 +102,7 @@ export function diagnoseAccdbUnreadFeatures(tables, diagnostics) {
       { sourceElementIds: elementIds, declaredCount, controlField: feature.count, pointerField: feature.pointer });
   }
   diagnoseUnrunDisplacementVectors(tables, elementRows, diagnostics);
+  diagnoseHangerDataNotRead(tables, elementRows, diagnostics);
   diagnoseExtraConditions(elementRows, diagnostics);
   diagnoseVerticalAxis(control, diagnostics);
   return diagnostics;
@@ -123,10 +127,36 @@ function uniformLoadsAllRead(tables, elementRows) {
 
 /** True where every displacement set an element points to is in INPUT_DISPLMNT. */
 function displacementsAllRead(tables, elementRows) {
-  const pointers = [...new Set(elementRows.filter((row) => positive(row.DISP_PTR)).map((row) => Number(row.DISP_PTR)))];
+  return setsAllRead(tables?.INPUT_DISPLMNT, 'DISP_PTR', elementRows, 'DISP_PTR');
+}
+
+/** True where every set an element's `elementPointer` names has a row in `table` (by `tablePointer`). */
+function setsAllRead(table, tablePointer, elementRows, elementPointer) {
+  const pointers = [...new Set(elementRows.filter((row) => positive(row[elementPointer])).map((row) => Number(row[elementPointer])))];
   if (pointers.length === 0) return false;
-  const rows = tables?.INPUT_DISPLMNT?.rows ?? [];
-  return pointers.every((pointer) => rows.some((row) => Number(row.DISP_PTR) === pointer));
+  const rows = table?.rows ?? [];
+  return pointers.every((pointer) => rows.some((row) => Number(row[tablePointer]) === pointer));
+}
+
+/**
+ * A read hanger is designed by the two-pass default (lfea-hanger-design.js),
+ * as CAESAR would size it, and acts on its own node towards ground. What a
+ * hanger record declares beyond that -- a constant-effort load, a cold or hot
+ * load, a connected node -- is not used, and is named here.
+ */
+const HANGER_FIELDS_NOT_READ = Object.freeze(['CONST_EFF_LOAD', 'COLD_LOAD', 'HOT_LOAD', 'CNODE']);
+function diagnoseHangerDataNotRead(tables, elementRows, diagnostics) {
+  if (!setsAllRead(tables?.INPUT_HANGERS, 'HANGER_PTR', elementRows, 'HGR_PTR')) return;
+  const pointers = new Set(elementRows.filter((row) => positive(row.HGR_PTR)).map((row) => Number(row.HGR_PTR)));
+  const hangers = (tables.INPUT_HANGERS.rows ?? [])
+    .filter((row) => pointers.has(Number(row.HANGER_PTR)))
+    .map((row) => ({ nodeId: String(numberOrNull(row.NODE)), fields: HANGER_FIELDS_NOT_READ.filter((name) => positive(row[name])) }))
+    .filter((row) => row.fields.length > 0);
+  if (hangers.length === 0) return;
+  const fields = HANGER_FIELDS_NOT_READ.filter((name) => hangers.some((row) => row.fields.includes(name)));
+  push(diagnostics, 'warn', 'CONDITIONAL', 'ACCDB_HANGER_DECLARED_DATA_NOT_READ',
+    `${hangers.length} hanger(s), at node(s) ${listed(hangers.map((row) => row.nodeId))}, declare ${fields.join(', ')}. These are not used: each hanger is designed here from a restrained-weight pass, as CAESAR would size it, and acts on its own node towards ground.`,
+    { hangers, fields });
 }
 
 /**

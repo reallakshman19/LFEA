@@ -82,6 +82,8 @@ function joinOnce(tables) {
     INPUT_RESTRAINTS: rewrite('INPUT_RESTRAINTS', ['NODE_NUM', 'CNODE'], (row) => !dropped.has(row)),
     // A specified displacement on a joined node moves the joined node.
     ...(tables.INPUT_DISPLMNT ? { INPUT_DISPLMNT: rewrite('INPUT_DISPLMNT', ['NODE_NUM']) } : {}),
+    // So does a hanger.
+    ...(tables.INPUT_HANGERS ? { INPUT_HANGERS: rewrite('INPUT_HANGERS', ['NODE', 'CNODE']) } : {}),
   };
   const frozen = Object.freeze(joins);
   joinedTables.set(result, frozen);

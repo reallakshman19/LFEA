@@ -2,6 +2,7 @@ import { accdbTablesToCanonicalGeometry } from '../geometry/adapters/accdb-to-ca
 import { joinAccdbConnectedAnchors } from '../geometry/adapters/accdb-connected-anchors.js';
 import {
   accdbDisplacementsByPointer,
+  accdbHangersByPointer,
   accdbRestraintsByNode,
   childFeatureRecords,
 } from './accdb-source-child-features.js';
@@ -46,6 +47,7 @@ export function parseAccdbModelHealthSource(sourceTables, options) {
   // Optional (accdb-to-canonical-geometry.js OPTIONAL_MODEL_TABLE_NAMES): without it a
   // DISP_PTR finds no set, and the unread-feature finding stays.
   const displacementsByPointer = accdbDisplacementsByPointer(tables.INPUT_DISPLMNT?.rows);
+  const hangersByPointer = accdbHangersByPointer(tables.INPUT_HANGERS?.rows);
 
   // The same SI factors the geometry adapter resolved (label, or the file's
   // own conversion factor): the closure check compares like with like, and
@@ -82,6 +84,7 @@ export function parseAccdbModelHealthSource(sourceTables, options) {
       rawAttributes: Object.freeze({ ...row }),
       childFeatures: Object.freeze(childFeatureRecords({
         sourceFeatureId, row, rigidsByPointer, reducersByPointer, restraintsByNode, sifsByNode, displacementsByPointer,
+        hangersByPointer,
       })),
       fieldEvidence: Object.freeze(fieldEvidence),
       canonicalSegmentId: segment?.id ?? null,

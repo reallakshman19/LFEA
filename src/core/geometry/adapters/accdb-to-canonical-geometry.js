@@ -247,11 +247,11 @@ const MODEL_TABLE_NAMES = Object.freeze([
  * Read when present, never required: an export without one, or a caller that
  * passes only the eleven model tables, gets the uniform-load or displacement
  * finding instead (accdb-unread-features.js). The intake seals each only when
- * it has rows, so a model without uniform loads or specified displacements
- * keeps its identity. INPUT_DISPLMNT is read by the source binding
- * (accdb-source-child-features.js), not by this adapter.
+ * it has rows, so a model without uniform loads, specified displacements or
+ * hangers keeps its identity. INPUT_DISPLMNT and INPUT_HANGERS are read by the
+ * source binding (accdb-source-child-features.js), not by this adapter.
  */
-export const OPTIONAL_MODEL_TABLE_NAMES = Object.freeze(['INPUT_UNIFORM', 'INPUT_DISPLMNT']);
+export const OPTIONAL_MODEL_TABLE_NAMES = Object.freeze(['INPUT_UNIFORM', 'INPUT_DISPLMNT', 'INPUT_HANGERS']);
 
 /** CAESAR's UTYPE for a uniform load given in g (a multiple of the element's weight). */
 const ACCDB_UNIFORM_TYPE_G = 1;

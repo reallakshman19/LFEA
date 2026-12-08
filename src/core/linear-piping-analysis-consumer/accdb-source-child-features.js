@@ -2,8 +2,8 @@ import { accdbRestraintTypeCorrespondence } from '../geometry/adapters/accdb-res
 
 /**
  * The child features an ACCDB element carries -- rigids, reducers, restraints,
- * SIFs and specified displacements -- in the shape the governed feature
- * inventory reads.
+ * SIFs, specified displacements and hangers -- in the shape the governed
+ * feature inventory reads.
  *
  * Split out of accdb-source-binding.js when that file outgrew this project's
  * module size limit. The binding still owns the element records and their
@@ -12,6 +12,7 @@ import { accdbRestraintTypeCorrespondence } from '../geometry/adapters/accdb-res
 
 export function childFeatureRecords({
   sourceFeatureId, row, rigidsByPointer, reducersByPointer, restraintsByNode, sifsByNode, displacementsByPointer,
+  hangersByPointer,
 }) {
   const records = [];
   const rigidPointer = numberOrNull(row.RIGID_PTR);
@@ -103,8 +104,47 @@ export function childFeatureRecords({
     }
   }
   records.push(...displacementFeatures(sourceFeatureId, row, displacementsByPointer));
+  records.push(...hangerFeatures(sourceFeatureId, row, hangersByPointer));
   return records;
 }
+
+/**
+ * CAESAR hangers (INPUT_HANGERS) as InputXML's HANGER records: one per row of
+ * the set the element's HGR_PTR names (HANGER_PTR), with CAESAR's own field
+ * names, which its InputXML HANGER tag uses too (NODE, CNODE, CONST_EFF_LOAD,
+ * LOAD_VAR, COLD_LOAD, HOT_LOAD, NUM_HGR, HGR_TABLE, ...). The inventory
+ * classifies them exactly as it does InputXML's (inputxml-predefined-hanger.js):
+ * neither record carries a spring rate, so each is a hanger CAESAR would size,
+ * designed by the two-pass default (lfea-hanger-design.js).
+ */
+function hangerFeatures(sourceFeatureId, row, hangersByPointer) {
+  const pointer = numberOrNull(row.HGR_PTR);
+  if (pointer === null || pointer <= 0 || !hangersByPointer) return [];
+  return (hangersByPointer.get(pointer) ?? []).map((entry, ordinal) => Object.freeze({
+    sourceFeatureId: `${sourceFeatureId}/HANGER[${ordinal}]`,
+    parentFeatureId: sourceFeatureId,
+    kind: 'HANGER',
+    ordinal,
+    rawAttributes: Object.freeze(Object.fromEntries(Object.keys(entry)
+      .filter((name) => !HANGER_BOOKKEEPING_COLUMNS.has(name))
+      .sort()
+      .map((name) => [name, name === 'NODE' ? cleanNodeId(entry.NODE) || null : entry[name] ?? null]))),
+  }));
+}
+
+/** INPUT_HANGERS rows grouped by their set (HANGER_PTR), in table order. */
+export function accdbHangersByPointer(rows) {
+  const byPointer = new Map();
+  for (const row of rows ?? []) {
+    const pointer = numberOrNull(row.HANGER_PTR);
+    if (pointer === null) continue;
+    if (!byPointer.has(pointer)) byPointer.set(pointer, []);
+    byPointer.get(pointer).push(row);
+  }
+  return byPointer;
+}
+
+const HANGER_BOOKKEEPING_COLUMNS = new Set(['JOBNAME', 'ISSUE_NO', 'UPDATE_TIME', 'HANGER_PTR']);
 
 /**
  * CAESAR specified displacements (INPUT_DISPLMNT) as InputXML's DISPLACEMENTS

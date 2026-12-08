@@ -347,9 +347,13 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
     (48 CAESAR numbers, back-calculated on A106 B; since 2026-12-03).
   - Each check set covers one material.
 - Not read yet:
-  - ACCDB hangers, specified displacements, uniform loads in force per
-    length, wind loads, nozzle flexibility, and T4–T9 / P2–P9 (each named on
-    import, see `accdb-unread-features.js`);
+  - uniform loads in force per length, wind loads, nozzle flexibility, and
+    T4–T9 / P2–P9 (each named on import, see `accdb-unread-features.js`);
+    ACCDB specified displacements and hangers are read since 2026-12-08;
+  - a predefined spring hanger: neither CAESAR export holds its spring rate,
+    so every hanger is designed as CAESAR would size it, and its own
+    `CONST_EFF_LOAD`, `COLD_LOAD`, `HOT_LOAD` and `CNODE` are not used (an
+    ACCDB names them);
   - InputXML uniform loads (no benchmark has them);
   - an InputXML reducer's own small-end wall, when the file has no reducer
     record (the next element's wall stands in);

@@ -130,7 +130,10 @@ added large-export acceptance is met in SUS and 13 support values short in OPE
 **Status (2026-12-08): displacements done** (step 1 of
 `docs/NEXT-5-STEPS-2026-12-08.md`): `INPUT_DISPLMNT` read as an optional
 table, D1–D3 paired with T1–T3 for both formats, the acceptance below met in
-`lfea-accdb-displacement-check`. Hangers are step 2.
+`lfea-accdb-displacement-check`. **Hangers done 2026-12-08** (step 2):
+`INPUT_HANGERS` read as an optional table into CAESAR-named HANGER records,
+designed as CAESAR would size them (neither export holds a spring rate);
+`lfea-accdb-hanger-check`.
 
 - InputXML `DISPLACEMENTS` are read (`inputxml-specified-displacement.js`);
   ACCDB displacements are not. Since 2026-12-03 they are at least named:
