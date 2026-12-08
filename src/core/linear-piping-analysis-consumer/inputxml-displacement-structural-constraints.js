@@ -9,7 +9,8 @@ const ALLOWED_DISPOSITIONS = new Set(['IMPLEMENTED_EXACTLY', 'IMPLEMENTED_WITH_D
 /**
  * Specified displacements (inputxml-specified-displacement.js) as prescribed
  * slots: each held DOF is a NODAL_RESTRAINT the load cases give a value --
- * zero, or D1 in the temperature cases (inputxml-linear-displacement-loads.js).
+ * zero, or D1, D2 or D3 in the T1, T2 or T3 cases
+ * (inputxml-linear-displacement-loads.js).
  * `occupied` is the restraint compiler's node:DOF map: a DOF a restraint
  * already holds cannot also be moved, so that combination is refused.
  */
@@ -51,7 +52,13 @@ export function compileInputXmlDisplacementConstraints({
         behavior: 'PRESCRIBED_SLOT',
       }));
       declarationIds.push(declarationId);
-      slots.push(Object.freeze({ slotId: declarationId, dof, d1Value: item.classification.d1Values[dof] }));
+      slots.push(Object.freeze({
+        slotId: declarationId,
+        dof,
+        d1Value: item.classification.d1Values[dof],
+        d2Value: item.classification.d2Values[dof],
+        d3Value: item.classification.d3Values[dof],
+      }));
     }
     bindings.push(Object.freeze({
       sourceKind: 'DISPLACEMENTS',

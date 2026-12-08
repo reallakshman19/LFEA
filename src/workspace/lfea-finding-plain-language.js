@@ -73,6 +73,7 @@ const PLAIN_LANGUAGE = Object.freeze({
   ACCDB_RESTRAINT_NODE_UNRESOLVED: 'A support refers to a node that no pipe element uses, so it holds nothing.',
   ACCDB_HANGER_NOT_MODELED: 'The model has spring hangers. They are not modelled, so the pipe is unsupported where each hanger is.',
   ACCDB_DISPLACEMENT_NOT_APPLIED: 'The model specifies displacements at some nodes. They are not applied, and those nodes are free in the directions CAESAR held or moved.',
+  ACCDB_DISPLACEMENT_VECTORS_NOT_RUN: 'The model gives displacement vectors beyond D3. They pair with temperatures beyond T3, which no case here runs; D1, D2 and D3 are applied with T1, T2 and T3.',
   ACCDB_UNIFORM_LOAD_NOT_APPLIED: 'The model has uniform loads on some elements. They are not applied; only the weight of pipe, insulation and contents acts.',
   ACCDB_WIND_LOAD_NOT_APPLIED: 'The model has wind loads. No wind case is run here.',
   ACCDB_NOZZLE_FLEXIBILITY_NOT_MODELED: 'The model gives nozzle flexibility at some connections. It is not modelled, so those connections are as stiff as their restraint.',

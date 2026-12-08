@@ -80,6 +80,8 @@ function joinOnce(tables) {
     INPUT_BASIC_ELEMENT_DATA: rewrite('INPUT_BASIC_ELEMENT_DATA', ['FROM_NODE', 'TO_NODE']),
     INPUT_SIFTEES: rewrite('INPUT_SIFTEES', ['NODE']),
     INPUT_RESTRAINTS: rewrite('INPUT_RESTRAINTS', ['NODE_NUM', 'CNODE'], (row) => !dropped.has(row)),
+    // A specified displacement on a joined node moves the joined node.
+    ...(tables.INPUT_DISPLMNT ? { INPUT_DISPLMNT: rewrite('INPUT_DISPLMNT', ['NODE_NUM']) } : {}),
   };
   const frozen = Object.freeze(joins);
   joinedTables.set(result, frozen);

@@ -68,6 +68,7 @@ const SUGGESTED_ACTION = Object.freeze({
   ACCDB_RESTRAINT_NODE_UNRESOLVED: 'This support is attached to a node no pipe uses, so it holds nothing. Check the node number in the source model.',
   ACCDB_HANGER_NOT_MODELED: 'Weight and operating results near each hanger read as if it were removed: sag and stress there read high. Load the InputXML export of the same model instead: hangers there are carried, and ones CAESAR would size are designed here from a restrained-weight pass.',
   ACCDB_DISPLACEMENT_NOT_APPLIED: 'Results at these nodes are not valid as they stand. If the displacement is a fixed point, model it as a restraint; if it is equipment growth, this run misses it.',
+  ACCDB_DISPLACEMENT_VECTORS_NOT_RUN: 'Nothing changes in the cases that are run. If a condition with one of these vectors governs, put it in D1-D3 with its temperature in the source model to check it here.',
   ACCDB_UNIFORM_LOAD_NOT_APPLIED: 'Sustained loads and stresses read low on these elements by the size of the missing load. Accept only if that load is small next to the pipe weight.',
   ACCDB_WIND_LOAD_NOT_APPLIED: 'Nothing changes in the cases that are run. Check wind elsewhere if it governs.',
   ACCDB_NOZZLE_FLEXIBILITY_NOT_MODELED: 'Nozzle loads read high and movements low, which is the conservative side for load checks. Accept for a first pass.',

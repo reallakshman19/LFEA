@@ -5,6 +5,7 @@ import {
   sourceEvidence,
 } from './inputxml-linear-physical-case-builders.js';
 import { OTHER_OPERATING_TEMPERATURES } from './inputxml-linear-preparation-load-authorities.js';
+import { collectDisplacementMovements, DISPLACEMENT_VECTOR_CASE_NOT_BUILT_CODE } from './inputxml-linear-displacement-loads.js';
 
 /**
  * CAESAR's second and third operating temperatures as cases of their own:
@@ -13,10 +14,9 @@ import { OTHER_OPERATING_TEMPERATURES } from './inputxml-linear-preparation-load
  * (`meanExpansionCoefficient`), so the element strains as CAESAR's would at
  * T2 or T3, not with the coefficient its material state was evaluated at
  * (T1). A case is built only where every segment declares the temperature
- * and its coefficient resolves, as T1's is. Specified displacements (D1) and
- * hanger preloads are not added: CAESAR pairs D2/D3 with T2/T3, which are
- * not read, so with specified displacements in the model no T2/T3 case is
- * built at all.
+ * and its coefficient resolves, as T1's is. Specified displacements move by
+ * D2 in the T2 case and D3 in the T3 case, as CAESAR pairs them
+ * (W+D2+T2+P1, W+D3+T3+P1); hanger preloads are not added.
  */
 export const OTHER_TEMPERATURE_CASE_ROLES = Object.freeze({
   T2: Object.freeze({ withPressure: 'WEIGHT_PRESSURE_TEMPERATURE_2', withoutPressure: 'WEIGHT_TEMPERATURE_2' }),
@@ -24,7 +24,13 @@ export const OTHER_TEMPERATURE_CASE_ROLES = Object.freeze({
 });
 
 export const OTHER_TEMPERATURE_INCOMPLETE_CODE = 'THERMAL_CASE_NOT_BUILT_INCOMPLETE_COVERAGE';
-export const OTHER_TEMPERATURE_DISPLACEMENT_CODE = 'OTHER_TEMPERATURE_CASE_NOT_BUILT_SPECIFIED_DISPLACEMENTS';
+
+/** D2 and D3 of the specified displacements, as `thermal2Movements` and `thermal3Movements`. */
+export function collectOtherTemperatureMovements(structural, ledger, primitives) {
+  for (const { key, token } of OTHER_OPERATING_TEMPERATURES) {
+    primitives[`${key}Movements`] = collectDisplacementMovements(structural, ledger, Number(token.slice(1)));
+  }
+}
 
 /** The T2/T3 primitive and ledger row of one segment, for each temperature its load binding carries. */
 export function collectOtherTemperaturePrimitives({ segmentBinding, sourceLoad, prepared, primitives, ledger }) {
@@ -54,13 +60,9 @@ export function collectOtherTemperaturePrimitives({ segmentBinding, sourceLoad, 
   }
 }
 
-/**
- * Which of T2 and T3 build a case: every segment has its primitive, and the
- * model has no specified displacements (`displacementCount`).
- */
-export function otherTemperaturesBuilt(primitives, structural, displacementCount) {
+/** Which of T2 and T3 build a case: every segment has its primitive. */
+export function otherTemperaturesBuilt(primitives, structural) {
   const built = new Set();
-  if (displacementCount > 0) return built;
   for (const { key, token } of OTHER_OPERATING_TEMPERATURES) {
     if (primitives[key].length === structural.segmentBindings.length) built.add(token);
   }
@@ -76,27 +78,31 @@ export function appendOtherTemperatureCases({ cases, structural, loadCaseProfile
       structural, loadCaseProfile, modelReference,
       caseToken: withPressure ? `WP${token}` : `W${token}`,
       caseRole: OTHER_TEMPERATURE_CASE_ROLES[token][withPressure ? 'withPressure' : 'withoutPressure'],
-      primitives: [...primitives.gravity, ...(withPressure ? primitives.pressure : []), ...primitives[key]],
+      primitives: [
+        ...primitives.gravity, ...(withPressure ? primitives.pressure : []), ...primitives[key],
+        ...(primitives[`${key}Movements`] ?? []),
+      ],
       loadCaseClass: 'MIXED_PHYSICAL',
       label: withPressure ? `W+P1+${token}` : `W+${token}`,
       description: `InputXML self-weight${withPressure ? ', pressure,' : ''} and uniform temperature at ${token} `
-        + `(CAESAR TEMP_EXP_C${token.slice(1)}), with the expansion coefficient at that temperature.`,
+        + `(CAESAR TEMP_EXP_C${token.slice(1)}), with the expansion coefficient at that temperature`
+        + ` and any specified displacement moved by D${token.slice(1)}.`,
     }));
   }
 }
 
 /**
- * A T2/T3 row whose temperature built no case is blocked, as T1's are when
- * T1 builds none, saying why.
+ * A T2/T3 temperature or D2/D3 movement row whose temperature built no case is
+ * blocked, as T1's are when T1 builds none, saying why.
  */
-export function withoutUnbuiltOtherTemperature(row, built, displacementCount) {
-  const match = /^IXLOAD:THERMAL-(T[23]):/u.exec(row.ledgerId);
-  if (match === null || built.has(match[1]) || row.primitiveIds.length === 0) return row;
+export function withoutUnbuiltOtherTemperature(row, built) {
+  const match = /^IXLOAD:(?:THERMAL-(T[23])|DISPLACEMENT-D([23])):/u.exec(row.ledgerId);
+  if (match === null || built.has(match[1] ?? `T${match[2]}`) || row.primitiveIds.length === 0) return row;
   return {
     ...row,
     disposition: 'BLOCKED',
     primitiveIds: [],
-    limitationCode: displacementCount > 0 ? OTHER_TEMPERATURE_DISPLACEMENT_CODE : OTHER_TEMPERATURE_INCOMPLETE_CODE,
+    limitationCode: match[1] ? OTHER_TEMPERATURE_INCOMPLETE_CODE : DISPLACEMENT_VECTOR_CASE_NOT_BUILT_CODE,
   };
 }
 

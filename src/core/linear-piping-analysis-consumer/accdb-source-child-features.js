@@ -1,15 +1,18 @@
 import { accdbRestraintTypeCorrespondence } from '../geometry/adapters/accdb-restraint-type-correspondence.js';
 
 /**
- * The child features an ACCDB element carries -- rigids, reducers, restraints
- * and SIFs -- in the shape the governed feature inventory reads.
+ * The child features an ACCDB element carries -- rigids, reducers, restraints,
+ * SIFs and specified displacements -- in the shape the governed feature
+ * inventory reads.
  *
  * Split out of accdb-source-binding.js when that file outgrew this project's
  * module size limit. The binding still owns the element records and their
  * field evidence; everything about what hangs off an element lives here.
  */
 
-export function childFeatureRecords({ sourceFeatureId, row, rigidsByPointer, reducersByPointer, restraintsByNode, sifsByNode }) {
+export function childFeatureRecords({
+  sourceFeatureId, row, rigidsByPointer, reducersByPointer, restraintsByNode, sifsByNode, displacementsByPointer,
+}) {
   const records = [];
   const rigidPointer = numberOrNull(row.RIGID_PTR);
   if (rigidPointer != null && rigidPointer > 0) {
@@ -99,8 +102,57 @@ export function childFeatureRecords({ sourceFeatureId, row, rigidsByPointer, red
       sifOrdinal += 1;
     }
   }
+  records.push(...displacementFeatures(sourceFeatureId, row, displacementsByPointer));
   return records;
 }
+
+/**
+ * CAESAR specified displacements (INPUT_DISPLMNT) as InputXML's DISPLACEMENTS
+ * records: one per node of the element's set (DISP_NUM), carrying NODE_NUM and
+ * one VECTOR per row (NUMBER = VECTOR_NUM; DX-DZ in the file's raw length unit,
+ * RX-RZ in degrees, blanks as CAESAR's unset value). The element's DISP_PTR
+ * names its own set; unlike a uniform load it is not carried to later elements.
+ * The inventory classifies them exactly as it does InputXML's
+ * (inputxml-specified-displacement.js).
+ */
+function displacementFeatures(sourceFeatureId, row, displacementsByPointer) {
+  const pointer = numberOrNull(row.DISP_PTR);
+  if (pointer === null || pointer <= 0 || !displacementsByPointer) return [];
+  const byNumber = new Map();
+  for (const entry of displacementsByPointer.get(pointer) ?? []) {
+    const number = numberOrNull(entry.DISP_NUM) ?? 1;
+    if (!byNumber.has(number)) byNumber.set(number, []);
+    byNumber.get(number).push(entry);
+  }
+  return [...byNumber.keys()].sort((left, right) => left - right).map((number, ordinal) => {
+    const entries = [...byNumber.get(number)].sort((left, right) => Number(left.VECTOR_NUM) - Number(right.VECTOR_NUM));
+    return Object.freeze({
+      sourceFeatureId: `${sourceFeatureId}/DISPLACEMENTS[${ordinal}]`,
+      parentFeatureId: sourceFeatureId,
+      kind: 'DISPLACEMENTS',
+      ordinal,
+      rawAttributes: Object.freeze({ DISP_NUM: number, NODE_NUM: entries[0].NODE_NUM ?? null }),
+      vectors: Object.freeze(entries.map((entry) => Object.freeze({
+        NUMBER: entry.VECTOR_NUM ?? null,
+        ...Object.fromEntries(DISPLACEMENT_COMPONENTS.map((name) => [name, entry[name] ?? null])),
+      }))),
+    });
+  });
+}
+
+/** INPUT_DISPLMNT rows grouped by their set (DISP_PTR). */
+export function accdbDisplacementsByPointer(rows) {
+  const byPointer = new Map();
+  for (const row of rows ?? []) {
+    const pointer = numberOrNull(row.DISP_PTR);
+    if (pointer === null) continue;
+    if (!byPointer.has(pointer)) byPointer.set(pointer, []);
+    byPointer.get(pointer).push(row);
+  }
+  return byPointer;
+}
+
+const DISPLACEMENT_COMPONENTS = Object.freeze(['DX', 'DY', 'DZ', 'RX', 'RY', 'RZ']);
 
 /**
  * Restraints keyed by node, each tagged with the one element that will declare

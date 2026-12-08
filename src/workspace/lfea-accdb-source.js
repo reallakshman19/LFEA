@@ -21,9 +21,10 @@ export const LFEA_ACCDB_MODEL_TABLES = Object.freeze([
 /**
  * Read when present and kept only when it has rows (accdb-to-canonical-geometry.js
  * OPTIONAL_MODEL_TABLE_NAMES): every table passed on enters the model identity,
- * so a model without uniform loads keeps the identity it had before they were read.
+ * so a model without uniform loads or specified displacements keeps the
+ * identity it had before they were read.
  */
-export const LFEA_ACCDB_OPTIONAL_MODEL_TABLES = Object.freeze(['INPUT_UNIFORM']);
+export const LFEA_ACCDB_OPTIONAL_MODEL_TABLES = Object.freeze(['INPUT_UNIFORM', 'INPUT_DISPLMNT']);
 
 export function isLfeaAccdbFileName(fileName) {
   return /\.(accdb|mdb)$/iu.test(String(fileName ?? '').trim());
