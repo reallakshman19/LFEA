@@ -51,7 +51,9 @@ assert.match(b31, /compileCodeResult/u);
 // Action sources live in action-sources.js (step 5, 2026-12-07), which
 // b31-application.js imports; the subtraction is still written once.
 const actionSources = fs.readFileSync(path.join(ROOT, 'action-sources.js'), 'utf8');
-const subtraction = /toPoint\.local\[field\]\s*-\s*fromPoint\.local\[field\]/gu;
+// Since 2026-12-09 the two points are section actions (codePointSectionAction),
+// subtracted field by field.
+const subtraction = /toPoint\[field\]\s*-\s*fromPoint\[field\]/gu;
 const subtractionMatches = [b31, actionSources].flatMap((source) => source.match(subtraction) ?? []);
 assert.equal(
   subtractionMatches.length,

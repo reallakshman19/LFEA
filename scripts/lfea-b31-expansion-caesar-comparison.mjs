@@ -153,7 +153,13 @@ assert.equal(compared.length, 156);
 // carried per cylinder) and tee-branch code points at the centreline junction:
 // within 1% 74 -> 129, within 5% 137 -> 146, median 1.1% -> 0.14%. Straight
 // pipe 77 of 77 within 1%, worst 0.6%.
-assert.ok(summary.within1Pct >= 129 && summary.within5Pct >= 146 && summary.medianPct <= 0.15, 'BM4_L expansion stress tolerance');
+// 2026-12-09, CAESAR's SIF at the two-leg welding tee 20700 (branch not
+// modelled; LFEA_TWO_LEG_TEE_DEFAULT): within 1% 129 -> 131, within 5% 146 ->
+// 148, median 0.14%, worst 36.3% -> 11.8% (a reducer).
+// Then arc chords checked on the arc's own axes (lfea-arc-tangent-actions.js):
+// within 1% 131 -> 148, within 5% 148 -> 150, median 0.12%.
+assert.ok(summary.within1Pct >= 148 && summary.within5Pct >= 150 && summary.medianPct <= 0.12 && summary.maxPct <= 11.8,
+  'BM4_L expansion stress tolerance');
 assert.ok(byKind.STRAIGHT_PIPE.within1Pct === 77 && byKind.STRAIGHT_PIPE.within5Pct === 77
   && byKind.STRAIGHT_PIPE.medianPct <= 0.13 && byKind.STRAIGHT_PIPE.maxPct <= 0.6, 'straight pipe');
 // Welding-tee ends, branches included since 2026-11-28: 6, all within 5%, worst
@@ -164,15 +170,26 @@ assert.ok(byKind.STRAIGHT_PIPE.within1Pct === 77 && byKind.STRAIGHT_PIPE.within5
 // where its rigid offset ends; at the surface it was 7.9% low.
 assert.equal(byKind.WELDING_TEE.ends, 6);
 assert.ok(byKind.WELDING_TEE.within1Pct === 6 && byKind.WELDING_TEE.maxPct <= 0.4, 'welding-tee ends within 1%');
-assert.ok(byKind.TEE.within5Pct >= 12, 'tee-element ends (the two-leg tee at 20700 stays at unity)');
+// 2026-12-09: the end at the two-leg tee 20700 is its own kind (36.3% at unity,
+// now 0.1%); the other 12 tee-element ends are all within 1%.
+assert.ok(byKind.TEE.ends === 12 && byKind.TEE.within1Pct === 12 && byKind.TEE.maxPct <= 0.4, 'tee-element ends');
+assert.ok(byKind.TWO_LEG_TEE.ends === 1 && byKind.TWO_LEG_TEE.within1Pct === 1, 'the straight end at the two-leg welding tee 20700');
 // Bends: B31J SIFs with the declared-pressure correction, equal to CAESAR's
 // (scripts/lfea-bend-caesar-sif-check.mjs); the leads' plain-pipe starts count here too. 39 of 43 within 5%. The worst
-// (17%) is the bend 20690-20700 into the two-leg tee at 20700, where CAESAR
+// (17%) was the bend 20690-20700 into the two-leg tee at 20700, where CAESAR
 // uses 1.5737 in and out of plane.
 // 43 -> 44 (2026-11-28): the 21429 station on CAESAR's split row 20296-21429 (2.0%);
 // 40 within 5%, median 1.3%.
 // 2026-12-03, ten-cylinder reducers: 41 within 5%, median 0.56%.
-assert.ok(byKind.BEND.ends === 44 && byKind.BEND.within5Pct >= 41 && byKind.BEND.medianPct <= 0.56 && byKind.BEND.maxPct <= 17.2, 'bend ends');
+// 2026-12-09, the two-leg tee SIF on the bend into 20700: within 1% 26 -> 27,
+// within 5% 41 -> 42, worst 17.2% -> 5.4%. The worst two are the two sides of
+// that bend's mid station 20699 (-5.4%, +5.2%): LFEA resolves each chord end on
+// the chord's own axis, half a chord angle off the arc tangent CAESAR uses.
+// Since 2026-12-09 each arc chord end is checked on the arc's own axes there
+// (src/lfea/lfea-arc-tangent-actions.js): all 44 within 1%, median 0.12%,
+// worst 0.5%; 20699's two sides are CAESAR's.
+assert.ok(byKind.BEND.ends === 44 && byKind.BEND.within1Pct === 44 && byKind.BEND.medianPct <= 0.12
+  && byKind.BEND.maxPct <= 0.5, 'bend ends');
 // Reducers. With ten-cylinder mechanics (2026-12-03) the reducer moments match
 // CAESAR's, so what is left is the SIF alone: every end's stress ratio equals
 // its SIF ratio to within 0.5%. The SIFs differ because CAESAR left ALPHA, R2

@@ -96,7 +96,7 @@ export function resolveAction(actionSource, componentId, codePointId, caseIndex)
     const bound = requireCase(caseIndex, actionSource.caseId);
     const point = findCodePoint(bound.recovery, componentId, codePointId);
     return {
-      localAction: point.local,
+      localAction: codePointSectionAction(point),
       sourceRecoveryHashes: deepFreeze([bound.recovery.semanticHash]),
     };
   }
@@ -109,14 +109,14 @@ export function resolveAction(actionSource, componentId, codePointId, caseIndex)
       'PIPING_B31_RANGE_STIFFNESS_MISMATCH',
     );
   }
-  const fromPoint = findCodePoint(fromCase.recovery, componentId, codePointId);
-  const toPoint = findCodePoint(toCase.recovery, componentId, codePointId);
+  const fromPoint = codePointSectionAction(findCodePoint(fromCase.recovery, componentId, codePointId));
+  const toPoint = codePointSectionAction(findCodePoint(toCase.recovery, componentId, codePointId));
   const sustainedHashes = actionSource.kind === OCCASIONAL_INCREMENT
     ? [requireCase(caseIndex, actionSource.sustainedCaseId).recovery.semanticHash]
     : [];
   return {
     localAction: deepFreeze(Object.fromEntries(
-      LOCAL_ACTION_FIELDS.map((field) => [field, toPoint.local[field] - fromPoint.local[field]]),
+      LOCAL_ACTION_FIELDS.map((field) => [field, toPoint[field] - fromPoint[field]]),
     )),
     sourceRecoveryHashes: deepFreeze([
       ...sustainedHashes,
@@ -132,6 +132,26 @@ export function requireCase(caseIndex, caseId) {
     failCodeApplication(`B31 action source references missing case ${caseId}.`, 'PIPING_B31_CASE_MISSING');
   }
   return result;
+}
+
+/**
+ * A code point's action on the pipe section there, in the element's local
+ * axes. A recovered end action is the joint pushing on the element (B-2.0
+ * `ELEMENT_ACTION_ON_JOINT_IS_NEGATIVE_OF_REPORTED_END_ACTION`): at a J end
+ * that is the section's own action, so fx is the member's tension; at an I
+ * end it is minus the section's action, so an I end's signs flip. Without the
+ * flip a sustained check at an I end added a compression to the pressure
+ * stress as if it were a tension (BM1 50-58 I: 20.19 MPa direct stress
+ * against CAESAR's 16.58). Moments and torsion enter a code check squared,
+ * and range checks use |Fa| or none, so only the sustained and occasional
+ * axial term changes.
+ */
+export function codePointSectionAction(point) {
+  if (point.end === 'J') return point.local;
+  if (point.end !== 'I') {
+    failCodeApplication(`Code point ${point.stationId} names no element end.`, 'PIPING_B31_CODE_POINT_END_INVALID');
+  }
+  return deepFreeze(Object.fromEntries(LOCAL_ACTION_FIELDS.map((field) => [field, 0 - point.local[field]])));
 }
 
 export function findCodePoint(recovery, componentId, codePointId) {

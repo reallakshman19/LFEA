@@ -9,8 +9,9 @@ import {
 } from '../core/linear-fea-b31-factor-calculator/index.js';
 import { declaredLengthToSiFactor, sourceRawLengthToSiFactor } from '../core/linear-piping-analysis-consumer/source-raw-units.js';
 import { LFEA_WELDOLET_DEFAULT, lfeaWeldoletRunFactors } from './lfea-weldolet-default.js';
+import { LFEA_TWO_LEG_TEE_DEFAULT } from './lfea-two-leg-tee-default.js';
 
-export { LFEA_WELDOLET_DEFAULT };
+export { LFEA_TWO_LEG_TEE_DEFAULT, LFEA_WELDOLET_DEFAULT };
 
 /**
  * B31J stress factors (and reducer end sections) for the practical sustained
@@ -37,8 +38,13 @@ export { LFEA_WELDOLET_DEFAULT };
  *   end (the tangent points included) gets the B31J bend SIF with the
  *   declared-pressure correction; in-plane is bending in the bend plane. The
  *   lead is plain pipe, as in CAESAR, unless it is at most 1% of the bend
- *   radius long (CAESAR's near point on the FROM node). A tee or weldolet SIF at a node wins;
- *   where the tee has no factors (two legs), the bend SIF stands.
+ *   radius long (CAESAR's near point on the FROM node). A tee or weldolet SIF at a node wins.
+ *
+ * - A CAESAR welding tee with only two pipes at its node (branch not
+ *   modelled) gets CAESAR's expansion SIF, a labelled default
+ *   (src/lfea/lfea-two-leg-tee-default.js): the B31.3-2018 Appendix D
+ *   welding-tee i_o in and out of plane, sustained 1. A bend ending there
+ *   carries it at every arc chord end where it is larger than the bend's.
  *
  * Other fitting types (sweepolets, fabricated tees ...) keep unity factors
  * and are counted. Nothing here blocks.
@@ -124,8 +130,12 @@ export function lfeaB31EndFittings(preFlight) {
       const onArc = isLfeaBendPart(binding) && ((binding.bendChordOf ?? null) !== null || vanishingLead(binding));
       if (teeTypes.has(node)) {
         const weldolet = teeTypes.get(node) === CAESAR_WELDOLET;
-        const tee = weldolet ? weldoletFactors(binding, end, node) : teeFactors(binding, end, node, teeTypes.get(node));
-        const kind = weldolet ? 'WELDOLET' : 'WELDING_TEE';
+        const twoLeg = !weldolet && isTwoLegWeldingTee(node);
+        // A welding tee with no branch modelled: on a bend's arc the bend takes its SIF (bendFactors).
+        const tee = weldolet ? weldoletFactors(binding, end, node)
+          : twoLeg ? (onArc ? { factorSet: null, note: '' } : twoLegTeeFactors(binding, end, node))
+            : teeFactors(binding, end, node, teeTypes.get(node));
+        const kind = weldolet ? 'WELDOLET' : twoLeg ? 'TWO_LEG_TEE' : 'WELDING_TEE';
         if (tee.factorSet) {
           fittings.set(key, { kind, stressFactorSet: tee.factorSet, endSection: null, note: tee.note });
           continue;
@@ -136,7 +146,7 @@ export function lfeaB31EndFittings(preFlight) {
         }
       }
       if (!onArc) continue;
-      const bend = bendFactors(binding, end);
+      const bend = bendFactors(binding, end, node);
       if (bend.factorSet) fittings.set(key, { kind: 'BEND', stressFactorSet: bend.factorSet, endSection: null, note: bend.note });
       else unsupported.set(key, bend.note);
     }
@@ -147,12 +157,18 @@ export function lfeaB31EndFittings(preFlight) {
    * B31J bend SIFs (Table 1-1 Sketch 1-1) with the declared-pressure
    * correction, the same factors CAESAR prints for BM4_L's bends; sustained
    * index = the SIF (B31J direct). In-plane is bending in the bend plane.
+   * A bend whose TO node (or this end's node) is a two-leg welding tee takes
+   * that tee's expansion SIF where it is larger, as CAESAR does at BM4_L 20700.
    */
-  function bendFactors(binding, end) {
+  function bendFactors(binding, end, node) {
     const sourceId = String(binding.bendChordOf ?? binding.sourceSegmentId);
     if (!bendSets.has(sourceId)) bendSets.set(sourceId, bendFactorSet(sourceId, binding));
-    const { set, normal, note } = bendSets.get(sourceId);
-    if (!set) return { factorSet: null, note };
+    const { set: own, normal, note: ownNote } = bendSets.get(sourceId);
+    if (!own) return { factorSet: null, note: ownNote };
+    const teeNode = [String(bendSegments.get(sourceId)?.endNodeId ?? ''), node].find(isTwoLegWeldingTee) ?? null;
+    const teeSif = teeNode === null ? null : twoLegTeeSif(binding);
+    const set = teeSif === null ? own : raisedBendSet(own, teeSif);
+    const note = set === own ? ownNote : `${ownNote}; expansion SIF raised to ${teeSif.toFixed(4)}, the two-leg welding tee at ${teeNode}`;
     // Arc chords are solved inside the bend component, whose reference vector
     // is the bend-plane normal (bend-component.js, BEND_PLANE_NORMAL_V1): local
     // y is that normal, so in-plane is my. The structural model's own chord
@@ -162,8 +178,60 @@ export function lfeaB31EndFittings(preFlight) {
     const mapping = chord || Math.abs(dot(axes.y, normal)) > AXIS_ALIGNED ? { inPlaneField: 'my', outOfPlaneField: 'mz' }
       : Math.abs(dot(axes.z, normal)) > AXIS_ALIGNED ? { inPlaneField: 'mz', outOfPlaneField: 'my' } : null;
     return {
-      factorSet: practicalFactorSet(binding.elementId, set, `BEND_${end}`, mapping),
+      factorSet: practicalFactorSet(binding.elementId, set, set === own ? `BEND_${end}` : `BEND_${end}_AT_TWO_LEG_TEE`, mapping),
       note: `${note}${mapping ? '' : ' (bend plane off the local axes: larger factor both ways)'}`,
+    };
+  }
+
+  /** A CAESAR welding tee at a node where only two pipes meet (branch not modelled). */
+  function isTwoLegWeldingTee(node) {
+    return teeTypes.get(node) === CAESAR_WELDING_TEE && at(node).length === 2;
+  }
+
+  /**
+   * CAESAR's expansion SIF at a two-leg welding tee on this pipe: the
+   * B31.3-2018 Appendix D welding tee (run = branch = the pipe), the larger
+   * of i_i and i_o (LFEA_TWO_LEG_TEE_DEFAULT). Null outside that range.
+   */
+  function twoLegTeeSif(binding) {
+    const pipe = section(binding);
+    if (!pipe) return null;
+    const { editionProfileId, sourceId } = LFEA_TWO_LEG_TEE_DEFAULT;
+    const result = calculateB31Factors({
+      schema: FACTOR_CALCULATION_REQUEST_SCHEMA,
+      calculationId: `${binding.elementId}.LFEA-TWO-LEG-TEE`,
+      componentId: binding.elementId,
+      editionProfileId,
+      componentType: 'WELDING_TEE',
+      geometry: weldingTeeGeometry({
+        lengthUnit: 'm',
+        runOuterDiameter: pipe.outerDiameter,
+        runWallThickness: pipe.wallThickness,
+        branchOuterDiameter: pipe.outerDiameter,
+        branchWallThickness: pipe.wallThickness,
+        fittingQuality: 'UNVERIFIED',
+        sourceEvidence: { sourceId: `${LFEA_PRACTICAL_FITTING_SOURCE}:${sourceId}`, sourceRevision: '01' },
+      }),
+      momentDirectionMapping: { ...MAPPING },
+      semanticHash: '',
+    });
+    if (result.status !== 'QUALIFIED') return null;
+    const { inPlaneBending, outOfPlaneBending } = result.stressFactorSets[0].displacementSifs;
+    return Math.max(inPlaneBending.value, outOfPlaneBending.value);
+  }
+
+  /** The straight pipe at a two-leg welding tee: CAESAR's expansion SIF both ways, sustained 1. */
+  function twoLegTeeFactors(binding, end, node) {
+    const label = `welding tee at ${node} with no branch modelled`;
+    const sif = twoLegTeeSif(binding);
+    if (sif === null) return { factorSet: null, note: `${label}: outside the Appendix D welding-tee range, unity factors` };
+    const unity = { axial: 1, torsional: 1, inPlaneBending: 1, outOfPlaneBending: 1 };
+    return {
+      factorSet: caesarDefaultFactorSet({
+        elementId: binding.elementId, tag: `TWO_LEG_TEE_${end}`, node, pipe: section(binding), info: LFEA_TWO_LEG_TEE_DEFAULT,
+        displacementSifs: { ...unity, inPlaneBending: sif, outOfPlaneBending: sif }, sustainedIndices: unity,
+      }),
+      note: `${label} (i ${sif.toFixed(4)} in and out of plane, expansion only; ${LFEA_TWO_LEG_TEE_DEFAULT.label})`,
     };
   }
 
@@ -337,7 +405,10 @@ export function lfeaB31EndFittings(preFlight) {
     const factors = lfeaWeldoletRunFactors(pipe.outerDiameter, pipe.wallThickness);
     const { inPlaneBending, torsional } = factors.displacementSifs;
     return {
-      factorSet: weldoletFactorSet(binding.elementId, end, node, pipe, factors),
+      factorSet: caesarDefaultFactorSet({
+        elementId: binding.elementId, tag: `WELDOLET_RUN_${end}`, node, pipe, info: LFEA_WELDOLET_DEFAULT,
+        displacementSifs: factors.displacementSifs, sustainedIndices: factors.sustainedIndices,
+      }),
       note: `${label}, run (R/T ${factors.radiusToThickness.toFixed(2)}${factors.extrapolated ? ', extrapolated' : ''}, `
         + `i ${inPlaneBending.toFixed(3)}, it ${torsional.toFixed(3)}; ${LFEA_WELDOLET_DEFAULT.label})`,
     };
@@ -354,15 +425,16 @@ function mostOpposite(directions) {
   return pair;
 }
 
-function weldoletFactorSet(elementId, end, node, pipe, factors) {
-  const { standard, ruleId, sourceId, sourceRevision, label } = LFEA_WELDOLET_DEFAULT;
+/** A factor set from an LFEA default fitted to CAESAR output (weldolet run, two-leg welding tee). */
+function caesarDefaultFactorSet({ elementId, tag, node, pipe, info, displacementSifs, sustainedIndices }) {
+  const { standard, ruleId, sourceId, sourceRevision, label } = info;
   const source = `${sourceId} ${ruleId}; ${label}`;
   const directional = (values) => Object.freeze(Object.fromEntries(Object.entries(values)
     .map(([key, value]) => [key, Object.freeze({ value, source })])));
-  const sustained = directional(factors.sustainedIndices);
+  const sustained = directional(sustainedIndices);
   return sealStressFactorSet({
     schema: 'fea-b31-stress-factor-set/v1',
-    factorSetId: `${elementId}.WELDOLET_RUN_${end}.${LFEA_PRACTICAL_FITTING_SOURCE}`,
+    factorSetId: `${elementId}.${tag}.${LFEA_PRACTICAL_FITTING_SOURCE}`,
     componentId: elementId,
     sourceIdentity: Object.freeze({
       standard, edition: 'BM4_L', ruleId, sourceRevision,
@@ -372,7 +444,7 @@ function weldoletFactorSet(elementId, end, node, pipe, factors) {
     applicability: Object.freeze({ status: 'WITHIN_RANGE', ruleId, evaluatedBy: LFEA_PRACTICAL_FITTING_SOURCE }),
     momentDirectionMapping: { ...MAPPING },
     // In = out of plane, so the plane mapping does not matter.
-    sustainedIndices: sustained, occasionalIndices: sustained, displacementSifs: directional(factors.displacementSifs),
+    sustainedIndices: sustained, occasionalIndices: sustained, displacementSifs: directional(displacementSifs),
     userOverride: null,
     semanticHash: '',
   });
@@ -386,9 +458,20 @@ export function lfeaFittingSummary(found) {
     teeEnds: count('WELDING_TEE'),
     weldoletEnds: count('WELDOLET'),
     bendEnds: count('BEND'),
+    // Straight ends at a two-leg welding tee and bend ends raised to its SIF.
+    twoLegTeeEnds: [...found.fittings.values()].filter((row) => row.stressFactorSet.factorSetId.includes('TWO_LEG_TEE')).length,
     unityFittingEnds: found.unsupported.size,
     semanticHash: semanticHash([...found.fittings].map(([key, row]) => [key, row.stressFactorSet.semanticHash])),
   });
+}
+
+/** A bend set with its expansion SIFs raised to a two-leg welding tee's where that is larger (LFEA_TWO_LEG_TEE_DEFAULT). */
+function raisedBendSet(set, sif) {
+  const { sourceId, ruleId, label } = LFEA_TWO_LEG_TEE_DEFAULT;
+  const raise = (entry) => (entry.value >= sif ? entry : { ...entry, value: sif, source: `${sourceId} ${ruleId}; ${label}` });
+  const { inPlaneBending, outOfPlaneBending } = set.displacementSifs;
+  if (inPlaneBending.value >= sif && outOfPlaneBending.value >= sif) return set;
+  return { ...set, displacementSifs: { ...set.displacementSifs, inPlaneBending: raise(inPlaneBending), outOfPlaneBending: raise(outOfPlaneBending) } };
 }
 
 /** Re-seal a calculator factor set for the checked element, with its plane mapping (or the larger factor both ways). */

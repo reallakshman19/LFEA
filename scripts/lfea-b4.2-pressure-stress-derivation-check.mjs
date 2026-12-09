@@ -11,6 +11,7 @@
 
 import assert from 'node:assert/strict';
 import { sectionMechanicalProperties } from '../src/core/linear-fea-b31-code-engine/index.js';
+import { codePointSectionAction } from '../src/core/linear-piping-code-application/action-sources.js';
 import {
   deriveLinearPipingParentSet,
   runLinearPipingAnalysis,
@@ -124,13 +125,16 @@ function recoveredCodePoint(analysis) {
 
 function expectedStress(analysis, frameElement, sectionResolution, pressureValue) {
   const point = recoveredCodePoint(analysis);
+  // The check takes the section's own action at its code point: at an I end,
+  // minus the recovered end action, so fx is the member's tension (2026-12-09).
+  const action = codePointSectionAction(point);
   const mechanicalProperties = sectionMechanicalProperties(frameElement.section, sectionResolution);
   const stressTerms = Object.freeze({
     pressure: pressureValue,
-    axial: point.local.fx / mechanicalProperties.area,
-    torsional: point.local.mx / mechanicalProperties.polarSectionModulus,
-    inPlaneBending: point.local.my / mechanicalProperties.sectionModulus,
-    outOfPlaneBending: point.local.mz / mechanicalProperties.sectionModulus,
+    axial: action.fx / mechanicalProperties.area,
+    torsional: action.mx / mechanicalProperties.polarSectionModulus,
+    inPlaneBending: action.my / mechanicalProperties.sectionModulus,
+    outOfPlaneBending: action.mz / mechanicalProperties.sectionModulus,
   });
   const calculatedStress = Math.abs(stressTerms.axial + stressTerms.pressure)
     + Math.sqrt(

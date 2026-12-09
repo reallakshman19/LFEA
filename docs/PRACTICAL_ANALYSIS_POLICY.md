@@ -61,6 +61,10 @@ instead:
 | ACCDB T2, T3 and the hydrotest were read but no case used them (`ACCDB_EXTRA_OPERATING_CONDITIONS_NOT_ANALYSED`): only W, W+P1 and W+P1+T1 ran | Built since 2026-12-05 (step 4 of `docs/NEXT-5-STEPS.md`) as CAESAR builds them, W+T2+P1, W+T3+P1 and WW+HP: IXP-WPT2, IXP-WPT3 (IXP-WT2, IXP-WT3 without pressure) and IXP-HYD (`inputxml-linear-other-temperature-cases.js`, `inputxml-linear-hydrotest-case.js`). Each is built only where every element has the value; otherwise its ledger rows are blocked and say why (`THERMAL_CASE_NOT_BUILT_INCOMPLETE_COVERAGE`, `HYDROTEST_CASE_NOT_BUILT_INCOMPLETE_COVERAGE`). The Model tab offers them under "Other conditions", not selected by default (W, W+P1, W+P1+T1 stay the default). Support friction applies to them, as to every weight case. **Own coefficient (owner decision, 2026-12-05):** each T2/T3 temperature load carries the mean expansion coefficient at its own temperature (`meanExpansionCoefficient`, sealed in the load's hash), so an element strains as CAESAR's would at T2 or T3, not with the coefficient its material was evaluated at (T1). T1 loads do not carry it, and their hashes are unchanged. A T3 below installation is a cold case (negative ΔT). The default coefficient curve (row "Thermal strain") is back-calculated at 82, 120 and 325 °C, so T2/T3 outside that range are extrapolations. **Hydrotest:** water at 1000 kg/m³ (`LFEA_HYDROTEST_WATER_DEFAULT`, reviewer `NOT ENGINEER-REVIEWED (LFEA hydrotest: water at 1000 kg/m3, no insulation)`; neither export stores CAESAR's hydrotest specific gravity). The weight is pipe and water **without insulation**, as CAESAR's WW: rigids drop their insulation share and their fluid for water, reducers weigh themselves with water and no insulation. On BM4_L the supports then carry CAESAR CASE 1's total to 0.004% (96,298 N vs 96,302 N); with the insulation they carried 112,192 N. The hydrotest pressure acts with the model's Bourdon setting, at ambient temperature. **Specified displacements** move by D2 and D3 in the T2 and T3 cases since 2026-12-08, and hold at zero in the hydrotest (row "CAESAR specified displacements"; until then a model with displacements got no T2/T3 case, `OTHER_TEMPERATURE_CASE_NOT_BUILT_SPECIFIED_DISPLACEMENTS`, now retired). **Not added to these cases:** spring-hanger preloads. Constant-effort hanger loads ride with the weight in T2 and T3, as in every weight case. **Hanger locks (2026-12-06, step 3):** CAESAR's hydrotest case holds spring hangers locked, so in IXP-HYD every hanger, designed or predefined, is rigid along its line of action and carries no hanger load (`LFEA_HYDROTEST_HANGERS_LOCKED`, reviewer `NOT ENGINEER-REVIEWED (LFEA hydrotest: spring hangers locked, as in the CAESAR hydrotest case)`; `src/lfea/hydrotest-hanger-lock.js`). The lock is a grounded support spring of CAESAR's rigid stiffness, 1e12 lb/in, added to every solve of the hydrotest case (contact, friction and final) and sealed in the active-set record (block `hydrotestHangerLock`); the case drops its constant-effort load there. A hanger whose node a rigid restraint already holds vertically is not locked (the restraint carries it). No benchmark model has a hanger, so CI builds one: BM4 with a hydrotest pressure and a hanger in place of the +Y support at 20300. The lock carries 432.27 N, what the rigid support there carries in the same case, to 1e-6, and the node does not move; W keeps its constant-effort hanger (`lfea-hydrotest-hanger-lock-check`, HLOCK-01 to 03). A model without hangers is unchanged, its case description included. Bend pressure stiffening, where authorized, uses P1 in every case, the hydrotest included. **B31.3:** the expansion check runs for every operating case present (WPT, WPT2, WPT3 minus WP), and the Code tab names the governing range. **Envelope (2026-12-07, step 5):** with two or more operating cases, a sealed record (`lfea-b31-expansion-envelope/v1`, `src/lfea/native-b31-expansion-envelope.js`) keeps at each code point the range with the highest ratio and the case that gives it, bound to the published application's identity; the Code tab shows it as the card "Expansion envelope" (`LFEA_EXPANSION_ENVELOPE_PER_TEMPERATURE`: ranges between two operating cases, T2 to T3 say, are not formed; NOT ENGINEER-REVIEWED). On BM4_L, T1 governs at 295 of 296 points and T3 at one. The hydrotest gets no code check. CI (`lfea-accdb-other-conditions-check`, OTHER-01 to 06, BM4_L):<ul><li>T2 = T1 gives W+P1+T2 equal to W+P1+T1 to 1e-9;</li><li>the coefficient is sealed;</li><li>the hydrotest against CASE 1 has 85/90 support values and 319/330 displacements inside, with friction on.</li></ul>BM4_L's CASE 1 carries friction (36/90 without it); its CASE 2, W, does not (90/90 without). Large export: section "Node by node". | Case labels "W+P1+T2", "W+P1+T3", "WW+HP"; Results "Operating at T2 (weight + pressure + T2)", "Hydrotest (water-filled weight + hydrotest pressure)"; the hydrotest case's description names `LFEA_HYDROTEST_WATER_DEFAULT`, its reviewer, "without insulation" and "spring-hanger preloads are not added", and where hangers are locked "N spring hanger(s) locked (rigid), as in CAESAR's hydrotest case, with no hanger load (LFEA_HYDROTEST_HANGERS_LOCKED, …)"; ledger rows `IXLOAD:THERMAL-T2:…`, `IXLOAD:THERMAL-T3:…` (with the coefficient) and `IXLOAD:HYDROTEST:…` (limitation `LFEA_HYDROTEST_WATER_DEFAULT`). |
 | CAESAR uniform loads (ACCDB `INPUT_UNIFORM`, U1–U3 in g: CAESAR's equivalent-static seismic) were not read: each raised `ACCDB_UNREAD_FEATURE_OMITTED_V1` and no case carried them | Read since 2026-12-07 (step 4 of `docs/NEXT-5-STEPS-2026-12-06.md`; `accdb-to-canonical-geometry.js`, `inputxml-linear-uniform-load-cases.js`). A vector in g (`UTYPE` 1) is a load of that many times the element's own weight per length, the weight its W case carries (pipe, contents and insulation; a rigid's weight), along the vector. It acts on the element that names the set (`ULOAD_PTR`) and on every element after it until another names one: CAESAR carries the pointer forward by element order. A reducer's ten-cylinder condensation replaces the line loads on it with its own weight, so a reducer is condensed under the combined acceleration instead (gravity where the case has it, plus each vector with its sign; `reducerAccelerationG`). **Cases** (none selected by default; Model tab "Other conditions"): Un alone (`IXP-U1` …, role `UNIFORM_LOAD`, class `EQUIVALENT_STATIC`; no friction, which applies to weight cases), and the operating combinations W+P1+T1 ± Uh ± Uv as cases of their own (`IXP-WPT.PU1.PU2` …, role `WEIGHT_PRESSURE_TEMPERATURE_UNIFORM`; on W+T1 without pressure), each solved with its own contact state. **No friction (owner decision, 2026-12-07):** the combinations are solved without support friction even where it is on (`LFEA_UNIFORM_LOAD_CASES_FRICTION_FREE`, reviewer `NOT ENGINEER-REVIEWED (LFEA: uniform-load cases solved without support friction, as CAESAR ran them)`; friction status `UNIFORM_LOAD_FRICTION_FREE`, record block `uniformLoadFrictionFree`). CAESAR ran the large export's CASE 13–20 so: none of its 52 +Y-only supports carries a sideways load in any of them, as in its friction-free CASE 10 and 12. Friction is not relied on under seismic load. **Pairing:** each vertical vector (|y| the largest component) with each other vector, both senses, in CAESAR's order ++, −−, +−, −+; with no vertical vector, each vector alone, both senses (`LFEA_UNIFORM_LOAD_COMBINATIONS_DEFAULT`: the ACCDB stores no load-case list, and this is the pairing the large export's CASE 13–20 use). Signs are CAESAR's: on the large export its CASE 13 (+U1+U2) supports carry −0.16 × 230,293 N in X and 0.893 × 230,293 N in Y, as LFEA's. **Not applied:** a vector in force per length (`UTYPE` ≠ 1) keeps the unread-feature finding; InputXML uniform loads are not read (no benchmark has them). **Twin (step 5, 2026-12-07):** with the combinations comes W+P1+T1 (no friction) (`IXP-WPT.NF`, role `WEIGHT_PRESSURE_TEMPERATURE_NO_FRICTION`; on W+T1 without pressure), the same loads as W+P1+T1 solved without friction (CAESAR's CASE 10), the base the B31 occasional check subtracts (`LFEA_OCCASIONAL_FRICTION_FREE_TWIN`; row "B31 occasional check"). Ticking a seismic case on the Model tab ticks the twin too. CI (`lfea-uniform-load-check`, UNIF-01 to 05):<ul><li>a 3 m cantilever under 1 g sideways carries −wL and −wL²/2 at its anchor, to 1e-9 (w = 1458 N/m);</li><li>a reducer cantilever carries its whole weight sideways through the condensation;</li><li>a combination equals W+P1+T1 plus U alone;</li><li>on BM4_L, 1 g down alone reproduces W at every support;</li><li>a model without uniform loads keeps its identity;</li><li>with friction on, a combination and the twin on BM4_L solve without it and equal the friction-off answers (the twin equals W+P1+T1 friction-off), while W+P1+T1 in the same run keeps it.</li></ul>Large export (section "Uniform g-loads (2026-12-07)"): CASE 13–20 have 271–284 of 288 support values and 1413–1510 of 1515 displacements inside, the same lift-offs, and support totals within 0.3%. | Case labels "U1", "W+P1+T1+U1+U2" …; Results "Uniform load alone (g times element weight)", "Operating with uniform loads (weight + pressure + temperature ± U)"; each description names `LFEA_UNIFORM_G_LOADS_FROM_CAESAR`, `NOT ENGINEER-REVIEWED (LFEA uniform loads: g times element weight, equivalent static)` and, on a combination, `LFEA_UNIFORM_LOAD_COMBINATIONS_DEFAULT`; ledger rows `IXLOAD:UNIFORM:…` (limitation `LFEA_UNIFORM_G_LOAD_EQUIVALENT_STATIC`); a combination's description and the Results friction line say "No friction in … (uniform-load cases and their W+P1+T1 twin, as CAESAR ran them: LFEA_UNIFORM_LOAD_CASES_FRICTION_FREE)"; the twin's label is "W+P1+T1 (no friction)", its Results role "Operating without friction (weight + pressure + temperature), the seismic base". |
 | No B31 occasional check: the seismic (uniform-load) cases were solved but never code-checked | Since 2026-12-07 (step 5 of `docs/NEXT-5-STEPS-2026-12-06.md`; `src/lfea/practical-b31-check.js`, `native-b31-occasional-check.js`, `src/core/linear-piping-code-application/action-sources.js`). When a run has the sustained case (W+P1, else W), the twin W+P1+T1 (no friction) and seismic combinations, **Run B31.3 code check** adds one OCCASIONAL check per sustained point per combination. **Stress, CAESAR's default ABS combination:** S = SL + S(increment). SL is the sustained case's SUSTAINED stress at that point, compiled by the code application from the same inputs and cited by its sealed hash (`B31_SUSTAINED_SL:<case>:<hash>`), so it equals that point's SUSTAINED check exactly. The increment is the combination minus the twin (CAESAR's CASE 13 − CASE 10), with the sustained (nominal less corrosion) section and the sustained indices, as B31.3 para. 302.3.6(a) computes occasional stresses as SL is computed; both cases carry P1, so the increment carries no pressure (refused if they differ). Action source `OCCASIONAL_INCREMENT {sustainedCaseId, fromCaseId, toCaseId}`, its three recoveries sealed. **Allowable:** k·Sh, k = 1.33 (owner decision D2, `LFEA_OCCASIONAL_FACTOR_SOURCE`, `NOT ENGINEER-REVIEWED (LFEA default D2: k = 1.33, B31.3 para. 302.3.6(a))`), declared in the code profile for occasional category `LFEA_SEISMIC_UNIFORM_G`. The disclosure `CODE_ENGINE_OCCASIONAL_SUSTAINED_ABS_SUM` carries SL, its source and the increment's stress. **Refused:** a base that is not the twin of that combination, a caller-supplied SL, CASE_RANGE for OCCASIONAL. Without the twin in the run there is no occasional check and the status line says what is missing. CI (`lfea-b31-occasional-check`, OCC-01 to 05): a 3 m cantilever under 1 g sideways gives SL + (wL²/2)/Z at the anchor to 1e-9 and SL alone at the free end, +U and −U alike, allowable 1.33 Sh; the labels; the refusals; BM4_L with U1–U3 gets 8 × 296 occasional checks; the Model tab offers the twin unticked and ticks it with a seismic case. Large export: section "Occasional check (2026-12-07)". | Code tab card "Occasional", case "IXP-WP + \|IXP-WPT.PU1.PU2 − IXP-WPT.NF\|"; status line "B31.3 occasional check: N check(s), occasional SL(IXP-WP) + \|seismic increment\| (each of 8 uniform-load case(s) minus IXP-WPT.NF, without friction) on the sustained section, allowable k Sh, k = 1.33 (NOT ENGINEER-REVIEWED (LFEA default D2 …))"; Results "Code check basis" adds "Occasional: sustained SL + \|seismic case − W+P1+T1 without friction\| … k = 1.33 (LFEA default)." |
+| A welding tee with only two pipes at its node (branch not modelled; BM4_L 20700) got no tee factors: its straight end was checked at unity and the bend ending there kept the bend SIF, so expansion there was 36.3% and 17.2% off CAESAR | Since 2026-12-09 (step 3 of `docs/NEXT-5-STEPS-2026-12-08.md`; `src/lfea/lfea-two-leg-tee-default.js`, `practical-b31-fittings.js`). CAESAR's own SIF there: the B31.3-2018 Appendix D welding-tee i_o = 0.9 / h^(2/3), h = 3.1 T / r, in and out of plane (the larger of that tee's two; with no branch there is no tee plane), torsion and axial 1, in expansion only; the sustained index stays 1. A bend whose TO node is that tee carries it at every arc chord end where it is larger than the bend's own SIF, and keeps its own sustained index. CAESAR printed exactly this (to 1e-6) in two runs, BM4_L CASE 14/6 and BM4 InputXML CASE 21/19, at one tee; the large export has no two-leg welding tee | `LFEA_DEFAULT_TWO_LEG_TEE_CAESAR`, "NOT ENGINEER-REVIEWED (LFEA default: CAESAR's expansion SIF at a welding tee with no branch modelled …)"; status line "CAESAR's expansion SIF at N end(s) at or into a welding tee with no branch modelled" |
+| An InputXML bend element with a welding tee at its TO node (BM4 20690-20700) was typed by the tee and never got its arc: it ran as a straight chord (`GENERIC_APPROX_BEND_STRAIGHT_CHORD`), the one chord left in BM4 | Since 2026-12-09 (`inputXmlToCanonicalGeometry.js`): its arc is resolved like any bend's, as the ACCDB adapter already did; production already accepted a tee-typed element with an arc (`ARC_BEARING_COMPONENT_TYPES`). BM4 against CAESAR CASE 21: expansion within 1% 129 → 145 of 159 → 165 ends, median 0.27% → 0.15%; the end at 20700 from about 30% low to 0.07% | None: the bend is read as declared |
+| A sustained or occasional check at an element's I end added the member's axial force with the wrong sign: a recovered end action is the joint pushing on the element, which at an I end is minus the member force, so a compression counted as a tension (BM1 riser 50-58 I: direct stress 20.19 MPa where CAESAR has 16.58, 14% high) | Fixed 2026-12-09 (step 3 of `docs/NEXT-5-STEPS-2026-12-08.md`; `codePointSectionAction` in `src/core/linear-piping-code-application/action-sources.js`). A code check takes the section's own action at its code point; an I end's signs flip. Only the sustained and occasional axial term changes (moments and torsion enter squared; range checks use \|Fa\| or none). Every BM4 end's axial stress now equals CAESAR's (Fa / A = AXIAL_STRESS − SLP) within 0.06 MPa, every reducer end's within 0.001 MPa. Not a default; a defect fixed |
+| Arc chords were code-checked on the chord's own axis, half a chord angle off the arc tangent, so where torsion is large the two sides of a bend station split the same moment differently between torsion and out-of-plane bending (BM4_L EXP 20699 −5.4% / +5.2%) | Since 2026-12-09 (`src/lfea/lfea-arc-tangent-actions.js`, used by `native-b31-case-chain.js`): each chord end is checked on the arc's own axes there, torsion about the tangent and in-plane bending about the bend-plane normal, as CAESAR reports a bend. Element results and reports keep the chord axes. BM4_L expansion bends 27 → 44 of 44 within 1%, worst 5.4% → 0.5%; BM4 InputXML 36 → 49 of 49. A bend with no resolved arc keeps the chord axes |
 
 Every assumed value stays in the sealed records (authority IDs, source IDs,
 approver identity), so dossiers, history and exports show exactly what was
@@ -295,26 +299,30 @@ B31 check. Now:
   is plain pipe, as CAESAR has it. The exception is a lead at most 1% of the
   bend radius long (`LFEA_BEND_LEAD_ON_ARC`): there CAESAR's near point is the
   FROM node, and CAESAR applies the bend SIF there (BM4_L 20230 and 20760,
-  leads of 0.2 and 0.4 mm). A tee or weldolet SIF at a node wins. Where the
-  tee has no factors (two legs), the bend SIF stands.
+  leads of 0.2 and 0.4 mm). A tee or weldolet SIF at a node wins. A welding
+  tee with only two pipes at the bend's TO node (BM4_L 20700) raises the
+  bend's expansion SIF to CAESAR's for that tee wherever that is larger
+  (since 2026-12-09, `LFEA_DEFAULT_TWO_LEG_TEE_CAESAR`, top table).
 - **Factors.** B31J Table 1-1 bend SIFs, 0.9 / h^(2/3) and 0.75 / h^(2/3),
   with the declared-pressure correction 1 + 3.25 (P/E)(R/T)^(5/2)(r/R)^(2/3).
   Torsion and axial are 1, and the sustained index is the SIF (B31J direct).
   These equal CAESAR's printed SIFs at every BM4_L bend end at a CAESAR node
-  (34 ends, expansion and sustained, to 1e-4), except the bend into the
-  two-leg tee at 20700. BM1's and BM4's expansion SIFs equal CAESAR's too.
+  (39 ends, expansion and sustained, to 1e-4; since 2026-12-09 the bend into
+  the two-leg tee at 20700 too). BM1's and BM4's expansion SIFs equal CAESAR's too.
 - **Plane.** In-plane is bending in the bend plane. Arc chords are solved
   inside the bend component, whose reference vector is the bend-plane normal
   (`bend-component.js`, `BEND_PLANE_NORMAL_V1`), so on a chord in-plane is
   local my. The structural model's own chord axes are not the solved ones:
   using them swapped in and out of plane on three BM4_L bends, putting them
-  exactly 1.302 / 1.562 = 0.83 of CAESAR.
+  exactly 1.302 / 1.562 = 0.83 of CAESAR. Since 2026-12-09 each chord end
+  is checked on the arc's own axes there (tangent, bend-plane normal), not
+  the chord's (`lfea-arc-tangent-actions.js`, top table).
 - **Checks.** `scripts/lfea-bend-caesar-sif-check.mjs` holds the factors to
   CAESAR's. `scripts/lfea-caesar-end-key.mjs` maps LFEA bend ends to CAESAR's
   rows at CAESAR's own nodes (the bend's FROM, mid stations and TO). Ends
   between synthetic arc nodes have no CAESAR row.
 
-| Bend ends vs CAESAR | Ends | Within 1% | Within 5% | Median | Worst |
+| Bend ends vs CAESAR (2026-11-28) | Ends | Within 1% | Within 5% | Median | Worst |
 |---|---|---|---|---|---|
 | BM4_L sustained, CASE 6, friction-free | 40 | 39 | 40 | — | 1.1% |
 | BM4_L expansion, CASE 14 | 43 | 19 | 39 | 1.2% | 17.2% (into the two-leg tee at 20700) |
@@ -323,11 +331,31 @@ B31 check. Now:
 | BM4 InputXML sustained, CASE 17 (CAESAR with friction) | 42 | 12 | 26 | — | 13.1% |
 | BM1 sustained, CASE 4 | 12 | 2 | 5 | — | 79.3% (48-49 I) |
 
+| Bend ends vs CAESAR (2026-12-09: two-leg tee SIF, 20690-20700 arc in the InputXML, I-end axial sign, arc's own axes) | Ends | Within 1% | Within 5% | Median | Worst |
+|---|---|---|---|---|---|
+| BM4_L sustained, CASE 6, friction-free | 40 | 40 | 40 | — | 0.7% |
+| BM4_L expansion, CASE 14 | 44 | 44 | 44 | 0.12% | 0.5% |
+| BM4 InputXML sustained, CASE 19 | 49 | 48 | 49 | 0.01% | — |
+| BM4 InputXML expansion, CASE 21 | 49 | 49 | 49 | 0.13% | — |
+| BM4 InputXML sustained, CASE 17 (CAESAR with friction) | 50 | 50 | 50 | — | 0.6% |
+| BM1 sustained, CASE 4, as CAESAR ran it, at CAESAR's 2018 index | 12 | 12 | 12 | — | 0.2% |
+
 - **BM1.** BM1's CAESAR output is B31.3-2018: its sustained bend index is
-  0.75 i (1.99 / 1.66), where LFEA's practical profile, B31.3-2022 with B31J,
-  uses i (2.66 / 2.21). CAESAR's BM1 expansion SIFs are exactly LFEA's. At
-  48, LFEA's moment is also about 2.8 times CAESAR's, next to 40-45, which
-  was already BM1's worst straight end.
+  max(0.75 i, 1) (1.99 / 1.66; its BENDING_STRESS column prints i M / Z),
+  where LFEA's practical profile, B31.3-2022 with B31J, uses i (2.66 / 2.21).
+  CAESAR's BM1 expansion SIFs are exactly LFEA's. CAESAR's forces also match
+  LFEA's without the smooth 90° flexibility correction (moment at 50: CAESAR
+  5473 N·m, LFEA 5485 without, 5862 with), which LFEA applies by default
+  because CAESAR applies it on BM4_L (B31.3-2022). The moment at 48 about 2.8
+  times CAESAR's was friction: CASE 4 carries it, and a friction-free run
+  slides. Resolved 2026-12-09 (step 3 of `docs/NEXT-5-STEPS-2026-12-08.md`):
+  run as CAESAR ran it (friction, Bourdon NONE, B31.3-2018 flexibility, no
+  smooth 90°) and with CAESAR's sustained index put on LFEA's own stress
+  terms, all 30 BM1 ends are within 1.03% of CAESAR, 29 within 1%, every
+  bend end within 0.2% (`scripts/lfea-b31-sustained-caesar-comparison.mjs`).
+  That took two LFEA fixes, the I-end axial sign and the arc's own axes (top
+  table). On the app's defaults BM1's bends stay up to 21% high: the index
+  and the smooth 90° correction are the edition's, not defects.
 - **Totals.** BM4_L expansion, all ends: 109 → 152 compared, 133 within 5%,
   median 1.1%. Sustained: 128 → 174, all within 5%.
 
@@ -534,11 +562,15 @@ Known B31 limits, all stated in the status line:
   and outside them extrapolated, and materials other than A106 B and
   A334 Gr 6 keep the generic 1.17e-5 /K (see above).
 - Bends are checked (since 2026-11-28) at every arc-chord end, with the
-  B31.3-2022 / B31J sustained index I = i. A CAESAR run on an older edition
-  (BM1's output is B31.3-2018, I = 0.75 i) reports lower bend sustained
-  stress. A bend ending at a tee with no LFEA tee factors (the two-leg tee at
-  BM4_L 20700) keeps the bend SIF; CAESAR uses 1.5737 both ways there.
-  Mitred bends are not distinguished from smooth ones.
+  B31.3-2022 / B31J sustained index I = i, whatever edition is chosen. A
+  CAESAR run on an older edition (BM1's output is B31.3-2018, I =
+  max(0.75 i, 1)) reports lower bend sustained stress. Choosing B31.3-2018
+  changes the bend flexibility only; the sustained index does not follow it.
+- A welding tee with no branch modelled takes CAESAR's SIF, seen at
+  one tee (BM4_L 20700, in two CAESAR runs); how CAESAR treats other two-leg
+  fittings (fabricated tees, CAESAR types 1 and 2; the large export has three)
+  is not known, and they stay at unity.
+- Mitred bends are not distinguished from smooth ones.
 - Weldolet run ends use the CAESAR-fitted default, i = (R/T)^0.43 and
   i_t = 1.2 (R/T)^0.46. It is measured only at R/T 6.97–7.17 on unbranched
   runs; how CAESAR's run SIF depends on branch size is unknown. Weldolet
@@ -934,6 +966,18 @@ it, where in the totals the weight, pressure and temperature loads dilute
 it. In CASE 13–16, LFEA's moment increments run 2–3% below CAESAR's at the
 median; not traced. The script's `PASS_MARKS` hold these counts; they only
 go up.
+
+Step 3 of `docs/NEXT-5-STEPS-2026-12-08.md` (2026-12-09) did not trace the
+two increment gaps: the run needs a 12 GB heap, and this machine had about
+3 GB free all session. They stay open with the plan's next steps:
+1. Compare the twin `IXP-WPT.NF` with CASE 10 at the 868 ends.
+2. Then compare the seismic case with CASE 13 directly.
+3. Then look at the gapped stops 8100, 1810 and 4250.
+
+The step's two fixes, the I-end axial sign and the arc's own axes, leave
+these increment counts alone: they compare global moment and force sizes.
+They do change the code check, both SL at I ends and bends, so the
+governing ratio of 0.749 below predates them and needs a re-run.
 
 **The app's own check on the large export** (the same run, `Run B31.3 code
 check` with Sc = Sh = 137.9 MPa): 7840 occasional checks (8 × 980

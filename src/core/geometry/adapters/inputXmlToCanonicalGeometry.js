@@ -80,6 +80,8 @@ const CAESAR_DOUBLE_SENTINEL_VALUE = -2.0202;
 const CAESAR_SENTINEL_TOLERANCE = 0.001;
 const BEND_ANGLE_TOLERANCE = 1e-9;
 const BEND_TAGS = ['BEND', 'BENDS', 'ELBOW', 'ELBOWS'];
+/** Types that are not bends but can still declare a bend arc (a bend element typed by the tee at its node). */
+const ARC_BEARING_TYPES = Object.freeze(['TEE']);
 const RIGID_TAGS = ['RIGID', 'RIGIDS'];
 const SIF_TAGS = ['SIF', 'SIFS'];
 const HANGER_TAGS = ['HANGER', 'HANGERS'];
@@ -195,6 +197,7 @@ function buildNodesAndSegments(edges, nodeCoords, options, diagnostics) {
   };
   const carry = Object.create(null);
   const segments = [];
+  const bendSegments = [];
   const segmentsByFromNode = new Map();
   const mutationConfig = normalizeRestraintTypeMutationConfig(options.restraintTypeMutation);
   edges.forEach((edge) => {
@@ -224,8 +227,11 @@ function buildNodesAndSegments(edges, nodeCoords, options, diagnostics) {
       },
     };
     attachChildEvidence(segment, edge, options.unitSystem, diagnostics);
-    if (type === 'BEND') {
+    // A bend element carrying a tee at its node is typed by the tee but still
+    // curves (BM4 20690-20700); its arc is resolved as the ACCDB adapter does.
+    if (type === 'BEND' || (ARC_BEARING_TYPES.includes(type) && firstElement(edge.tag.inner, BEND_TAGS))) {
       attachBendGeometry(segment, edge, bendToleranceOf(options), diagnostics);
+      bendSegments.push(segment);
     }
     segments.push(segment);
     if (!segmentsByFromNode.has(edge.fromNode)) segmentsByFromNode.set(edge.fromNode, []);
@@ -236,10 +242,10 @@ function buildNodesAndSegments(edges, nodeCoords, options, diagnostics) {
     if (!segmentsEndingAt.has(segment.endNodeId)) segmentsEndingAt.set(segment.endNodeId, []);
     segmentsEndingAt.get(segment.endNodeId).push(segment);
   });
-  segments.filter((segment) => segment.type === 'BEND' && segment.meta.bendInternalStations
+  bendSegments.filter((segment) => segment.meta.bendInternalStations
     && !segment.meta.bendCompoundMiter && segment.meta.bendDeclaredRadius != null)
     .forEach((segment) => resolveBendFromCorner(segment, segmentsByFromNode, segmentsEndingAt, nodeCoords, diagnostics));
-  segments.filter((segment) => segment.type === 'BEND' && !segment.meta.bendArcCentre)
+  bendSegments.filter((segment) => !segment.meta.bendArcCentre)
     .forEach((segment) => resolveBendFromPredecessor(
       segment, segmentsEndingAt, nodeCoords, bendToleranceOf(options), diagnostics,
     ));

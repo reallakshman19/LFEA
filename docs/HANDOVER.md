@@ -266,12 +266,13 @@ Main comparison scripts:
   production and tee branches are checked at the centreline):
   - Parity with CAESAR (share of values within 10%): L2 99.79%, L6 99.22%,
     L5 99.58%; median error about 0.1% on each.
-  - Sustained: all 178 ends within 5%, 168 within 1%, worst 3.7% (a reducer).
-  - Expansion: median 0.14%; 146/156 ends within 5%, 129 within 1%; straight
-    pipe 77/77 within 1%.
+  - Sustained: all 178 ends within 5%, 175 within 1%, worst 2.8% (a reducer).
+  - Expansion: median 0.12%; 150/156 ends within 5%, 148 within 1%; straight
+    pipe 77/77 and bends 44/44 within 1%.
   - What is left: reducer SIFs (CAESAR's default for r2/L2 when 0 is
     unpublished; reducer stress = CAESAR's × LFEA/CAESAR SIF ratio, −10% to
-    +12%) and the two-leg tee at 20700 (P1.4).
+    +12%). The two-leg tee at 20700 takes CAESAR's SIF since 2026-12-09
+    (step 3, a labelled default).
 - **BM4 InputXML:**
   - Sustained against CASE 19: 99/103 straight-pipe ends within 1% (the 8
     reducer ends are counted apart since 2026-12-03).
@@ -288,7 +289,12 @@ Main comparison scripts:
 - **BM1:**
   - Its element 20-30 (273 to 323.9 mm) is an inferred reducer too; CAESAR's
     own hoop stress varies along it.
-  - Moments next to the bend at 48–50 differ (about 2.8×).
+  - The moment at 48 about 2.8× CAESAR's was friction (CASE 4 carries it).
+    Run as CAESAR ran it (friction, Bourdon NONE, B31.3-2018, no smooth 90°)
+    and at CAESAR's 2018 sustained index, all 30 ends are within 1.03%
+    (step 3, 2026-12-09). On the app's defaults the bends stay up to 21%
+    high: the B31J index I = i and the smooth 90° correction are the
+    edition's.
   - Its expansion is friction-affected at nodes 70 and 80.
 
 ## 9. Done so far (highlights, newest first)

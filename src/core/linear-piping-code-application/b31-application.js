@@ -24,6 +24,7 @@ import {
   actionSourceCaseIds,
   canonicalActionSource,
   findCodePoint,
+  codePointSectionAction,
   requireCase,
   resolveAction,
 } from './action-sources.js';
@@ -237,7 +238,7 @@ function occasionalIncrementInputs({ acceptedSource, actionSource, caseIndex, co
     ...common,
     category: 'SUSTAINED',
     combinationId: actionSource.sustainedCaseId,
-    localAction: findCodePoint(sustainedCase.recovery, common.componentId, common.codePointId).local,
+    localAction: codePointSectionAction(findCodePoint(sustainedCase.recovery, common.componentId, common.codePointId)),
     pressureStressContribution: pressureIn(actionSource.sustainedCaseId, acceptedSource.pressureStressContribution),
     coldTemperature: null,
     sustainedStress: null,
