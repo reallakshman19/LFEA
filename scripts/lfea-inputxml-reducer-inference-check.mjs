@@ -195,11 +195,14 @@ runLfeaPracticalB31Check({
 const output = readFileSync(BM4_OUTPUT, 'utf8');
 const sus = output.slice(output.indexOf('LOADCASE="CASE 19 (SUS)'), output.indexOf('LOADCASE="CASE 20'));
 const caesar = new Map();
-for (const m of sus.matchAll(/FROM_NODE="(\d+)" TO_NODE="(\d+)"[^>]*>\s*<AXIAL_STRESS[^>]*>\s*<BENDING_STRESS[^>]*>\s*<TORSION_STRESS[^>]*>\s*<HOOP_STRESS[^>]*>\s*<MAX_STRESS_INTENSITY[^>]*>\s*<CODE_STRESS FROM="([-\d.]+)" TO="([-\d.]+)"/gu)) {
-  caesar.set(`${m[1]}-${m[2]}`, { codeI: +m[3] / 1e3, codeJ: +m[4] / 1e3 });
+// The stress block's AXIAL_STRESS is SLP + Fa / A, Fa the member force (tension +).
+for (const m of sus.matchAll(/FROM_NODE="(\d+)" TO_NODE="(\d+)"[^>]*>\s*<AXIAL_STRESS FROM="([-\d.]+)" TO="([-\d.]+)"\/>\s*<BENDING_STRESS[^>]*>\s*<TORSION_STRESS[^>]*>\s*<HOOP_STRESS[^>]*>\s*<MAX_STRESS_INTENSITY[^>]*>\s*<CODE_STRESS FROM="([-\d.]+)" TO="([-\d.]+)"/gu)) {
+  caesar.set(`${m[1]}-${m[2]}`, { stressI: +m[3] / 1e3, stressJ: +m[4] / 1e3, codeI: +m[5] / 1e3, codeJ: +m[6] / 1e3 });
 }
 for (const m of sus.matchAll(/FROM_NODE="(\d+)" TO_NODE="(\d+)"[^>]*>\s*<AXIAL_STRESS[^>]*>\s*<SLP FROM="([-\d.]+)" TO="([-\d.]+)"/gu)) {
-  caesar.set(`${m[1]}-${m[2]}`, { ...caesar.get(`${m[1]}-${m[2]}`), slpI: +m[3] / 1e3, slpJ: +m[4] / 1e3 });
+  const row = caesar.get(`${m[1]}-${m[2]}`);
+  const [slpI, slpJ] = [+m[3] / 1e3, +m[4] / 1e3];
+  caesar.set(`${m[1]}-${m[2]}`, { ...row, slpI, slpJ, axialI: row?.stressI - slpI, axialJ: row?.stressJ - slpJ });
 }
 const structural = preFlight.preparation.structuralPreparation;
 const endKey = createCaesarEndKey(preFlight, new Set(caesar.keys()));
@@ -214,6 +217,7 @@ const rows = b31.getState().application.results
       key: `${binding.startNodeId}-${binding.endNodeId} ${end}`, kind: binding.componentKind,
       lfea: row.codeResult.calculatedStress / 1e6, sp: row.codeResult.stressTerms.pressure / 1e6,
       caesar: reference?.[`code${mapped?.end}`], slp: reference?.[`slp${mapped?.end}`],
+      axial: row.codeResult.stressTerms.axial / 1e6, caesarAxial: reference?.[`axial${mapped?.end}`],
     };
   })
   .filter((row) => row.caesar > 0 && row.slp > 0);
@@ -234,14 +238,31 @@ console.log(JSON.stringify({ check: 'BM4 sustained vs CAESAR CASE 19 (friction-f
 // Measured 2026-12-03. Before inference the 8 reducer ends were checked as
 // plain pipe at -19.7% to +17.6%, with the pressure term wrong at 4 of them.
 assert.equal(summary.reducers.checks, 8);
-assert.deepEqual(reducers.filter((row) => rel(row.lfea, row.caesar) > 0.01).map((row) => row.key), ['20220-20230 J'],
-  'Every BM4 reducer end is within 1% of CAESAR, except the one whose reducer wall the InputXML does not carry');
+// The axial term (Fa / A, tension +) is CAESAR's at every end: since 2026-12-09
+// an I end's sign is the member's (codePointSectionAction). Before, every I end
+// carried minus the member force, so a compression added to the pressure stress.
+const axialRows = rows.filter((row) => Number.isFinite(row.caesarAxial));
+assert.equal(axialRows.length, rows.length, 'CAESAR axial stress read at every compared end');
+assert.ok(Math.max(...axialRows.map((row) => Math.abs(row.axial - row.caesarAxial))) <= 0.06,
+  "BM4: every end's axial stress within 0.06 MPa of CAESAR's");
+assert.ok(reducers.filter((row) => row.key !== '20220-20230 J').every((row) => Math.abs(row.axial - row.caesarAxial) <= 1e-3),
+  "BM4: every reducer end's axial stress is CAESAR's, besides the one on another wall");
+// 22100-22110 I went 0.28% -> 1.16% low with that sign: its axial term is now
+// CAESAR's (-0.176 MPa, a compression, where it had +0.176), which uncovers
+// its bending part 4.7% under CAESAR's (9.49 against 9.96 MPa), the reducer
+// SIF gap recorded in docs/PRACTICAL_ANALYSIS_POLICY.md.
+assert.deepEqual(reducers.filter((row) => rel(row.lfea, row.caesar) > 0.01).map((row) => row.key), ['20220-20230 J', '22100-22110 I'],
+  'Every BM4 reducer end is within 1% of CAESAR, except the one whose reducer wall the InputXML does not carry and 22100-22110 I');
+assert.ok(rel(reducers.find((row) => row.key === '22100-22110 I').lfea, 40.258) <= 0.012, '22100-22110 I within 1.2% of CAESAR');
 const odd = reducers.find((row) => row.key === '20220-20230 J');
 assert.ok(rel(odd.slp, 45.76) < 1e-3 && rel(odd.sp, 36.6) < 2e-3,
   '20220-20230 J: CAESAR\'s pressure term is for its 12.7 mm reducer wall, LFEA\'s for the 15.09 mm bend after it');
 // Whole model, friction-free (before: others 124 / 115 / 123 / 19.7%; bends unchanged).
-assert.ok(summary.others.checks === 128 && summary.others.slp >= 127 && summary.others.within1Pct >= 121
+// 2026-12-09, the tee-classified bend 20690-20700 an arc (it was a chord): others within 1% 121 -> 122;
+// bends 44 -> 50 ends, within 1% 41 -> 48, all within 5%, worst 1.7%.
+// Then the axial sign at I ends: others within 1% 122 -> 124; bends 48 -> 49, worst 1.7% -> 1.0%.
+assert.ok(summary.others.checks === 128 && summary.others.slp >= 127 && summary.others.within1Pct >= 124
   && summary.others.within5Pct >= 127 && summary.others.maxPct <= 19.8, 'BM4 sustained vs CASE 19');
-assert.ok(summary.bends.checks === 44 && summary.bends.within1Pct >= 41 && summary.bends.within5Pct === 44
-  && summary.bends.maxPct <= 1.7, 'BM4 bends vs CASE 19');
+assert.ok(summary.bends.checks === 50 && summary.bends.within1Pct >= 49 && summary.bends.within5Pct === 50
+  && summary.bends.maxPct <= 1.0, 'BM4 bends vs CASE 19');
 console.log('LFEA InputXML reducer inference check PASS');

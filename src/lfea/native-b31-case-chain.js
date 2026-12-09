@@ -11,6 +11,7 @@ import { compileInputXmlExecutionElementAuthorities } from '../core/linear-pipin
 import { inputXmlStiffnessFrameElementProfile } from '../core/linear-piping-analysis-consumer/inputxml-linear-stiffness-profile.js';
 import { sealedProductionCapabilityProfile } from '../core/linear-piping-analysis-consumer/production-capability-profile.js';
 import { requireLfeaNativeStraightCodeStationAuthority } from './native-b31-code-stations.js';
+import { lfeaArcTangentFrames, lfeaArcTangentLocalActions } from './lfea-arc-tangent-actions.js';
 import { lfeaNativeB31Error } from './native-b31-authority-contract.js';
 
 export const LFEA_NATIVE_B31_CODE_RECOVERY_SCHEMA =
@@ -37,6 +38,7 @@ export function buildLfeaNativeB31CaseChains(
     .map((row) => [row.caseId, row]));
   const recoveryById = new Map(batch.caseRecoveries.map((row) => [row.caseId, row]));
   const frameProfile = inputXmlStiffnessFrameElementProfile();
+  const arcFrames = lfeaArcTangentFrames(preparation);
   const chains = raw.caseExecutions.map((rawCase) => {
     const physical = physicalById.get(rawCase.caseId);
     const recovered = recoveryById.get(rawCase.caseId);
@@ -70,6 +72,7 @@ export function buildLfeaNativeB31CaseChains(
       stationAuthority,
       tolerance,
       frameRows,
+      arcFrames,
     );
     return deepFreeze({
       caseId: rawCase.caseId,
@@ -146,12 +149,18 @@ function jointLocalActions(row, frame) {
   return { I: atJoint('I'), J: atJoint('J') };
 }
 
-function deriveCodeRecovery(baseRecoveryRecord, compilation, stationAuthority, tolerance, frameRows) {
+function deriveCodeRecovery(baseRecoveryRecord, compilation, stationAuthority, tolerance, frameRows, arcFrames) {
   const baseRecovery = requireResultRecovery(baseRecoveryRecord);
   const frameById = new Map(frameRows.map((row) => [row.elementId, row]));
+  // Arc chords are checked on the arc's own axes at each end (lfea-arc-tangent-actions.js).
   const actionByElementId = new Map(baseRecovery.elementActions.map((row) => [
     row.elementId,
-    { local: jointLocalActions(row, frameById.get(row.elementId)), global: row.global },
+    {
+      local: arcFrames.has(row.elementId)
+        ? lfeaArcTangentLocalActions(row, arcFrames.get(row.elementId))
+        : jointLocalActions(row, frameById.get(row.elementId)),
+      global: row.global,
+    },
   ]));
   const modelElementsById = new Map(compilation.model.elements.map((row) => [row.elementId, row]));
   const existingIds = new Set(baseRecovery.componentResultants.map((row) => row.componentId));

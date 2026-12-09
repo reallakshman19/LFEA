@@ -10,6 +10,7 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { codePointSectionAction } from '../src/core/linear-piping-code-application/action-sources.js';
 import { FRAME_LOCAL_AXIS_PROFILE, resolveFrameLocalAxes } from '../src/core/centerline-beam-fea/index.js';
 import {
   compileCodeResult,
@@ -417,9 +418,11 @@ const expansion = compileLinearPipingB31Application(expansionRequest(rangeFixtur
 const expansionEntry = expansion.results[0];
 const highPoint = codePoint(rangeFixture.high.recovery);
 const lowPoint = codePoint(rangeFixture.low.recovery);
+// Both ends' section actions (codePointSectionAction: an I end's signs flip, 2026-12-09).
+const [highAction, lowAction] = [codePointSectionAction(highPoint), codePointSectionAction(lowPoint)];
 const expectedLocal = Object.fromEntries(
   ['fx', 'fy', 'fz', 'mx', 'my', 'mz']
-    .map((field) => [field, highPoint.local[field] - lowPoint.local[field]]),
+    .map((field) => [field, highAction[field] - lowAction[field]]),
 );
 
 test('B44-T01', 'EXPANSION_RANGE_ENVELOPE reuses the real ordered CASE_RANGE subtraction', () => {

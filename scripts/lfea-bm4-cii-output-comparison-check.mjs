@@ -27,7 +27,8 @@ for (const [caseId, section] of [...Object.entries(comparison.cases), ...Object.
   assert.deepEqual(section.restraint.unmatchedOurNodes, [], `${caseId} unmatched our restraint nodes`);
   // 108 since 2026-11-27: the bends' CAESAR station nodes (e.g. 20119) now
   // exist on the arc and are compared too (was 97 with straight-chord bends).
-  assert.equal(section.displacement.matched.length, 108, `${caseId} displacement node count`);
+  // 110 since 2026-12-09: the tee-classified bend 20690-20700 is an arc, so its stations 20698 and 20699 exist.
+  assert.equal(section.displacement.matched.length, 110, `${caseId} displacement node count`);
 
   // Total supported weight is the one global scalar the linearization cannot
   // fudge: whatever it does to the DISTRIBUTION of load, the total must still

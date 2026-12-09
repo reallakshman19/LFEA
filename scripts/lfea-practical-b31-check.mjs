@@ -50,17 +50,20 @@ assert.throws(() => deriveLfeaB31AuthorityInput(bm4.preFlight, { scMpa: '', shMp
   (error) => error.code === 'LFEA_B31_PRACTICAL_ALLOWABLE_INVALID');
 const bm4Status = runLfeaPracticalB31Check(bm4, { scMpa: 137.9, shMpa: 130 });
 // 128 since 2026-11-26: reducer and tee elements are checked too (B31J factors).
-assert.match(bm4Status, /282 check\(s\)/u);
+// 282 -> 296 (2026-12-09): the tee-classified bend 20690-20700 is an arc (6 chords).
+assert.match(bm4Status, /296 check\(s\)/u);
 // 8 reducer ends since 2026-12-03: BM4's InputXML has no reducer records, and
 // its four reducers are inferred from the size change (inputxml-reducers.js).
-assert.match(bm4Status, /B31J SIFs at 8 reducer end\(s\) and 6 welding-tee end\(s\) \(LFEA_PRACTICAL_B31_FITTINGS\); B31J bend SIFs at 136 bend end\(s\), pressure-corrected; CAESAR-fitted SIFs at 8 weldolet run end\(s\), LFEA default \(LFEA_DEFAULT_WELDOLET_CAESAR_BACKCALC\), no B31J weldolet equations; 1 fitting end\(s\) not covered, unity factors/u);
+// 2026-12-09: the two-leg welding tee at 20700 takes CAESAR's SIF (LFEA_TWO_LEG_TEE_DEFAULT) on its
+// straight end and the bend's 12 chord ends; no fitting end is left at unity.
+assert.match(bm4Status, /B31J SIFs at 8 reducer end\(s\) and 6 welding-tee end\(s\) \(LFEA_PRACTICAL_B31_FITTINGS\); B31J bend SIFs at 148 bend end\(s\), pressure-corrected; CAESAR-fitted SIFs at 8 weldolet run end\(s\), LFEA default \(LFEA_DEFAULT_WELDOLET_CAESAR_BACKCALC\), no B31J weldolet equations; CAESAR's expansion SIF at 13 end\(s\) at or into a welding tee with no branch modelled, LFEA default \(LFEA_DEFAULT_TWO_LEG_TEE_CAESAR\)\. NOT ENGINEER-REVIEWED/u);
 assert.match(bm4Status, /NOT ENGINEER-REVIEWED/u);
 const bm4State = bm4.b31.getState();
 assert.equal(bm4State.publicationCurrentness, 'CURRENT');
 assert.equal(bm4State.authorization.reviewerIdentity, LFEA_B31_PRACTICAL_REVIEWER);
 assert.equal(bm4State.authority.editionDataset.sourceIdentity.standard, LFEA_USER_ALLOWABLE_SOURCE);
 const bm4Results = bm4State.application.results;
-assert.equal(bm4Results.length, 282);
+assert.equal(bm4Results.length, 296); // 282 before 2026-12-09 (the 20690-20700 arc)
 for (const row of bm4Results) {
   assert.equal(row.codeResult.allowableStress, 130e6, 'SUSTAINED compares against the entered Sh');
   assert.ok(Number.isFinite(row.codeResult.utilization) && row.codeResult.utilization >= 0);

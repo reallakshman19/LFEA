@@ -181,6 +181,13 @@ change". The plan as written:
 
 ### P1.4 Two residual mismatches — S each (investigation first)
 
+**Done 2026-12-09** (step 3 of `docs/NEXT-5-STEPS-2026-12-08.md`):
+- 20700 takes CAESAR's two-leg welding-tee SIF, a labelled default.
+- BM1 48–50: the moment was friction. On CAESAR's basis, two LFEA defects
+  were left and are now fixed: the I-end axial sign, and checking arc chords
+  on the arc's own axes. BM1 now lands within 1.03% of CAESAR at CAESAR's
+  2018 index.
+
 - **BM4_L 20700.** A bend runs into a two-leg tee. CAESAR uses 1.5737 both
   ways; LFEA keeps the bend SIF, and expansion there is 17.2% / 36.3% off.
   Find CAESAR's rule for a two-leg tee and adopt it as a labelled default.

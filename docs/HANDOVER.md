@@ -266,12 +266,13 @@ Main comparison scripts:
   production and tee branches are checked at the centreline):
   - Parity with CAESAR (share of values within 10%): L2 99.79%, L6 99.22%,
     L5 99.58%; median error about 0.1% on each.
-  - Sustained: all 178 ends within 5%, 168 within 1%, worst 3.7% (a reducer).
-  - Expansion: median 0.14%; 146/156 ends within 5%, 129 within 1%; straight
-    pipe 77/77 within 1%.
+  - Sustained: all 178 ends within 5%, 175 within 1%, worst 2.8% (a reducer).
+  - Expansion: median 0.12%; 150/156 ends within 5%, 148 within 1%; straight
+    pipe 77/77 and bends 44/44 within 1%.
   - What is left: reducer SIFs (CAESAR's default for r2/L2 when 0 is
     unpublished; reducer stress = CAESAR's × LFEA/CAESAR SIF ratio, −10% to
-    +12%) and the two-leg tee at 20700 (P1.4).
+    +12%). The two-leg tee at 20700 takes CAESAR's SIF since 2026-12-09
+    (step 3, a labelled default).
 - **BM4 InputXML:**
   - Sustained against CASE 19: 99/103 straight-pipe ends within 1% (the 8
     reducer ends are counted apart since 2026-12-03).
@@ -288,13 +289,19 @@ Main comparison scripts:
 - **BM1:**
   - Its element 20-30 (273 to 323.9 mm) is an inferred reducer too; CAESAR's
     own hoop stress varies along it.
-  - Moments next to the bend at 48–50 differ (about 2.8×).
+  - The moment at 48 about 2.8× CAESAR's was friction (CASE 4 carries it).
+    Run as CAESAR ran it (friction, Bourdon NONE, B31.3-2018, no smooth 90°)
+    and at CAESAR's 2018 sustained index, all 30 ends are within 1.03%
+    (step 3, 2026-12-09). On the app's defaults the bends stay up to 21%
+    high: the B31J index I = i and the smooth 90° correction are the
+    edition's.
   - Its expansion is friction-affected at nodes 70 and 80.
 
 ## 9. Done so far (highlights, newest first)
 
 | PR | What |
 |---|---|
+| #44 | Residual CAESAR mismatches (step 3 of the 2026-12-08 plan): a welding tee with only two pipes takes CAESAR's expansion SIF, the B31.3-2018 Appendix D welding-tee i_o in and out of plane, and the bend ending there the larger of its own and the tee's (`LFEA_DEFAULT_TWO_LEG_TEE_CAESAR`, matched at BM4_L 20700 in two CAESAR runs); the InputXML bend typed by that tee gets its arc. Two check defects fixed: an I end's axial force had the wrong sign in sustained and occasional checks (`codePointSectionAction`; every BM4 end's axial stress now CAESAR's within 0.06 MPa), and arc chords are checked on the arc's own axes (`lfea-arc-tangent-actions.js`; BM4_L expansion bends 27 → 44 of 44 within 1%). BM1 48–50 was friction: run as CAESAR ran it and at its 2018 sustained index, all 30 ends within 1.03%. The large-export increments stay open (12 GB heap). Two reducer marks dropped with the sign fix (22100-22110 I 0.28% → 1.16%, the reducer-SIF gap uncovered); every other mark raised |
 | #43 | ACCDB spring hangers (step 2 of the 2026-12-08 plan): `INPUT_HANGERS` read as an optional table (sealed only with rows), each HGR_PTR row a HANGER record with CAESAR's own field names, renamed through the CNODE join. Neither CAESAR export holds a spring rate (only `OUTPUT_HANGERS` does), so a hanger from either format is designed as CAESAR would size it (two-pass default) and locked in the hydrotest; its own `CONST_EFF_LOAD`, `COLD_LOAD`, `HOT_LOAD` and `CNODE` are named, not used (`ACCDB_HANGER_DECLARED_DATA_NOT_READ`); what `CONST_EFF_LOAD` holds is open for the owner. `lfea-accdb-hanger-check.mjs` (BM4_L, Y support at 20300 as a hanger: designed to its W load 356.387 N, W equal to the supported model to 1e-9, hydrotest lock 1910.2 N; ACCDB and InputXML classify alike); no model in hand has a hanger, so none is compared with CAESAR |
 | #42 | ACCDB specified displacements (step 1 of the 2026-12-08 plan): `INPUT_DISPLMNT` read as an optional table (sealed only with rows), each DISP_PTR set an InputXML-shaped DISPLACEMENTS record in the bundle's raw length unit, renamed through the CNODE join; D1 with T1, and now D2 with T2 and D3 with T3 for both formats (`LFEA_SPECIFIED_DISPLACEMENT_D2_D3_WITH_T2_T3`), a blank vector held at zero, D4–D9 named not run (`ACCDB_DISPLACEMENT_VECTORS_NOT_RUN`); `lfea-accdb-displacement-check.mjs` (BM4_L anchor as a zero displacement equals the anchor in every case; exact D1/D2/D3 moves; ACCDB and InputXML classify alike); no model in hand has displacements, so none is compared with CAESAR |
 | #40 | Occasional check and expansion envelope (step 5): each seismic combination minus a friction-free W+P1+T1 twin (`IXP-WPT.NF`, CAESAR's CASE 13 − CASE 10), checked as SL + S(increment) against 1.33 Sh (D2, labelled; `OCCASIONAL_INCREMENT` action source, `CODE_ENGINE_OCCASIONAL_SUSTAINED_ABS_SUM`); sealed `lfea-b31-expansion-envelope/v1` over T1–T3; one pressure resolver per case (BM4_L publish 142 s → 20 s); large export moment increments 716–762/868 (CASE 13–16) and 542–578/868 (CASE 17–20) within 5% of CAESAR's, 7840 occasional checks none over (highest 0.749); friction under large lateral loads tried and parked (docs) |

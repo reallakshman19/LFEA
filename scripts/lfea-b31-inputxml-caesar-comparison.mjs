@@ -46,8 +46,10 @@ if (!preFlight.solveAuthorized) {
 }
 const structural = preFlight.preparation.structuralPreparation;
 assert.equal(preFlight.preparation.stiffnessPreflight.bendExactMechanicsApplied, true, 'BM4 bends are real arcs');
-assert.equal(structural.segmentBindings.filter((row) => row.limitationCode === 'GENERIC_APPROX_BEND_STRAIGHT_CHORD').length, 1,
-  'one bend-arc element stays a chord (the tee-classified one); the 11 BEND elements are arcs');
+// 2026-12-09: the tee-classified bend 20690-20700 (a welding tee at its TO
+// node) is an arc too, as in BM4_L's ACCDB; it was the one chord.
+assert.equal(structural.segmentBindings.filter((row) => row.limitationCode === 'GENERIC_APPROX_BEND_STRAIGHT_CHORD').length, 0,
+  'every bend-arc element is an arc, the tee-classified 20690-20700 included');
 
 // CASE 19 and CASE 21 are friction-free, so LFEA's support friction is switched off (lfea-support-friction-setting.js).
 const executionAuthority = createLfeaNativeExecutionAuthority({ supportFriction: false });
@@ -62,7 +64,8 @@ const status = runLfeaPracticalB31Check({
   publishNativeB31Application: () => b31.publish(preFlight, executionState, resultsState),
 }, { scMpa: 137.9, shMpa: 137.9 });
 const expansionChecks = Number(status.match(/B31\.3 expansion check: (\d+) check\(s\), IXP-WPT minus IXP-WP/u)?.[1]);
-assert.equal(expansionChecks, 282, 'BM4 expansion checks, bend leads and arc chords included (128 before 2026-11-28)');
+// 282 -> 296 (2026-12-09): the arc chords of 20690-20700, as BM4_L has them.
+assert.equal(expansionChecks, 296, 'BM4 expansion checks, bend leads and arc chords included (128 before 2026-11-28)');
 
 const xml = readFileSync(OUTPUT, 'utf8');
 const blocks = xml.split(/(?=<[^<>]*LOADCASE=")/u);
@@ -125,20 +128,34 @@ console.log(JSON.stringify(summary));
 // Measured 2026-11-27. Since 2026-12-03 BM4's four reducers are inferred
 // (inputxml-reducers.js), so their 8 ends left "straight pipe": 111 -> 103 ends.
 // On those same 103 ends: within 1% 98 -> 99, within 5% 103 -> 103, median 0.07% -> 0.02%.
-assert.ok(summary.sustainedStraightPipe.ends === 103 && summary.sustainedStraightPipe.within1Pct >= 99
-  && summary.sustainedStraightPipe.within5Pct === 103 && summary.sustainedStraightPipe.medianPct <= 0.05, 'sustained straight pipe vs CASE 19');
+// 2026-12-09: 103 -> 102, the end at the two-leg welding tee 20700 is its own
+// kind (CAESAR's tee SIF); median 0.02% -> 0.01% with the 20690-20700 arc.
+// Then the axial sign at I ends (codePointSectionAction): within 1% 99 -> 101, median 0.01% -> 0.
+assert.ok(summary.sustainedStraightPipe.ends === 102 && summary.sustainedStraightPipe.within1Pct >= 101
+  && summary.sustainedStraightPipe.within5Pct === 102 && summary.sustainedStraightPipe.medianPct <= 0.01, 'sustained straight pipe vs CASE 19');
 // 2026-12-03: within 1% 156 -> 162, within 5% 167 -> 171 (the reducer ends).
-assert.ok(summary.sustainedAll.within1Pct >= 162 && summary.sustainedAll.within5Pct >= 171, 'sustained, all compared ends vs CASE 19');
+// 2026-12-09, the 20690-20700 arc: 172 -> 178 ends, within 1% 162 -> 170, within 5% 171 -> 177.
+// Then the axial sign at I ends: within 1% 170 -> 173.
+assert.ok(summary.sustainedAll.ends === 178 && summary.sustainedAll.within1Pct >= 173 && summary.sustainedAll.within5Pct >= 177,
+  'sustained, all compared ends vs CASE 19');
 // 7 of 8 within 1%; 20220-20230 J is 20% low on CAESAR's 12.7 mm reducer wall,
 // which the InputXML does not carry (PRACTICAL_ANALYSIS_POLICY.md).
-assert.ok(summary.sustainedReducers.ends === 8 && summary.sustainedReducers.within1Pct >= 7, 'sustained reducer ends vs CASE 19');
+// 2026-12-09: 6 of 8. With the axial sign at I ends, 22100-22110 I's axial term
+// is CAESAR's (a compression it had added as a tension), which uncovers its
+// bending part 4.7% under CAESAR's (the reducer SIF gap): 0.28% -> 1.16% low.
+// scripts/lfea-inputxml-reducer-inference-check.mjs holds every end's axial
+// term to CAESAR's.
+assert.ok(summary.sustainedReducers.ends === 8 && summary.sustainedReducers.within1Pct >= 6
+  && summary.sustainedReducers.within5Pct >= 7, 'sustained reducer ends vs CASE 19');
 // Measured 2026-11-28 with the strain back-calculated from this very output
 // (lfea-thermal-default.js). Before: 4/98 within 5%, 13.5% low on the generic
 // 1.17e-5 /K from 20 C; 7/98, 9.8% low on the single BM4_L coefficient.
 // 2026-12-03, reducers inferred (stiffness of a cone, not a large-end pipe): on
 // the same 90 straight ends within 1% 38 -> 85, within 5% 76 -> 88, median 1.93% -> 0.22%.
-assert.ok(summary.expansionStraightPipe.ends === 90 && summary.expansionStraightPipe.within1Pct >= 85
-  && summary.expansionStraightPipe.within5Pct >= 88 && summary.expansionStraightPipe.medianPct <= 0.25
+// 2026-12-09, the 20690-20700 arc and the two-leg tee end as its own kind:
+// 90 -> 89 ends, within 1% 85 -> 89 (all), median 0.22% -> 0.15%.
+assert.ok(summary.expansionStraightPipe.ends === 89 && summary.expansionStraightPipe.within1Pct === 89
+  && summary.expansionStraightPipe.within5Pct === 89 && summary.expansionStraightPipe.medianPct <= 0.15
   && Math.abs(summary.expansionStraightPipe.medianCaesarOverLfea - 1) <= 0.005, 'expansion straight pipe vs CASE 21');
 // Re-measured 2026-11-28 with weldolet run ends on the CAESAR-fitted default:
 // all ends within 5% 84 -> 92, median 2.4% -> 2.0%.
@@ -148,15 +165,27 @@ assert.ok(summary.expansionStraightPipe.ends === 90 && summary.expansionStraight
 // above it; the earlier ends are unchanged).
 // 2026-12-03, reducers inferred: within 5% 95 -> 111, median 2.18% -> 0.25%. (This
 // assert had been swallowed into the comment above since 2026-11-28.)
-assert.ok(summary.expansionNonBend.within5Pct >= 111 && summary.expansionNonBend.medianPct <= 0.3, 'expansion, all compared non-bend ends vs CASE 21');
+// 2026-12-09, the two-leg tee at 20700 (CAESAR's SIF) and the 20690-20700 arc:
+// within 1% 101 -> 109, within 5% 111 -> 113, median 0.25% -> 0.15%.
+assert.ok(summary.expansionNonBend.within1Pct >= 109 && summary.expansionNonBend.within5Pct >= 113
+  && summary.expansionNonBend.medianPct <= 0.15, 'expansion, all compared non-bend ends vs CASE 21');
 // Reducer ends 0.5%-256% off before (plain pipe), now 0.6%-12.6%, all LFEA low:
 // 5 of 8 within 5%; 20280-20290 I/J 9.7% and 20220-20230 J 12.6% (its wall, as above).
 assert.ok(summary.expansionReducers.ends === 8 && summary.expansionReducers.within5Pct >= 5, 'expansion reducer ends vs CASE 21');
 // Bends checked (2026-11-28), ends at CAESAR's own nodes: B31J SIFs with the
 // declared-pressure correction, equal to CAESAR's B31.3-2022 SIFs.
-assert.ok(summary.sustainedBends.ends === 43 && summary.sustainedBends.within1Pct >= 41 && summary.sustainedBends.within5Pct === 43, 'sustained bends vs CASE 19');
+// 2026-12-09, the 20690-20700 arc: 43 -> 49 ends, within 1% 41 -> 48, all within 5%.
+assert.ok(summary.sustainedBends.ends === 49 && summary.sustainedBends.within1Pct >= 48 && summary.sustainedBends.within5Pct === 49, 'sustained bends vs CASE 19');
 // 2026-12-03, reducers inferred: within 5% 39 -> 40, median 1.07% -> 0.30%.
-assert.ok(summary.expansionBends.ends === 43 && summary.expansionBends.within5Pct >= 40 && summary.expansionBends.medianPct <= 0.35, 'expansion bends vs CASE 21');
+// 2026-12-09, the 20690-20700 arc with CAESAR's two-leg tee SIF: 43 -> 49 ends,
+// within 1% 28 -> 36, within 5% 40 -> 47, median 0.30% -> 0.25%.
+// 2026-12-09, arc chords on the arc's own axes (lfea-arc-tangent-actions.js):
+// within 1% 36 -> 49 (all), median 0.25% -> 0.13%.
+assert.ok(summary.expansionBends.ends === 49 && summary.expansionBends.within1Pct === 49
+  && summary.expansionBends.medianPct <= 0.13, 'expansion bends vs CASE 21');
 // 2026-12-03, reducers inferred: within 5% 134 -> 151, median 1.85% -> 0.27%.
-assert.ok(summary.expansionAll.within5Pct >= 151 && summary.expansionAll.medianPct <= 0.3, 'expansion, all compared ends');
+// 2026-12-09: 159 -> 165 ends, within 1% 129 -> 145, within 5% 151 -> 160, median 0.27% -> 0.15%.
+// Then the arc's own axes: within 1% 145 -> 158, within 5% 160 -> 162, median 0.14%.
+assert.ok(summary.expansionAll.ends === 165 && summary.expansionAll.within1Pct >= 158 && summary.expansionAll.within5Pct >= 162
+  && summary.expansionAll.medianPct <= 0.14, 'expansion, all compared ends');
 console.log('LFEA B31 InputXML vs CAESAR comparison PASS');
