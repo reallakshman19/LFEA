@@ -392,6 +392,8 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   stiffness, one-way support other than a rest, support on a bend's curve
   or drawing in two pieces stops at import. No UXML model is compared with
   CAESAR; `scripts/lfea-uxml-import-check.mjs` checks a closed-form case.
+  What a drawing must carry for a complete analysis, and the gaps:
+  `docs/UXML-IMPORT-GAP-ANALYSIS.md`.
 - Compared with CAESAR on two real models only: BM1, and BM4 (as InputXML
   and as the ACCDB file BM4_L). A second ACCDB, BM_CII (CAESAR 11.00,
   outside the repo), runs end to end but is not compared with CAESAR.

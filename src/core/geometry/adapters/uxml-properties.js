@@ -6,8 +6,10 @@
  * (MATERIAL, INSULATION-THICKNESS, INSULATION-DENSITY-KG-M3, FLUID-DENSITY-KG-M3,
  * FLUID-FILL-FRACTION, MATERIAL-DENSITY-KG-M3) and lets the user add any
  * other field. LFEA reads these added fields, in the UXML's own pressure and
- * temperature units: LFEA-T1-C (or TEMPERATURE, DESIGN-TEMPERATURE),
- * LFEA-P1-KPA (or PRESSURE, DESIGN-PRESSURE) and LFEA-CORROSION-MM.
+ * temperature units unless the value names its unit ("1000 KPA", "120 C"):
+ * LFEA-T1-C (or TEMPERATURE-1, the key the editor's info panel shows, T1,
+ * TEMPERATURE, DESIGN-TEMPERATURE), LFEA-P1-KPA (or PRESSURE-1, P1, PRESSURE,
+ * DESIGN-PRESSURE) and LFEA-CORROSION-MM.
  *
  * LFEA's thermal growth comes from carbon steel only (its InputXML thermal
  * authority holds A106 Grade B and A334 Grade 6), so a line in another
@@ -25,14 +27,37 @@ const CARBON_STEEL_TEXT = /(A106|A53\b|API[\s-]*5L|A333|A334|A105|A234|A671|A672
 const INSTALLATION_C = 21;
 const DEFAULT_INSULATION_DENSITY_KG_M3 = 200;
 
-const PRESSURE_TO_KPA = Object.freeze({ KPA: 1, PA: 0.001, MPA: 1000, BAR: 100, PSI: 6.894757 });
+const PRESSURE_TO_KPA = Object.freeze({ KPA: 1, KPAG: 1, PA: 0.001, MPA: 1000, MPAG: 1000, BAR: 100, BARG: 100, PSI: 6.894757, PSIG: 6.894757 });
+/** Unit words a field value may carry ("120 C", "10 BARG"), to the field's own unit. */
+const SUFFIX = Object.freeze({
+  temperature: Object.freeze({ C: (v) => v, DEGC: (v) => v, F: (v) => (v - 32) * 5 / 9, DEGF: (v) => (v - 32) * 5 / 9 }),
+  pressure: Object.freeze(Object.fromEntries(Object.entries(PRESSURE_TO_KPA).map(([unit, factor]) => [unit, (v) => v * factor]))),
+  length: Object.freeze({ MM: (v) => v, CM: (v) => v * 10, M: (v) => v * 1000, IN: (v) => v * 25.4 }),
+  density: Object.freeze({ 'KG/M3': (v) => v, 'KG/CM3': (v) => v * 1e6 }),
+  fraction: Object.freeze({ '%': (v) => v / 100 }),
+});
+const VALUE_WITH_UNIT = /^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:E[-+]?\d+)?)\s*([A-Z%/0-9°³]*)\s*$/iu;
 
-function numberField(attributes, names) {
+/**
+ * The first named field present, as a number in the field's own unit
+ * (temperature °C, pressure kPa, length mm, density kg/m³). A plain number is
+ * in the UXML's declared unit (temperature, pressure) or the field's named
+ * one; a number with a unit word ("1000 KPA", "120 C") is converted. A field
+ * that is present but cannot be read stops the import: reading it as absent
+ * would put a labelled default where the drawing gave a value.
+ */
+function numberField(componentId, attributes, names, kind, plain = (v) => v) {
   for (const name of names) {
     const value = attributes[name];
     if (value === undefined || value === null || value === '') continue;
-    const number = Number(value);
-    if (Number.isFinite(number)) return { name, value: number };
+    if (typeof value === 'number' && Number.isFinite(value)) return { name, value: plain(value) };
+    const match = VALUE_WITH_UNIT.exec(String(value));
+    const unit = match?.[2].toUpperCase().replaceAll('°', 'DEG').replaceAll('³', '3') ?? '';
+    const convert = !match ? null : unit === '' ? plain : SUFFIX[kind][unit] ?? null;
+    if (!convert) {
+      throw new UxmlImportError('UXML_FIELD_UNREADABLE', `${componentId}: ${name} = "${value}" is not a ${kind} LFEA can read.`, { componentId, field: name, value });
+    }
+    return { name, value: convert(Number(match[1])) };
   }
   return null;
 }
@@ -49,6 +74,7 @@ export function createUxmlPropertyResolver(units = {}) {
   const temperatureUnit = String(units.temperature ?? 'C').trim().toUpperCase();
   if (!['C', 'F'].includes(temperatureUnit)) throw new UxmlImportError('UXML_TEMPERATURE_UNIT_UNSUPPORTED', `UXML temperature unit "${units.temperature}" is not supported.`);
   const toC = (value) => (temperatureUnit === 'F' ? (value - 32) * 5 / 9 : value);
+  const toKPa = (value) => value * pressureFactor;
 
   function resolve(componentId, attributes) {
     const cacheKey = JSON.stringify(attributes);
@@ -62,17 +88,18 @@ export function createUxmlPropertyResolver(units = {}) {
       : `no material: carbon steel, A106 Grade B properties (${UXML_MATERIAL_LABELLED_DEFAULT})`);
     used.add(`modulus ${CARBON_STEEL.modulusKPa / 1000} MPa used hot and cold, Poisson 0.292 (${UXML_MATERIAL_LABELLED_DEFAULT})`);
 
-    const t1 = numberField(attributes, ['LFEA-T1-C', 'T1', 'TEMPERATURE', 'DESIGN-TEMPERATURE', 'OPERATING-TEMPERATURE']);
+    const field = (names, kind, plain) => numberField(componentId, attributes, names, kind, plain);
+    const t1 = field(['LFEA-T1-C', 'TEMPERATURE-1', 'T1', 'TEMPERATURE', 'DESIGN-TEMPERATURE', 'OPERATING-TEMPERATURE'], 'temperature', toC);
     if (!t1) used.add(`no temperature: T1 = ${INSTALLATION_C} °C, the installation temperature, so no thermal growth (${UXML_PROCESS_LABELLED_DEFAULT})`);
-    const p1 = numberField(attributes, ['LFEA-P1-KPA', 'P1', 'PRESSURE', 'DESIGN-PRESSURE', 'OPERATING-PRESSURE']);
+    const p1 = field(['LFEA-P1-KPA', 'PRESSURE-1', 'P1', 'PRESSURE', 'DESIGN-PRESSURE', 'OPERATING-PRESSURE'], 'pressure', toKPa);
     if (!p1) used.add(`no pressure: P1 = 0 (${UXML_PROCESS_LABELLED_DEFAULT})`);
-    const corrosion = numberField(attributes, ['LFEA-CORROSION-MM', 'CORROSION-ALLOWANCE']);
-    const pipeDensity = numberField(attributes, ['MATERIAL-DENSITY-KG-M3']);
-    const fluidDensity = numberField(attributes, ['FLUID-DENSITY-KG-M3']);
-    const fill = numberField(attributes, ['FLUID-FILL-FRACTION']);
+    const corrosion = field(['LFEA-CORROSION-MM', 'CORROSION-ALLOWANCE'], 'length');
+    const pipeDensity = field(['MATERIAL-DENSITY-KG-M3'], 'density');
+    const fluidDensity = field(['FLUID-DENSITY-KG-M3'], 'density');
+    const fill = field(['FLUID-FILL-FRACTION'], 'fraction');
     if (!fluidDensity) used.add(`no fluid density: the pipe is empty (${UXML_PROCESS_LABELLED_DEFAULT})`);
-    const insulation = numberField(attributes, ['INSULATION-THICKNESS']);
-    let insulationDensity = numberField(attributes, ['INSULATION-DENSITY-KG-M3'])?.value ?? null;
+    const insulation = field(['INSULATION-THICKNESS'], 'length');
+    let insulationDensity = field(['INSULATION-DENSITY-KG-M3'], 'density')?.value ?? null;
     if (insulation && insulation.value > 0 && insulationDensity === null) {
       insulationDensity = DEFAULT_INSULATION_DENSITY_KG_M3;
       used.add(`insulation with no density: ${DEFAULT_INSULATION_DENSITY_KG_M3} kg/m³ (${UXML_PROCESS_LABELLED_DEFAULT})`);
@@ -86,8 +113,8 @@ export function createUxmlPropertyResolver(units = {}) {
       fluidDensityKgCm3: fluidDensity ? (fluidDensity.value * (fill ? fill.value : 1)) / 1e6 : 0,
       insulationThicknessMm: insulation ? insulation.value : 0,
       insulationDensityKgCm3: insulationDensity === null ? 0 : insulationDensity / 1e6,
-      t1C: t1 ? toC(t1.value) : INSTALLATION_C,
-      p1KPa: p1 ? p1.value * pressureFactor : 0,
+      t1C: t1 ? t1.value : INSTALLATION_C,
+      p1KPa: p1 ? p1.value : 0,
       corrosionMm: corrosion ? corrosion.value : 0,
     });
     cache.set(cacheKey, properties);

@@ -140,7 +140,8 @@ refuses([pipe('B1', P(0, 0, 0), P(L, 0, 0)), ...two, support('S', P(3000, 500, 0
 refuses([pipe('B1', P(0, 0, 0), P(L, 0, 0)), pipe('B2', P(0, 2000, 0), P(L, 2000, 0)), ...two], 'UXML_MODEL_NOT_CONNECTED');
 refuses([pipe('B1', P(0, 0, 0), P(L, 0, 0)), ...two], 'UXML_SCHEMA_UNSUPPORTED', { schemaVersion: 'uxml-scene-v1' });
 refuses([{ ...pipe('B1', P(0, 0, 0), P(L, 0, 0)), bore: null }, ...two], 'UXML_SIZE_UNRESOLVED');
-console.log('LFEA-UXM-05 PASS stainless, spring, off-pipe support, two pieces, non-topology UXML and an unsized pipe stop with the reason');
+refuses([pipe('B1', P(0, 0, 0), P(L, 0, 0), { 'PRESSURE-1': '10 ATM' }), ...two], 'UXML_FIELD_UNREADABLE');
+console.log('LFEA-UXM-05 PASS stainless, spring, off-pipe support, two pieces, non-topology UXML, an unsized pipe and an unreadable pressure stop with the reason');
 
 // UXM-06
 assert.equal(convertUxmlToInputXml(fixture('editor-route-L.uxml'), { fileName: 'editor-route-L.uxml' }).content, route.content);
@@ -148,7 +149,13 @@ for (const label of ['LFEA_UXML_PIPE_SIZE_B36_10M', 'LFEA_UXML_CARBON_STEEL_A106
   assert.ok(route.report.labelledDefaults.some((line) => line.includes(label)) || beam.report.labelledDefaults.some((line) => line.includes(label)), label);
 }
 assert.ok(beam.report.labelledDefaults.some((line) => /no temperature: T1 = 21/u.test(line)));
-console.log('LFEA-UXM-06 PASS the same UXML gives the same InputXML; sizes, material and process values not in the drawing are labelled defaults');
+// A value with its unit word, under the keys the editor's info panel shows (PCF-sourced models).
+const worded = convertUxmlToInputXml(makeUxml([pipe('B1', P(0, 0, 0), P(L / 2, 0, 0), { 'PRESSURE-1': '10 BARG', 'TEMPERATURE-1': '248 F' }),
+  pipe('B2', P(L / 2, 0, 0), P(L, 0, 0), { 'PRESSURE-1': '10 BARG', 'TEMPERATURE-1': '248 F' }), ...two]));
+assert.match(worded.content, /TEMP_EXP_C1="120\.000000"/u);
+assert.match(worded.content, /PRESSURE1="1000\.000000"/u);
+assert.ok(!worded.report.labelledDefaults.some((line) => /no (temperature|pressure)/u.test(line)));
+console.log('LFEA-UXM-06 PASS the same UXML gives the same InputXML; values not in the drawing are labelled defaults; "10 BARG" and "248 F" under PRESSURE-1 / TEMPERATURE-1 read as 1000 kPa and 120 °C');
 
 // UXM-07
 const controller = new LinearPipingInputXmlSourceWorkflowController({ append() {} }, { createElement() {} }, {});
