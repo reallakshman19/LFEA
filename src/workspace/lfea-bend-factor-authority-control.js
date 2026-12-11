@@ -4,6 +4,7 @@ import {
 import {
   sealInputXmlProductionBranchFactorAuthority,
 } from '../core/linear-piping-analysis-consumer/inputxml-production-branch-factor-authority.js';
+import { lfeaEditionSustainedRuleText } from '../lfea/practical-b31-edition-factors.js';
 
 export const LFEA_BEND_FACTOR_EDITION_OPTIONS = Object.freeze([
   Object.freeze({ value: 'B31_3_2018_APPENDIX_D', label: 'ASME B31.3 2018 — Appendix D' }),
@@ -87,7 +88,9 @@ export function lfeaComponentFactorBasis() {
     editionProfileId,
     smooth90FlexibilityCorrection,
     assumed: !smoothChosen,
-    label: `${option?.label ?? editionProfileId}; smooth 90° correction ${smooth90FlexibilityCorrection ? 'applied' : 'not applied'}`,
+    // The code check takes its fitting factors from the same edition (practical-b31-edition-factors.js).
+    label: `${option?.label ?? editionProfileId}; smooth 90° correction ${smooth90FlexibilityCorrection ? 'applied' : 'not applied'}; `
+      + `${lfeaEditionSustainedRuleText(editionProfileId)}`,
   });
 }
 

@@ -157,6 +157,7 @@ first task of step 2.
 ## 5. Open findings and risks
 
 1. **The edition choice is half-applied** (step 1 of the new plan).
+   **Closed 2026-12-11** by step 1: every fitting factor now follows it.
    - `practical-b31-fittings.js` always uses `B31_3_2022_B31J_2017`
      (`LFEA_PRACTICAL_FITTING_PROFILE`).
    - The Source tab's edition control changes only the bend flexibility,

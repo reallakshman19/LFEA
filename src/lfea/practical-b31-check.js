@@ -104,6 +104,7 @@ export function deriveLfeaB31AuthorityInput(preFlight, { scMpa, shMpa }, { weigh
   const fittings = lfeaFittingSummary({
     fittings: new Map([...found.fittings].filter(([key]) => checked.has(key))),
     unsupported: new Map([...found.unsupported].filter(([key]) => checked.has(key))),
+    edition: found.edition,
   });
   return {
     input: {
@@ -206,7 +207,7 @@ function publishPractical(runtime, derived, allowables, occasional) {
   runtime.authorizeNativeB31Authority({
     reviewerIdentity: LFEA_B31_PRACTICAL_REVIEWER,
     reason: `Practical run: Sc ${allowables.scMpa} MPa, Sh ${allowables.shMpa} MPa entered by user; W = 1; `
-      + `unity stress factors on straight pipe; ${fittingText(derived.fittings) || 'no reducer or tee ends'}; sustained wall less corrosion allowance; `
+      + `factor basis ${editionText(derived.fittings)}; unity stress factors on straight pipe; ${fittingText(derived.fittings) || 'no reducer or tee ends'}; sustained wall less corrosion allowance; `
       + `expansion SE = sqrt((|Sa| + Sb)^2 + (2 St)^2) on the nominal section, allowable f (1.25 Sc + 0.25 Sh) with ${LFEA_EXPANSION_CYCLE_FACTOR_SOURCE}`
       + `${occasional.checks.length ? `; ${occasionalText(occasional)}` : ''}.`,
     acceptedAuthoritySemanticHash: staged.authority.semanticHash,
@@ -232,20 +233,32 @@ function statusLine(derived, expansion, occasional) {
       ? ` No occasional check: it needs ${occasional.fromCaseId ? 'a sustained case' : 'W+P1+T1 (no friction)'} in the run with the uniform-load cases.`
       : '';
   return `B31.3 sustained check published: ${derived.input.checks.length} check(s), material ${derived.materialId}. `
-    + `Allowables entered by user. ${fittingText(derived.fittings) ? `${fittingText(derived.fittings)}. ` : ''}NOT ENGINEER-REVIEWED.${exp}${occ}${skipped}`;
+    + `Allowables entered by user. Factor basis: ${editionText(derived.fittings)}. `
+    + `${fittingText(derived.fittings) ? `${fittingText(derived.fittings)}. ` : ''}NOT ENGINEER-REVIEWED.${exp}${occ}${skipped}`;
+}
+
+/** The run's B31.3 edition and sustained rule (practical-b31-edition-factors.js). */
+function editionText(fittings) {
+  return fittings.edition?.label ?? 'B31.3-2022 + B31J 2017';
 }
 
 /** "B31J SIFs at N reducer end(s) and M tee end(s) (LFEA_PRACTICAL_B31_FITTINGS); K fitting end(s) at unity". */
 function fittingText(fittings) {
   if (!fittings.reducerEnds && !fittings.teeEnds && !fittings.weldoletEnds && !fittings.bendEnds && !fittings.twoLegTeeEnds
     && !fittings.unityFittingEnds) return '';
-  const bends = fittings.bendEnds ? `; B31J bend SIFs at ${fittings.bendEnds} bend end(s), pressure-corrected` : '';
+  // The edition's family (B31J, or Appendix D, where reducers keep B31J's as a labelled default).
+  const family = fittings.edition?.family ?? 'B31J';
+  const reducerDefault = fittings.edition?.reducerDefault ?? null;
+  const head = reducerDefault
+    ? `B31J SIFs at ${fittings.reducerEnds} reducer end(s) (${reducerDefault.sourceId}) and ${family} SIFs at ${fittings.teeEnds} welding-tee end(s)`
+    : `${family} SIFs at ${fittings.reducerEnds} reducer end(s) and ${fittings.teeEnds} welding-tee end(s)`;
+  const bends = fittings.bendEnds ? `; ${family} bend SIFs at ${fittings.bendEnds} bend end(s), pressure-corrected` : '';
   const weldolets = fittings.weldoletEnds
     ? `; CAESAR-fitted SIFs at ${fittings.weldoletEnds} weldolet run end(s), LFEA default (LFEA_DEFAULT_WELDOLET_CAESAR_BACKCALC), no B31J weldolet equations` : '';
   const twoLeg = fittings.twoLegTeeEnds
     ? `; CAESAR's expansion SIF at ${fittings.twoLegTeeEnds} end(s) at or into a welding tee with no branch modelled, LFEA default (LFEA_DEFAULT_TWO_LEG_TEE_CAESAR)` : '';
   const unity = fittings.unityFittingEnds ? `; ${fittings.unityFittingEnds} fitting end(s) not covered, unity factors` : '';
-  return `B31J SIFs at ${fittings.reducerEnds} reducer end(s) and ${fittings.teeEnds} welding-tee end(s) (${LFEA_PRACTICAL_FITTING_SOURCE})${bends}${weldolets}${twoLeg}${unity}`;
+  return `${head} (${LFEA_PRACTICAL_FITTING_SOURCE})${bends}${weldolets}${twoLeg}${unity}`;
 }
 
 /** After each Run: repeat the code check if the user has already entered Sc/Sh. */

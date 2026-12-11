@@ -293,10 +293,12 @@ Main comparison scripts:
   - Its element 20-30 (273 to 323.9 mm) is an inferred reducer too; CAESAR's
     own hoop stress varies along it.
   - The moment at 48 about 2.8× CAESAR's was friction (CASE 4 carries it).
-    Run as CAESAR ran it (friction, Bourdon NONE, B31.3-2018, no smooth 90°)
-    and at CAESAR's 2018 sustained index, all 30 ends are within 1.03%
-    (step 3, 2026-12-09). On the app's defaults the bends stay up to 21%
-    high: the B31J index I = i and the smooth 90° correction are the
+    Run as CAESAR ran it (friction, Bourdon NONE, and B31.3-2018 with no
+    smooth 90° chosen on the Source tab), all 30 ends are within 1.033% of
+    CAESAR through the app's own check, 29 within 1%, every bend end within
+    0.2% (step 1 of `docs/NEXT-3-STEPS-2026-12-10.md`, 2026-12-11). On the
+    app's defaults (B31.3-2022 + B31J 2017, smooth 90°) the bends stay up to
+    21% high: the B31J index I = i and the smooth 90° correction are that
     edition's.
   - Its expansion is friction-affected at nodes 70 and 80.
 
@@ -304,6 +306,7 @@ Main comparison scripts:
 
 | PR | What |
 |---|---|
+| #46 | The chosen B31.3 edition applied to every fitting factor (step 1 of the 2026-12-10 plan): the Model tab's edition choice (`bendFactorAuthority`) now sets bend and welding-tee SIFs and the sustained index rule together (`practical-b31-edition-factors.js`); default B31.3-2022 with B31J-2017, unchanged bit for bit on BM1, BM4 and BM4_L. Under Appendix D, reducers keep B31J factors (`LFEA_DEFAULT_REDUCER_B31J_UNDER_APPENDIX_D`). Every status line names its factor basis. `lfea-b31-edition-factors-check.mjs` (EDN-01–05); the BM1 CAESAR comparison now chooses 2018 the way the app does (30 ends, 29 within 1%, max 1.033%, bends 12 of 12 within 1%) |
 | #44 | Residual CAESAR mismatches (step 3 of the 2026-12-08 plan): a welding tee with only two pipes takes CAESAR's expansion SIF, the B31.3-2018 Appendix D welding-tee i_o in and out of plane, and the bend ending there the larger of its own and the tee's (`LFEA_DEFAULT_TWO_LEG_TEE_CAESAR`, matched at BM4_L 20700 in two CAESAR runs); the InputXML bend typed by that tee gets its arc. Two check defects fixed: an I end's axial force had the wrong sign in sustained and occasional checks (`codePointSectionAction`; every BM4 end's axial stress now CAESAR's within 0.06 MPa), and arc chords are checked on the arc's own axes (`lfea-arc-tangent-actions.js`; BM4_L expansion bends 27 → 44 of 44 within 1%). BM1 48–50 was friction: run as CAESAR ran it and at its 2018 sustained index, all 30 ends within 1.03%. The large-export increments stay open (12 GB heap). Two reducer marks dropped with the sign fix (22100-22110 I 0.28% → 1.16%, the reducer-SIF gap uncovered); every other mark raised |
 | #43 | ACCDB spring hangers (step 2 of the 2026-12-08 plan): `INPUT_HANGERS` read as an optional table (sealed only with rows), each HGR_PTR row a HANGER record with CAESAR's own field names, renamed through the CNODE join. Neither CAESAR export holds a spring rate (only `OUTPUT_HANGERS` does), so a hanger from either format is designed as CAESAR would size it (two-pass default) and locked in the hydrotest; its own `CONST_EFF_LOAD`, `COLD_LOAD`, `HOT_LOAD` and `CNODE` are named, not used (`ACCDB_HANGER_DECLARED_DATA_NOT_READ`); what `CONST_EFF_LOAD` holds is open for the owner. `lfea-accdb-hanger-check.mjs` (BM4_L, Y support at 20300 as a hanger: designed to its W load 356.387 N, W equal to the supported model to 1e-9, hydrotest lock 1910.2 N; ACCDB and InputXML classify alike); no model in hand has a hanger, so none is compared with CAESAR |
 | #42 | ACCDB specified displacements (step 1 of the 2026-12-08 plan): `INPUT_DISPLMNT` read as an optional table (sealed only with rows), each DISP_PTR set an InputXML-shaped DISPLACEMENTS record in the bundle's raw length unit, renamed through the CNODE join; D1 with T1, and now D2 with T2 and D3 with T3 for both formats (`LFEA_SPECIFIED_DISPLACEMENT_D2_D3_WITH_T2_T3`), a blank vector held at zero, D4–D9 named not run (`ACCDB_DISPLACEMENT_VECTORS_NOT_RUN`); `lfea-accdb-displacement-check.mjs` (BM4_L anchor as a zero displacement equals the anchor in every case; exact D1/D2/D3 moves; ACCDB and InputXML classify alike); no model in hand has displacements, so none is compared with CAESAR |
@@ -355,11 +358,11 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   1.33 Sh (D2), CAESAR's default ABS. No wind, no user-defined combinations
   (SRSS, scalar), and the expansion envelope takes the largest per-temperature
   range: ranges between two operating cases are not formed.
-- The B31.3 edition chosen on the Source tab sets the bend flexibility only.
-  Every SIF and sustained index stays B31.3-2022 + B31J 2017 (I = i), so a
-  model CAESAR ran on B31.3-2018 (I = max(0.75 i, 1)) reads higher at its
-  bends: up to 21% on BM1. Step 1 of `docs/NEXT-3-STEPS-2026-12-10.md`
-  applies the edition in full.
+- Under B31.3-2018 Appendix D a reducer keeps B31J 2017's factors
+  (`LFEA_DEFAULT_REDUCER_B31J_UNDER_APPENDIX_D`, conservative): Appendix D's
+  reducer is unity, and no CAESAR 2018 run with a reducer is in hand. Every
+  other fitting follows the edition chosen on the Source tab (since
+  2026-12-11).
 - No material database: Sc and Sh are typed in.
   - CAESAR-matched thermal strain exists for carbon and C-Mn steels only
     (48 CAESAR numbers, back-calculated on A106 B; since 2026-12-03).

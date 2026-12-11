@@ -20,7 +20,7 @@ import { createLfeaNativeResultsAuthority } from '../src/lfea/native-results-aut
 import { runLfeaPracticalB31Check } from '../src/lfea/practical-b31-check.js';
 import { lfeaB31EndFittings } from '../src/lfea/practical-b31-fittings.js';
 import { createCaesarEndKey } from './lfea-caesar-end-key.mjs';
-import { sealInputXmlProductionBendFactorAuthority } from '../src/core/linear-piping-analysis-consumer/inputxml-production-bend-factor-authority.js';
+import { setLfeaBendFactorAuthoritySelection } from '../src/workspace/lfea-bend-factor-authority-control.js';
 import { createLinearPipingInputXmlIntake } from '../src/workspace/linear-piping-inputxml-intake.js';
 import {
   authorizeLinearPipingInputXmlPreFlight,
@@ -79,32 +79,8 @@ function caesarXmlSustained(outPath, susLabel, nextLabel) {
   return rows;
 }
 
-/** Every mapped end's sustained stress with the bending indices replaced by indexOf(i), against CAESAR. */
-function sustainedAtIndex(runtime, caesar, indexOf) {
-  const structural = runtime.preFlight.preparation.structuralPreparation;
-  const caesarEndKey = createCaesarEndKey(runtime.preFlight, new Set(caesar.keys()));
-  const errors = runtime.b31.getState().application.results
-    .filter((row) => row.codeResult.stressTerms.pressure > 0)
-    .flatMap((row) => {
-      const [, elementId, lfeaEnd] = row.checkId.match(/^B31-SUS-(.+)-([IJ])-IXP-WP$/u);
-      const mapped = caesarEndKey(structural.segmentBindings.find((x) => x.elementId === elementId), lfeaEnd);
-      const reference = mapped ? caesar.get(mapped.key)?.[`code${mapped.end}`] : undefined;
-      if (!(reference > 0)) return [];
-      const { stressTerms: t, factors: f } = row.codeResult;
-      const scaled = (term, index) => term * indexOf(index) / index;
-      const stress = Math.abs(t.axial + t.pressure)
-        + Math.hypot(scaled(t.inPlaneBending, f.inPlaneSif), scaled(t.outOfPlaneBending, f.outOfPlaneSif), t.torsional);
-      return [Math.abs(stress / 1e6 - reference) / reference];
-    });
-  return {
-    checks: errors.length,
-    within1Pct: errors.filter((value) => value <= 0.01).length,
-    maxPct: +(Math.max(...errors) * 100).toFixed(2),
-  };
-}
-
 function compare(name, runtime, caesar) {
-  runLfeaPracticalB31Check(runtime, { scMpa: 137.9, shMpa: 137.9 });
+  const status = runLfeaPracticalB31Check(runtime, { scMpa: 137.9, shMpa: 137.9 });
   const structural = runtime.preFlight.preparation.structuralPreparation;
   const caesarEndKey = createCaesarEndKey(runtime.preFlight, new Set(caesar.keys()));
   const rows = runtime.b31.getState().application.results
@@ -130,6 +106,7 @@ function compare(name, runtime, caesar) {
     within1Pct: list.filter((row) => rel(row.lfea, row.caesar) <= 0.01).length,
     within5Pct: list.filter((row) => rel(row.lfea, row.caesar) <= 0.05).length,
     maxPct: +(Math.max(...list.map((row) => rel(row.lfea, row.caesar))) * 100).toFixed(1),
+    maxPctExact: +(Math.max(...list.map((row) => rel(row.lfea, row.caesar))) * 100).toFixed(3),
   });
   const summary = {
     name, ...measure(mapped),
@@ -141,7 +118,7 @@ function compare(name, runtime, caesar) {
     others: measure(mapped.filter((row) => row.kind !== 'BEND')),
   };
   console.log(JSON.stringify(summary));
-  return summary;
+  return { ...summary, status };
 }
 
 // BM1 first as measured before support friction (friction off, LFEA's default
@@ -197,34 +174,40 @@ const BM1_INPUT = 'benchmarks/LFEA/BM1/BM1_InputXML.xml';
 // 1.0% (1.2%); bends 4 within 5%, worst 16.7% (29.6%); at the 2018 index 29 of
 // 30 ends within 1%, worst 1.03% (1.38% before arc chords were checked on the
 // arc's own axes; every bend end now within 0.2%).
+// 2026-12-11 (step 1 of docs/NEXT-3-STEPS-2026-12-10.md): the edition is
+// chosen as a user chooses it, on the Source tab's control, and the app's own
+// code check applies it in full (src/lfea/practical-b31-edition-factors.js):
+// B31.3-2018 Appendix D gives BM1's bends CAESAR's sustained index,
+// max(0.75 i, 1) (its printed 1.99 / 1.66; its BENDING_STRESS column is i M / Z).
+// Before, LFEA's bend index was B31J's I = i (2.66 / 2.21) whatever the edition,
+// and this script put the 2018 index on the published stress terms by hand
+// (29 of 30 ends within 1%, worst 1.03%). Now no index is put on by hand, and
+// the app's own check measures the same: 29 of 30 within 1%, worst 1.033% (a
+// straight end; the 1.03 above was this value to two places), every bend end
+// within 0.2%.
 const BM1_AS_RUN = Object.freeze({
-  othersWithin1: 17, othersMax: 1.0, bendsWithin5: 4, bendsMax: 16.7, at2018Within1: 29, at2018Max: 1.03,
+  othersWithin1: 17, othersMax: 1.0, bendsWithin1: 12, bendsMaxExact: 0.2, allWithin1: 29, allMaxExact: 1.033,
 });
-const bm1CaesarBasis = sealInputXmlProductionBendFactorAuthority({
-  authorityId: 'LFEA-CHECK-BM1-CAESAR-BASIS-B31_3_2018_APPENDIX_D-SMOOTH90-NO',
-  editionProfileId: 'B31_3_2018_APPENDIX_D',
-  smooth90FlexibilityCorrection: false,
-  sourceId: 'LFEA_CHECK_CAESAR_BM1_BASIS',
-  sourceRevision: 'BM1_CIIOutput.xml B31.3 -2018',
-});
-const bm1AsRun = runtimeFor(inputXmlPreFlight(BM1_INPUT, { bourdonMode: 'NONE', bendFactorAuthority: bm1CaesarBasis }));
+setLfeaBendFactorAuthoritySelection({ editionProfileId: 'B31_3_2018_APPENDIX_D', smooth90FlexibilityCorrection: false });
+let bm1AsRunPreFlight;
+try {
+  bm1AsRunPreFlight = inputXmlPreFlight(BM1_INPUT, { bourdonMode: 'NONE' });
+} finally {
+  setLfeaBendFactorAuthoritySelection(null);
+}
+assert.equal(bm1AsRunPreFlight.preparation.stiffnessPreflight.bendFactorAuthority.editionProfileId, 'B31_3_2018_APPENDIX_D');
+const bm1AsRun = runtimeFor(bm1AsRunPreFlight);
 const bm1AsRunCaesar = caesarXmlSustained('benchmarks/LFEA/BM1/BM1_CIIOutput.xml', 'CASE 4 (SUS)', 'CASE 5');
 const bm1Friction = compare('BM1 as CAESAR ran it: friction, Bourdon NONE, B31.3-2018, no smooth 90', bm1AsRun, bm1AsRunCaesar);
 assert.equal(bm1Friction.others.checks, 18);
 assert.equal(bm1Friction.slpWithin0p1Pct, bm1Friction.checks, 'BM1 with friction: pressure term equals CAESAR SLP everywhere');
 assert.ok(bm1Friction.others.within1Pct >= BM1_AS_RUN.othersWithin1 && bm1Friction.others.within5Pct >= 18
   && bm1Friction.others.maxPct <= BM1_AS_RUN.othersMax, 'BM1 with friction: sustained stress tolerance');
-assert.ok(bm1Friction.bends.checks === 12 && bm1Friction.bends.within5Pct >= BM1_AS_RUN.bendsWithin5
-  && bm1Friction.bends.maxPct <= BM1_AS_RUN.bendsMax, 'BM1 with friction: bends');
-// What is left at the bends is the edition's sustained index. LFEA's bend
-// index is B31J's I = i (2.66 / 2.21) whatever the edition; CAESAR's 2018 run
-// uses I = max(0.75 i, 1) (its printed 1.99 / 1.66; its BENDING_STRESS column
-// is i M / Z). With that index put on LFEA's own published stress terms, every
-// BM1 end lands within 1.03% of CAESAR.
-const bm1At2018Index = sustainedAtIndex(bm1AsRun, bm1AsRunCaesar, (index) => Math.max(0.75 * index, 1));
-console.log(JSON.stringify({ name: 'BM1 as CAESAR ran it, at the 2018 sustained index', ...bm1At2018Index }));
-assert.ok(bm1At2018Index.checks === 30 && bm1At2018Index.within1Pct >= BM1_AS_RUN.at2018Within1
-  && bm1At2018Index.maxPct <= BM1_AS_RUN.at2018Max, "BM1 at CAESAR's 2018 sustained index");
+assert.ok(bm1Friction.bends.checks === 12 && bm1Friction.bends.within1Pct >= BM1_AS_RUN.bendsWithin1
+  && bm1Friction.bends.maxPctExact <= BM1_AS_RUN.bendsMaxExact, 'BM1 with friction, B31.3-2018: every bend end within 0.2% of CAESAR');
+assert.ok(bm1Friction.checks === 30 && bm1Friction.within1Pct >= BM1_AS_RUN.allWithin1
+  && bm1Friction.maxPctExact <= BM1_AS_RUN.allMaxExact, 'BM1 with friction, B31.3-2018: all 30 ends within 1.03% of CAESAR');
+assert.match(bm1Friction.status, /Factor basis: B31\.3-2018 Appendix D, sustained index max\(0\.75 i, 1\) \(para 320\.2\)/u);
 
 const bm4 = compare('BM4', runtimeFor(inputXmlPreFlight('benchmarks/LFEA/BM4/InputXML_BM4.repaired.xml')),
   caesarXmlSustained('benchmarks/LFEA/BM4/Output_BM4.xml', 'CASE 17 (SUS)', 'CASE 19'));
