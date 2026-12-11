@@ -23,6 +23,10 @@
 > A drawing from the GLB-PCF 2.5 editor is converted to InputXML on the
 > Source tab (`src/core/geometry/adapters/uxml-*.js`); see the policy row
 > "No way in for geometry drafted outside CAESAR".
+> **2026-12-11 handover:** the next three tasks are in section 6 of
+> `docs/HANDOVER-REPORT-2026-12-11.md`: UXML phase 2 (every load case and
+> the full support set from a drawing; no decision needed), then the
+> release (D9), then materials (D4).
 
 Written 2026-11-30, at `main` = `45b14d2` (v0.1.0-alpha.1). This plan
 supersedes the ordering in `docs/ROADMAP.md`; that file stays as the
