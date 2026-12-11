@@ -384,6 +384,14 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   two nodes at the same point, which is joined), a restraint kind the solver does
   not model (snubber, rod, spring, rotation stop, bilinear), or a vertical
   axis other than Y.
+- A UXML drawing (GLB-PCF 2.5 editor export, geometry only) is converted to
+  InputXML on import (since 2026-12-11). Its sizes come from bore and
+  schedule (ASME B36.10M, labelled), its material is carbon steel (another
+  material stops at import), and T1, P1 and fluid come only from the
+  drawing's own fields, else ambient, 0 and empty (labelled). A spring, gap,
+  stiffness, one-way support other than a rest, support on a bend's curve
+  or drawing in two pieces stops at import. No UXML model is compared with
+  CAESAR; `scripts/lfea-uxml-import-check.mjs` checks a closed-form case.
 - Compared with CAESAR on two real models only: BM1, and BM4 (as InputXML
   and as the ACCDB file BM4_L). A second ACCDB, BM_CII (CAESAR 11.00,
   outside the repo), runs end to end but is not compared with CAESAR.

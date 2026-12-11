@@ -22,6 +22,9 @@ import {
 import { lfeaFindingTally, lfeaFindingTallyText } from './lfea-finding-tally.js';
 import { prepareLfeaPreFlightWithHangerDesign } from './lfea-hanger-design.js';
 import {
+  isUxmlFileName, lfeaUxmlImportMessage, lfeaUxmlSummaryRows, readLfeaUxmlSource,
+} from './lfea-uxml-source.js';
+import {
   createLfeaAccdbIntake,
   isLfeaAccdbFileName,
   prepareLfeaAccdbPreFlight,
@@ -73,7 +76,8 @@ export class LinearPipingInputXmlSourceWorkflowController {
     this.preFlight = null;
     this.requestedCaseIds = null;
     this.defaultCasesApplied = false;
-    this.message = 'Import a CAESAR II InputXML or ACCDB model to begin governed pre-flight.';
+    this.message = 'Import a CAESAR II InputXML or ACCDB model, or a UXML drawing, to begin governed pre-flight.';
+    this.uxmlConversion = null;
     this.error = '';
     this.elements = null;
     this.initialized = false;
@@ -97,6 +101,7 @@ export class LinearPipingInputXmlSourceWorkflowController {
   loadSource(input, options = {}) {
     const retained = retainSourceInput(input);
     this.accdbSource = null;
+    this.uxmlConversion = options.uxmlConversion ?? null;
     this.sourceInput = retained;
     this.inspection = inspectLinearPipingInputXmlSource(retained);
     this.fallbackUnit = null;
@@ -188,11 +193,13 @@ export class LinearPipingInputXmlSourceWorkflowController {
       nativeExecutionReady: false,
       message: this.message,
       error: this.error || null,
+      uxmlConversion: this.uxmlConversion ?? null,
     });
   }
 
   clear() {
     this.accdbSource = null;
+    this.uxmlConversion = null;
     this.sourceInput = null;
     this.inspection = null;
     this.fallbackUnit = null;
@@ -218,6 +225,14 @@ export class LinearPipingInputXmlSourceWorkflowController {
   async loadSelectedFile() {
     const file = this.elements?.fileInput.files?.[0];
     if (!file) return;
+    if (isUxmlFileName(file.name)) {
+      try {
+        await this.loadUxmlFile(file);
+      } finally {
+        if (this.elements) this.elements.fileInput.value = '';
+      }
+      return;
+    }
     if (isLfeaAccdbFileName(file.name)) {
       try {
         await this.loadAccdbFile(file);
@@ -416,6 +431,30 @@ export class LinearPipingInputXmlSourceWorkflowController {
     return this.getSnapshot();
   }
 
+  /**
+   * Convert a UXML drawing (GLB-PCF editor export) to InputXML and load that
+   * as any InputXML; the previous source stays if the drawing cannot be read.
+   */
+  async loadUxmlFile(file) {
+    let source;
+    try {
+      source = await readLfeaUxmlSource(file);
+    } catch (error) {
+      this.error = errorMessage(error);
+      this.message = `UXML ${file.name} could not be imported. The previous source remains unchanged.`;
+      this.render();
+      return null;
+    }
+    try {
+      this.loadSource({ fileName: source.fileName, content: source.content }, { uxmlConversion: source.report });
+    } catch {
+      // prepareSource has already recorded the failure on the panel.
+    }
+    this.message = `${lfeaUxmlImportMessage(source.report)} ${this.message}`;
+    this.render();
+    return this.getSnapshot();
+  }
+
   /** Read a CAESAR ACCDB File and run the same pre-flight as InputXML. */
   async loadAccdbFile(file) {
     this.error = '';
@@ -431,6 +470,7 @@ export class LinearPipingInputXmlSourceWorkflowController {
       return null;
     }
     this.accdbSource = source;
+    this.uxmlConversion = null;
     this.sourceInput = Object.freeze({ fileName: source.fileName, content: null });
     this.inspection = Object.freeze({
       status: 'UNIT_DECLARED', contentSha256: source.sha256, sourceUnit: 'm', unitDeclared: true, unitDiagnostics: [],
@@ -514,7 +554,7 @@ function createSourceWorkflowSection(doc) {
   header.className = 'accordion-section-header';
   const title = doc.createElement('span');
   title.className = 'accordion-section-title';
-  title.textContent = '1 Source → 2 Pre-flight — CAESAR II InputXML or ACCDB';
+  title.textContent = '1 Source → 2 Pre-flight — CAESAR II InputXML or ACCDB, or UXML';
   header.append(title);
 
   const body = doc.createElement('div');
@@ -522,11 +562,11 @@ function createSourceWorkflowSection(doc) {
   const toolbar = doc.createElement('div');
   toolbar.className = 'linear-piping-results-workbench__toolbar';
 
-  const importButton = button(doc, 'Import CAESAR II InputXML or ACCDB');
+  const importButton = button(doc, 'Import CAESAR II InputXML, ACCDB or UXML');
   importButton.dataset.action = 'import-linear-piping-inputxml-source';
   const fileInput = doc.createElement('input');
   fileInput.type = 'file';
-  fileInput.accept = '.xml,.inputxml,application/xml,text/xml,.accdb,.mdb';
+  fileInput.accept = '.xml,.inputxml,application/xml,text/xml,.accdb,.mdb,.uxml';
   fileInput.hidden = true;
   fileInput.dataset.role = 'linear-piping-inputxml-source-file';
 
@@ -634,7 +674,9 @@ function renderSourceSummary(doc, root, controller) {
   }
   const rows = [];
   rows.push(['File', controller.sourceInput.fileName]);
-  rows.push(['Format', controller.accdbSource ? 'CAESAR II ACCDB (model tables read in the browser)' : 'CAESAR II InputXML']);
+  rows.push(['Format', controller.accdbSource ? 'CAESAR II ACCDB (model tables read in the browser)'
+    : controller.uxmlConversion ? 'UXML drawing, converted to CAESAR II InputXML' : 'CAESAR II InputXML']);
+  if (controller.uxmlConversion) rows.push(...lfeaUxmlSummaryRows(controller.uxmlConversion));
   rows.push(['SHA-256', controller.inspection?.contentSha256 ?? 'Unavailable']);
   if (controller.intake) {
     rows.push(['Length unit', `${controller.intake.unitAuthority.sourceUnit} — ${controller.intake.unitAuthority.authority}`]);
