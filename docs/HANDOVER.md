@@ -5,14 +5,17 @@ first, then `docs/PRACTICAL_ANALYSIS_POLICY.md` (what the app assumes and
 why) and `docs/NEXT-PHASES.md` (what to build next). Written 2026-11-30, at
 `main` = `45b14d2`; updated 2026-12-04, at `main` = `b7b2278`, and 2026-12-06,
 at `main` = `e8f2324` (step 4 merged), then after step 1 of the new plan (fast
-iterations, PR #35) and the obsolete-check removal (PR #36) merged.
+iterations, PR #35) and the obsolete-check removal (PR #36) merged; and
+2026-12-10, at `main` = `0a6d08e` (steps 1–3 of the 2026-12-08 plan merged,
+PRs #42–#44).
 
-**Latest session:** `docs/HANDOVER-REPORT-2026-12-08.md` (all five steps of
-`docs/NEXT-5-STEPS-2026-12-06.md` merged, PRs #34–#40: fast iterations,
-friction on operating cases, uniform g-loads, the occasional check; where
-LFEA stands against CAESAR; open findings) and `docs/NEXT-5-STEPS-2026-12-08.md`
-(the next five coding steps, in order). The sessions before:
-`docs/HANDOVER-REPORT-2026-12-06.md`, `docs/HANDOVER-REPORT-2026-12-04.md`.
+**Latest session:** `docs/HANDOVER-REPORT-2026-12-10.md` (steps 1–3 of
+`docs/NEXT-5-STEPS-2026-12-08.md` merged, PRs #42–#44: ACCDB displacements
+and hangers, the residual CAESAR mismatches and two check defects; where
+LFEA stands against CAESAR; open findings) and `docs/NEXT-3-STEPS-2026-12-10.md`
+(the next three coding steps, in order). The sessions before:
+`docs/HANDOVER-REPORT-2026-12-08.md`, `docs/HANDOVER-REPORT-2026-12-06.md`,
+`docs/HANDOVER-REPORT-2026-12-04.md`.
 
 ## 1. What LFEA is
 
@@ -334,7 +337,9 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
 ## 10. Known limitations (what the alpha band says)
 
 - Results are NOT ENGINEER-REVIEWED.
-- Support friction is not applied (`GENERIC_APPROX_FRICTION_IGNORED`).
+- Support friction acts in the weight cases only (on by default since
+  2026-12-04, with a Model-tab switch), on rigid translation supports; a
+  coefficient on an anchor, spring or skewed support is named, not applied.
 - No wind loads. Seismic runs only as CAESAR's uniform g-loads from an
   ACCDB, equivalent static (U1–U3 and the W+P1+T1 ± U combinations, since
   2026-12-07), without support friction (D8).
@@ -350,6 +355,11 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   1.33 Sh (D2), CAESAR's default ABS. No wind, no user-defined combinations
   (SRSS, scalar), and the expansion envelope takes the largest per-temperature
   range: ranges between two operating cases are not formed.
+- The B31.3 edition chosen on the Source tab sets the bend flexibility only.
+  Every SIF and sustained index stays B31.3-2022 + B31J 2017 (I = i), so a
+  model CAESAR ran on B31.3-2018 (I = max(0.75 i, 1)) reads higher at its
+  bends: up to 21% on BM1. Step 1 of `docs/NEXT-3-STEPS-2026-12-10.md`
+  applies the edition in full.
 - No material database: Sc and Sh are typed in.
   - CAESAR-matched thermal strain exists for carbon and C-Mn steels only
     (48 CAESAR numbers, back-calculated on A106 B; since 2026-12-03).
