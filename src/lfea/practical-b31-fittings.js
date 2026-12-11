@@ -10,12 +10,14 @@ import {
 import { declaredLengthToSiFactor, sourceRawLengthToSiFactor } from '../core/linear-piping-analysis-consumer/source-raw-units.js';
 import { LFEA_WELDOLET_DEFAULT, lfeaWeldoletRunFactors } from './lfea-weldolet-default.js';
 import { LFEA_TWO_LEG_TEE_DEFAULT } from './lfea-two-leg-tee-default.js';
+import { LFEA_PRACTICAL_DEFAULT_EDITION, lfeaPracticalFittingEdition } from './practical-b31-edition-factors.js';
 
 export { LFEA_TWO_LEG_TEE_DEFAULT, LFEA_WELDOLET_DEFAULT };
 
 /**
- * B31J stress factors (and reducer end sections) for the practical sustained
- * check at reducers and welding tees (docs/PRACTICAL_ANALYSIS_POLICY.md).
+ * Stress factors of the run's B31.3 edition (B31J by default, see
+ * practical-b31-edition-factors.js) and reducer end sections for the practical
+ * code check at fittings (docs/PRACTICAL_ANALYSIS_POLICY.md).
  *
  * - REDUCER elements (CAESAR reducer records): both ends get the B31J
  *   Table 1-1 reducer SIF. The end at DIAMETER2 is checked with that size
@@ -50,7 +52,8 @@ export { LFEA_TWO_LEG_TEE_DEFAULT, LFEA_WELDOLET_DEFAULT };
  * and are counted. Nothing here blocks.
  */
 export const LFEA_PRACTICAL_FITTING_SOURCE = 'LFEA_PRACTICAL_B31_FITTINGS';
-export const LFEA_PRACTICAL_FITTING_PROFILE = 'B31_3_2022_B31J_2017';
+/** The default edition; the run's own (lfeaPracticalFittingEdition) governs. */
+export const LFEA_PRACTICAL_FITTING_PROFILE = LFEA_PRACTICAL_DEFAULT_EDITION;
 export const LFEA_REDUCER_DEFAULTS = Object.freeze({
   coneAngle: 'when ALPHA is 0: half-angle of the cone from the element, atan((D1 - D2) / 2 / L)',
   smallEndTransitionRadiusOverD2: 0.1,
@@ -101,6 +104,7 @@ export function lfeaB31EndFittings(preFlight) {
     return unit(binding.startNodeId === node ? minus(J, I) : minus(I, J));
   };
   const teeTypes = caesarSifTypes(records);
+  const edition = lfeaPracticalFittingEdition(preFlight);
   const bendSegments = new Map((preFlight.preparation.sourcePreparation?.normalizedGeometry?.segments ?? [])
     .filter((row) => row.meta?.bendDeclaredRadius > 0).map((row) => [String(row.id), row]));
   const bendSets = new Map();
@@ -151,7 +155,7 @@ export function lfeaB31EndFittings(preFlight) {
       else unsupported.set(key, bend.note);
     }
   }
-  return Object.freeze({ fittings, unsupported });
+  return Object.freeze({ fittings, unsupported, edition });
 
   /**
    * B31J bend SIFs (Table 1-1 Sketch 1-1) with the declared-pressure
@@ -260,7 +264,7 @@ export function lfeaB31EndFittings(preFlight) {
       schema: FACTOR_CALCULATION_REQUEST_SCHEMA,
       calculationId: `${sourceId}.LFEA-BEND`,
       componentId: sourceId,
-      editionProfileId: LFEA_PRACTICAL_FITTING_PROFILE,
+      editionProfileId: edition.editionProfileId,
       componentType: 'BEND',
       geometry: bendGeometry({
         lengthUnit: 'm',
@@ -276,7 +280,7 @@ export function lfeaB31EndFittings(preFlight) {
       momentDirectionMapping: { ...MAPPING },
       semanticHash: '',
     });
-    if (result.status !== 'QUALIFIED') return { set: null, note: `${label}: outside the B31J bend range, unity factors` };
+    if (result.status !== 'QUALIFIED') return { set: null, note: `${label}: outside the ${edition.family} bend range, unity factors` };
     const set = result.stressFactorSets[0];
     return {
       set,
@@ -311,7 +315,7 @@ export function lfeaB31EndFittings(preFlight) {
       schema: FACTOR_CALCULATION_REQUEST_SCHEMA,
       calculationId: `${binding.elementId}.LFEA-REDUCER`,
       componentId: binding.elementId,
-      editionProfileId: LFEA_PRACTICAL_FITTING_PROFILE,
+      editionProfileId: edition.reducerProfileId,
       componentType: 'REDUCER',
       geometry: reducerGeometry({
         lengthUnit: 'm',
@@ -329,7 +333,7 @@ export function lfeaB31EndFittings(preFlight) {
       semanticHash: '',
     });
     const note = `${label} (${mm(large.outerDiameter)} to ${mm(small.outerDiameter)} mm, cone ${coneAngleDegrees.toFixed(1)} deg`
-      + `${defaults.length ? `; LFEA default ${defaults.join(', ')}` : ''})`;
+      + `${defaults.length ? `; LFEA default ${defaults.join(', ')}` : ''}${edition.reducerDefault ? `; B31J factors, ${edition.reducerDefault.sourceId}` : ''})`;
     if (result.status !== 'QUALIFIED') return { endSections: null, note: `${note}: outside the B31J reducer range, unity factors and own section` };
     return {
       note,
@@ -363,7 +367,7 @@ export function lfeaB31EndFittings(preFlight) {
       schema: FACTOR_CALCULATION_REQUEST_SCHEMA,
       calculationId: `${binding.elementId}.${end}.LFEA-TEE`,
       componentId: binding.elementId,
-      editionProfileId: LFEA_PRACTICAL_FITTING_PROFILE,
+      editionProfileId: edition.editionProfileId,
       componentType: 'WELDING_TEE',
       geometry: weldingTeeGeometry({
         lengthUnit: 'm',
@@ -377,7 +381,7 @@ export function lfeaB31EndFittings(preFlight) {
       momentDirectionMapping: { ...MAPPING },
       semanticHash: '',
     });
-    if (result.status !== 'QUALIFIED') return { factorSet: null, note: `${label}: outside the B31J welding-tee range, unity factors` };
+    if (result.status !== 'QUALIFIED') return { factorSet: null, note: `${label}: outside the ${edition.family} welding-tee range, unity factors` };
     const leg = legs.indexOf(binding) === branchIndex ? 'BRANCH' : 'RUN';
     // Every leg of a three-leg welding tee is solved with the B31J branch
     // modifier, whose reference vector is the tee-plane normal
@@ -461,6 +465,7 @@ export function lfeaFittingSummary(found) {
     // Straight ends at a two-leg welding tee and bend ends raised to its SIF.
     twoLegTeeEnds: [...found.fittings.values()].filter((row) => row.stressFactorSet.factorSetId.includes('TWO_LEG_TEE')).length,
     unityFittingEnds: found.unsupported.size,
+    edition: found.edition ?? null,
     semanticHash: semanticHash([...found.fittings].map(([key, row]) => [key, row.stressFactorSet.semanticHash])),
   });
 }

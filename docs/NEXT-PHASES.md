@@ -17,6 +17,8 @@
 > every factor, then the large-export re-run, hygiene and the v0.2.0-alpha
 > release (P1.5, D9), then materials (P2.3, D4). New decision D10 (an ACCDB
 > hanger's `CONST_EFF_LOAD`) is listed there.
+> **2026-12-11:** step 1 is done: the chosen B31.3 edition now sets every
+> fitting factor, so BM1 matches CAESAR's 2018 run on the app's own path.
 
 Written 2026-11-30, at `main` = `45b14d2` (v0.1.0-alpha.1). This plan
 supersedes the ordering in `docs/ROADMAP.md`; that file stays as the
@@ -191,7 +193,8 @@ change". The plan as written:
 - BM1 48–50: the moment was friction. On CAESAR's basis, two LFEA defects
   were left and are now fixed: the I-end axial sign, and checking arc chords
   on the arc's own axes. BM1 now lands within 1.03% of CAESAR at CAESAR's
-  2018 index.
+  2018 index. Since 2026-12-11 the app applies that index itself when
+  B31.3-2018 is chosen (step 1 of `docs/NEXT-3-STEPS-2026-12-10.md`).
 
 - **BM4_L 20700.** A bend runs into a two-leg tee. CAESAR uses 1.5737 both
   ways; LFEA keeps the bend SIF, and expansion there is 17.2% / 36.3% off.

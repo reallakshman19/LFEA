@@ -293,10 +293,12 @@ Main comparison scripts:
   - Its element 20-30 (273 to 323.9 mm) is an inferred reducer too; CAESAR's
     own hoop stress varies along it.
   - The moment at 48 about 2.8× CAESAR's was friction (CASE 4 carries it).
-    Run as CAESAR ran it (friction, Bourdon NONE, B31.3-2018, no smooth 90°)
-    and at CAESAR's 2018 sustained index, all 30 ends are within 1.03%
-    (step 3, 2026-12-09). On the app's defaults the bends stay up to 21%
-    high: the B31J index I = i and the smooth 90° correction are the
+    Run as CAESAR ran it (friction, Bourdon NONE, and B31.3-2018 with no
+    smooth 90° chosen on the Source tab), all 30 ends are within 1.033% of
+    CAESAR through the app's own check, 29 within 1%, every bend end within
+    0.2% (step 1 of `docs/NEXT-3-STEPS-2026-12-10.md`, 2026-12-11). On the
+    app's defaults (B31.3-2022 + B31J 2017, smooth 90°) the bends stay up to
+    21% high: the B31J index I = i and the smooth 90° correction are that
     edition's.
   - Its expansion is friction-affected at nodes 70 and 80.
 
@@ -355,11 +357,11 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   1.33 Sh (D2), CAESAR's default ABS. No wind, no user-defined combinations
   (SRSS, scalar), and the expansion envelope takes the largest per-temperature
   range: ranges between two operating cases are not formed.
-- The B31.3 edition chosen on the Source tab sets the bend flexibility only.
-  Every SIF and sustained index stays B31.3-2022 + B31J 2017 (I = i), so a
-  model CAESAR ran on B31.3-2018 (I = max(0.75 i, 1)) reads higher at its
-  bends: up to 21% on BM1. Step 1 of `docs/NEXT-3-STEPS-2026-12-10.md`
-  applies the edition in full.
+- Under B31.3-2018 Appendix D a reducer keeps B31J 2017's factors
+  (`LFEA_DEFAULT_REDUCER_B31J_UNDER_APPENDIX_D`, conservative): Appendix D's
+  reducer is unity, and no CAESAR 2018 run with a reducer is in hand. Every
+  other fitting follows the edition chosen on the Source tab (since
+  2026-12-11).
 - No material database: Sc and Sh are typed in.
   - CAESAR-matched thermal strain exists for carbon and C-Mn steels only
     (48 CAESAR numbers, back-calculated on A106 B; since 2026-12-03).

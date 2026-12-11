@@ -65,6 +65,7 @@ instead:
 | An InputXML bend element with a welding tee at its TO node (BM4 20690-20700) was typed by the tee and never got its arc: it ran as a straight chord (`GENERIC_APPROX_BEND_STRAIGHT_CHORD`), the one chord left in BM4 | Since 2026-12-09 (`inputXmlToCanonicalGeometry.js`): its arc is resolved like any bend's, as the ACCDB adapter already did; production already accepted a tee-typed element with an arc (`ARC_BEARING_COMPONENT_TYPES`). BM4 against CAESAR CASE 21: expansion within 1% 129 → 145 of 159 → 165 ends, median 0.27% → 0.15%; the end at 20700 from about 30% low to 0.07% | None: the bend is read as declared |
 | A sustained or occasional check at an element's I end added the member's axial force with the wrong sign: a recovered end action is the joint pushing on the element, which at an I end is minus the member force, so a compression counted as a tension (BM1 riser 50-58 I: direct stress 20.19 MPa where CAESAR has 16.58, 14% high) | Fixed 2026-12-09 (step 3 of `docs/NEXT-5-STEPS-2026-12-08.md`; `codePointSectionAction` in `src/core/linear-piping-code-application/action-sources.js`). A code check takes the section's own action at its code point; an I end's signs flip. Only the sustained and occasional axial term changes (moments and torsion enter squared; range checks use \|Fa\| or none). Every BM4 end's axial stress now equals CAESAR's (Fa / A = AXIAL_STRESS − SLP) within 0.06 MPa, every reducer end's within 0.001 MPa. Not a default; a defect fixed |
 | Arc chords were code-checked on the chord's own axis, half a chord angle off the arc tangent, so where torsion is large the two sides of a bend station split the same moment differently between torsion and out-of-plane bending (BM4_L EXP 20699 −5.4% / +5.2%) | Since 2026-12-09 (`src/lfea/lfea-arc-tangent-actions.js`, used by `native-b31-case-chain.js`): each chord end is checked on the arc's own axes there, torsion about the tangent and in-plane bending about the bend-plane normal, as CAESAR reports a bend. Element results and reports keep the chord axes. BM4_L expansion bends 27 → 44 of 44 within 1%, worst 5.4% → 0.5%; BM4 InputXML 36 → 49 of 49. A bend with no resolved arc keeps the chord axes |
+| The Source tab's B31.3 edition reached the bend flexibility only: every fitting's SIFs and sustained indices stayed on B31.3-2022 + B31J 2017 (`LFEA_PRACTICAL_FITTING_PROFILE`), so with B31.3-2018 chosen, BM1's bends read up to 21% higher than CAESAR's 2018 run | Since 2026-12-11 (step 1 of `docs/NEXT-3-STEPS-2026-12-10.md`; `src/lfea/practical-b31-edition-factors.js`). The code check takes the edition from the sealed bend-factor authority the run already carries (else the tee authority), the one the flexibility uses, so the two cannot disagree. Bends and three-leg welding tees take that edition's expansion SIFs and sustained indices from the factor calculator: B31J's I = i under 2020 and 2022, B31J 2023 with its D/T correction under 2024, and under 2018 Appendix D max(0.75 i, 1) (para 320.2) with Table D300's welding tee. Appendix D's reducer is unity, and no CAESAR 2018 run with a reducer is in hand, so a reducer keeps B31J 2017's factors there (`LFEA_DEFAULT_REDUCER_B31J_UNDER_APPENDIX_D`, the conservative choice, `NOT ENGINEER-REVIEWED`). Weldolets and two-leg tees do not depend on the edition. A model with no bend and no three-leg tee carries no edition authority; there the edition changes no factor. CI (`scripts/lfea-b31-edition-factors-check.mjs`, `lfea-b31-sustained-caesar-comparison.mjs`): BM1 with B31.3-2018 and no smooth 90° chosen on the Source tab, run as CAESAR ran it, has all 30 ends within 1.033% of CAESAR's sustained stress (29 within 1%) and every bend end within 0.2%, through the app's own check. On the default edition every published stress of BM4_L (3848 checks with U1–U3), BM4 and BM1 is unchanged, bit for bit (measured 2026-12-11). | Status line "Factor basis: B31.3-2018 Appendix D, sustained index max(0.75 i, 1) (para 320.2)." and "Appendix D bend SIFs at …"; the reducer's note and the status line name `LFEA_DEFAULT_REDUCER_B31J_UNDER_APPENDIX_D`; the Source tab's basis names the sustained rule. |
 
 Every assumed value stays in the sealed records (authority IDs, source IDs,
 approver identity), so dossiers, history and exports show exactly what was
@@ -355,7 +356,11 @@ B31 check. Now:
   bend end within 0.2% (`scripts/lfea-b31-sustained-caesar-comparison.mjs`).
   That took two LFEA fixes, the I-end axial sign and the arc's own axes (top
   table). On the app's defaults BM1's bends stay up to 21% high: the index
-  and the smooth 90° correction are the edition's, not defects.
+  and the smooth 90° correction are the edition's, not defects. Since
+  2026-12-11 the app applies the chosen edition itself (top table, "The
+  Source tab's B31.3 edition"): with B31.3-2018 and no smooth 90° chosen on
+  the Source tab, the app's own check gives the same figures, with no index
+  put on by hand.
 - **Totals.** BM4_L expansion, all ends: 109 → 152 compared, 133 within 5%,
   median 1.1%. Sustained: 128 → 174, all within 5%.
 
@@ -561,11 +566,6 @@ Known B31 limits, all stated in the status line:
   82, 120 and 325 °C and exact there; between those points it is interpolated
   and outside them extrapolated, and materials other than A106 B and
   A334 Gr 6 keep the generic 1.17e-5 /K (see above).
-- Bends are checked (since 2026-11-28) at every arc-chord end, with the
-  B31.3-2022 / B31J sustained index I = i, whatever edition is chosen. A
-  CAESAR run on an older edition (BM1's output is B31.3-2018, I =
-  max(0.75 i, 1)) reports lower bend sustained stress. Choosing B31.3-2018
-  changes the bend flexibility only; the sustained index does not follow it.
 - A welding tee with no branch modelled takes CAESAR's SIF, seen at
   one tee (BM4_L 20700, in two CAESAR runs); how CAESAR treats other two-leg
   fittings (fabricated tees, CAESAR types 1 and 2; the large export has three)
