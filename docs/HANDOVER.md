@@ -306,6 +306,7 @@ Main comparison scripts:
 
 | PR | What |
 |---|---|
+| #47 | UXML geometry import (owner request, outside the plan): a `.uxml` from the GLB-PCF 2.5 editor is converted to CAESAR InputXML on the Source tab (`src/core/geometry/adapters/uxml-*.js`, `src/workspace/lfea-uxml-source.js`); editor Z up to Y up; pipes, elbows of either style, welding tees, olets, reducers, flanges/valves, and anchors, rests, two-way supports, guides and line stops. Labelled defaults `LFEA_UXML_PIPE_SIZE_B36_10M`, `LFEA_UXML_CARBON_STEEL_A106B`, `LFEA_UXML_PROCESS_DEFAULTS`; non-carbon steel, springs, gaps, off-pipe supports and split drawings stop at import. `lfea-uxml-import-check.mjs` (UXM-01–07; a fixed-fixed pipe gives wL²/12Z exactly); no UXML model compared with CAESAR. Gaps and the fields the editor should export: `docs/UXML-IMPORT-GAP-ANALYSIS.md` |
 | #46 | The chosen B31.3 edition applied to every fitting factor (step 1 of the 2026-12-10 plan): the Model tab's edition choice (`bendFactorAuthority`) now sets bend and welding-tee SIFs and the sustained index rule together (`practical-b31-edition-factors.js`); default B31.3-2022 with B31J-2017, unchanged bit for bit on BM1, BM4 and BM4_L. Under Appendix D, reducers keep B31J factors (`LFEA_DEFAULT_REDUCER_B31J_UNDER_APPENDIX_D`). Every status line names its factor basis. `lfea-b31-edition-factors-check.mjs` (EDN-01–05); the BM1 CAESAR comparison now chooses 2018 the way the app does (30 ends, 29 within 1%, max 1.033%, bends 12 of 12 within 1%) |
 | #44 | Residual CAESAR mismatches (step 3 of the 2026-12-08 plan): a welding tee with only two pipes takes CAESAR's expansion SIF, the B31.3-2018 Appendix D welding-tee i_o in and out of plane, and the bend ending there the larger of its own and the tee's (`LFEA_DEFAULT_TWO_LEG_TEE_CAESAR`, matched at BM4_L 20700 in two CAESAR runs); the InputXML bend typed by that tee gets its arc. Two check defects fixed: an I end's axial force had the wrong sign in sustained and occasional checks (`codePointSectionAction`; every BM4 end's axial stress now CAESAR's within 0.06 MPa), and arc chords are checked on the arc's own axes (`lfea-arc-tangent-actions.js`; BM4_L expansion bends 27 → 44 of 44 within 1%). BM1 48–50 was friction: run as CAESAR ran it and at its 2018 sustained index, all 30 ends within 1.03%. The large-export increments stay open (12 GB heap). Two reducer marks dropped with the sign fix (22100-22110 I 0.28% → 1.16%, the reducer-SIF gap uncovered); every other mark raised |
 | #43 | ACCDB spring hangers (step 2 of the 2026-12-08 plan): `INPUT_HANGERS` read as an optional table (sealed only with rows), each HGR_PTR row a HANGER record with CAESAR's own field names, renamed through the CNODE join. Neither CAESAR export holds a spring rate (only `OUTPUT_HANGERS` does), so a hanger from either format is designed as CAESAR would size it (two-pass default) and locked in the hydrotest; its own `CONST_EFF_LOAD`, `COLD_LOAD`, `HOT_LOAD` and `CNODE` are named, not used (`ACCDB_HANGER_DECLARED_DATA_NOT_READ`); what `CONST_EFF_LOAD` holds is open for the owner. `lfea-accdb-hanger-check.mjs` (BM4_L, Y support at 20300 as a hanger: designed to its W load 356.387 N, W equal to the supported model to 1e-9, hydrotest lock 1910.2 N; ACCDB and InputXML classify alike); no model in hand has a hanger, so none is compared with CAESAR |
@@ -384,6 +385,16 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   two nodes at the same point, which is joined), a restraint kind the solver does
   not model (snubber, rod, spring, rotation stop, bilinear), or a vertical
   axis other than Y.
+- A UXML drawing (GLB-PCF 2.5 editor export, geometry only) is converted to
+  InputXML on import (since 2026-12-11). Its sizes come from bore and
+  schedule (ASME B36.10M, labelled), its material is carbon steel (another
+  material stops at import), and T1, P1 and fluid come only from the
+  drawing's own fields, else ambient, 0 and empty (labelled). A spring, gap,
+  stiffness, one-way support other than a rest, support on a bend's curve
+  or drawing in two pieces stops at import. No UXML model is compared with
+  CAESAR; `scripts/lfea-uxml-import-check.mjs` checks a closed-form case.
+  What a drawing must carry for a complete analysis, and the gaps:
+  `docs/UXML-IMPORT-GAP-ANALYSIS.md`.
 - Compared with CAESAR on two real models only: BM1, and BM4 (as InputXML
   and as the ACCDB file BM4_L). A second ACCDB, BM_CII (CAESAR 11.00,
   outside the repo), runs end to end but is not compared with CAESAR.

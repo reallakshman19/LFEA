@@ -19,6 +19,10 @@
 > hanger's `CONST_EFF_LOAD`) is listed there.
 > **2026-12-11:** step 1 is done: the chosen B31.3 edition now sets every
 > fitting factor, so BM1 matches CAESAR's 2018 run on the app's own path.
+> **2026-12-11 (owner request, outside the plan):** UXML geometry import.
+> A drawing from the GLB-PCF 2.5 editor is converted to InputXML on the
+> Source tab (`src/core/geometry/adapters/uxml-*.js`); see the policy row
+> "No way in for geometry drafted outside CAESAR".
 
 Written 2026-11-30, at `main` = `45b14d2` (v0.1.0-alpha.1). This plan
 supersedes the ordering in `docs/ROADMAP.md`; that file stays as the
