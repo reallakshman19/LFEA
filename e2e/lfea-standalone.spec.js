@@ -10,7 +10,7 @@ import './lfea-standalone-real-model.spec.js';
 
 const LFEA_URL = '/LFEA/lfea.html';
 const STATUS = '[data-role="lfea-standalone-status"]';
-const SOURCE_INPUT = 'section[data-view-id="source"] input[type="file"]';
+const SOURCE_INPUT = 'section[data-view-id="source"] [data-role="linear-piping-inputxml-source-file"]';
 const view = (id) => `section[data-view-id="${id}"]`;
 const historyRow = (runId) => `${view('history')} tr[data-run-id="${runId}"]`;
 
