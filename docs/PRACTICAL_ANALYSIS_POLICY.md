@@ -989,6 +989,16 @@ at 0.749, 137.4 of 183.4 MPa (1.33 × 137.9), in IXP-WP +
 them the solves and 3 the code check (25 minutes without finishing before
 each case got one pressure resolver; `docs/HANDOVER.md`, gotchas).
 
+**Not re-run for v0.2.0-alpha.1 (2026-12-13).** Task 2 of
+`docs/HANDOVER-REPORT-2026-12-11.md` starts with this re-run. It needs a
+12 GB heap with nothing else running, and the machine had 2.7 GB of 15.9 GB
+free, held by programs outside this work. As the task allows, the release
+goes ahead with the figures above marked stale: the increments and support
+values from 2026-12-08, and the 0.749 occasional ratio from before the
+I-end sign fix, the arc-axes fix and the edition change (PRs #44 and #46).
+No pass mark changes. The re-run stays first on the list for the next
+session with the memory free.
+
 ## ACCDB models other than BM4_L (2026-12-03)
 
 Until now the ACCDB adapter read BM4_L-shaped models only. Other models
