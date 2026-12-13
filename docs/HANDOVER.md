@@ -390,10 +390,16 @@ the policy doc). `docs/ROADMAP.md` keeps the original plan;
   InputXML on import (since 2026-12-11). Its sizes come from bore and
   schedule (ASME B36.10M, labelled), its material is carbon steel (another
   material stops at import), and T1, P1 and fluid come only from the
-  drawing's own fields, else ambient, 0 and empty (labelled). A spring, gap,
-  stiffness, one-way support other than a rest, support on a bend's curve
-  or drawing in two pieces stops at import. No UXML model is compared with
-  CAESAR; `scripts/lfea-uxml-import-check.mjs` checks a closed-form case.
+  drawing's own fields, else ambient, 0 and empty (labelled). Since
+  2026-12-13 T2, T3 and the hydrotest pressure are read, and so are support
+  friction, gaps, stiffness, one-way supports (along their direction unless
+  `sense: -1`, labelled), skewed supports and spring hangers (designed by
+  LFEA unless a rate and load are given). A flexible anchor, a one-way stop
+  in the pipe frame, a P2 or P3 unlike P1, a support on a bend's curve or a
+  drawing in two pieces stops at import. BM1 drawn in the editor's layout
+  gives LFEA's BM1 stresses at all 138 checks
+  (`scripts/lfea-uxml-phase2-check.mjs`); the editor's own drawings are not
+  compared with CAESAR.
   What a drawing must carry for a complete analysis, and the gaps:
   `docs/UXML-IMPORT-GAP-ANALYSIS.md`.
 - Compared with CAESAR on two real models only: BM1, and BM4 (as InputXML

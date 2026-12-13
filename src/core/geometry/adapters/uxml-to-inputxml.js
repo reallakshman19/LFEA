@@ -15,8 +15,9 @@
  */
 import { readUxmlDocument, UxmlImportError } from './uxml-reader.js';
 import { buildUxmlNetwork } from './uxml-network.js';
-import { createUxmlPropertyResolver } from './uxml-properties.js';
+import { createUxmlPropertyResolver, UXML_INSTALLATION_C as INSTALLATION_C, UXML_PROCESS_LABELLED_DEFAULT } from './uxml-properties.js';
 import { uxmlToCaesarAxes } from './uxml-restraints.js';
+import { restraintValues, withDirection } from './uxml-restraint-directions.js';
 
 export const UXML_INPUTXML_CONVERSION_SCHEMA = 'lfea-uxml-inputxml-conversion/v1';
 const UNSET = '-1.010100';
@@ -48,37 +49,19 @@ const UNITS_BLOCK = `<UNITS>
 const f = (value) => Number(value).toFixed(6);
 const esc = (value) => String(value ?? '').replace(/[&<>"']/gu, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 const attrs = (pairs) => pairs.map(([k, v]) => `${k}="${v}"`).join(' ');
-const nineOf = (prefix, first) => Array.from({ length: 9 }, (_, i) => [`${prefix}${i + 1}`, i === 0 ? first : UNSET]);
+const nineOf = (prefix, ...given) => Array.from({ length: 9 }, (_, i) => [`${prefix}${i + 1}`, given[i] ?? UNSET]);
+const orUnset = (value) => (value === null ? UNSET : f(value));
+/** LFEA reads a skewed direction only as a unit vector to 1e-9, so its cosines keep 12 decimals. */
+const cosine = (value) => (Number.isInteger(value) ? f(value) : value.toFixed(12));
 
 const difference = (b, a) => ({ x: b.x - a.x, y: b.y - a.y, z: b.z - a.z });
-const AXIS_COSINES = Object.freeze({ ANC: [0, 0, 0], X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1], '+Y': [0, 1, 0] });
-
-/**
- * CAESAR writes each restraint with its resolved axis, and LFEA reads the
- * axis from the cosines: a guide is horizontal and square to the pipe, a
- * limit stop along it. A guide on a vertical pipe holds both horizontal
- * axes, written as two-way X and Z.
- */
-function withDirection(label, axis, node, notes) {
-  if (AXIS_COSINES[label]) return [{ label, cosines: AXIS_COSINES[label] }];
-  const m = Math.hypot(axis.x, axis.y, axis.z);
-  const d = { x: axis.x / m, y: axis.y / m, z: axis.z / m };
-  if (label === 'LIM') return [{ label, cosines: [d.x, d.y, d.z] }];
-  const g = Math.hypot(d.z, d.x);
-  if (g < 1e-6) {
-    notes.push(`Guide at node ${node} is on a vertical pipe: written as two-way X and Z.`);
-    return [{ label: 'X', cosines: AXIS_COSINES.X }, { label: 'Z', cosines: AXIS_COSINES.Z }];
-  }
-  return [{ label, cosines: [d.z / g, 0, -d.x / g] }];
-}
-
 function orientNetwork(net) {
   const adjacency = new Map();
   net.elements.forEach((e, i) => { for (const k of [e.a, e.b]) { if (!adjacency.has(k)) adjacency.set(k, []); adjacency.get(k).push(i); } });
   for (const [key, bend] of net.bends) {
     if ((adjacency.get(key) ?? []).length !== 2) throw new UxmlImportError('UXML_BEND_CORNER_JOINS', `Bend ${bend.componentId}: its corner joins ${(adjacency.get(key) ?? []).length} elements, not 2.`);
   }
-  const anchors = net.supports.filter((s) => s.restraints.includes('ANC') && !s.location.bend).map((s) => s.location.key);
+  const anchors = net.supports.filter((s) => s.restraints.some((r) => r.label === 'ANC') && !s.location.bend).map((s) => s.location.key);
   const ends = [...adjacency.keys()].filter((k) => adjacency.get(k).length === 1);
   const roots = [...anchors, ...ends, ...adjacency.keys()].filter((k) => !net.bends.has(k));
   const number = new Map();
@@ -145,20 +128,35 @@ export function convertUxmlToInputXml(text, { fileName = 'model.uxml' } = {}) {
       axisRow = near ? bendRow : ordered.find((row) => row.from === bend.bendKey) ?? bendRow;
     }
     axisRow ??= ordered.find((row) => row.to === key || row.from === key);
-    if (!restraintsByNode.has(node)) restraintsByNode.set(node, { carrier, axisRow, labels: [], name: support.name });
+    if (!restraintsByNode.has(node)) restraintsByNode.set(node, { carrier, axisRow, records: [], name: support.name });
     const entry = restraintsByNode.get(node);
-    for (const label of support.restraints) if (!entry.labels.includes(label)) entry.labels.push(label);
-    if (entry.labels.includes('ANC')) entry.labels = ['ANC'];
+    for (const record of support.restraints) {
+      if (record.label === 'HANGER' && bend) throw new UxmlImportError('UXML_SUPPORT_NOT_SUPPORTED', `Support ${support.componentId}: a spring hanger at a bend; place it on a straight pipe.`, { componentId: support.componentId });
+      if (!entry.records.some((r) => JSON.stringify(r) === JSON.stringify(record))) entry.records.push(record);
+    }
+    if (entry.records.some((r) => r.label === 'ANC')) {
+      if (entry.records.some((r) => r.label === 'HANGER')) notes.push(`The hanger at node ${node} is at an anchor and is left out.`);
+      entry.records = [entry.records.find((r) => r.label === 'ANC')];
+    }
   }
 
   const rowDelta = (row) => uxmlToCaesarAxes(difference(net.points.get(row.to), net.points.get(row.from)));
   const slots = new Map(ordered.map((row) => [row, []]));
+  const hangers = new Map();
   for (const [node, entry] of restraintsByNode) {
     const candidates = entry.carrier ? [entry.carrier] : ordered.filter((row) => number.get(row.to) === node || number.get(row.from) === node);
-    for (const restraint of entry.labels.flatMap((label) => withDirection(label, rowDelta(entry.axisRow), node, notes))) {
-      const row = candidates.find((candidate) => slots.get(candidate).length < 6);
-      if (!row) throw new UxmlImportError('UXML_TOO_MANY_RESTRAINTS', `Node ${node} has more restraints than its elements can hold.`);
-      slots.get(row).push({ node, ...restraint, name: entry.name });
+    for (const record of entry.records) {
+      if (record.label === 'HANGER') {
+        const row = [...candidates].sort((a, b) => (number.get(b.to) === node) - (number.get(a.to) === node)).find((candidate) => !hangers.has(candidate));
+        if (!row) throw new UxmlImportError('UXML_TOO_MANY_RESTRAINTS', `Node ${node} has more hangers than its elements can hold.`);
+        hangers.set(row, { node, ...record.hanger, name: entry.name });
+        continue;
+      }
+      for (const restraint of withDirection(record, rowDelta(entry.axisRow), node, notes)) {
+        const row = candidates.find((candidate) => slots.get(candidate).length < 6);
+        if (!row) throw new UxmlImportError('UXML_TOO_MANY_RESTRAINTS', `Node ${node} has more restraints than its elements can hold.`);
+        slots.get(row).push({ node, ...restraint, values: restraintValues(record), name: entry.name });
+      }
     }
   }
   const sifRows = new Map();
@@ -168,9 +166,19 @@ export function convertUxmlToInputXml(text, { fileName = 'model.uxml' } = {}) {
     sifRows.get(row).push({ node: number.get(key), type: sif.type });
   }
 
+  // InputXML carries a blank T2, T3 or HP forward from the element before,
+  // so once any element has one, every element is written in full.
+  const resolved = new Map(ordered.map((row) => [row, properties.resolve(row.e.componentId, row.e.attributes)]));
+  const fill = { t2C: null, t3C: null, hydroKPa: null };
+  const given = (key) => [...resolved.values()].some((p) => p[key] !== null);
+  if (given('t2C') && [...resolved.values()].some((p) => p.t2C === null)) { fill.t2C = INSTALLATION_C; properties.used.add(`no TEMPERATURE-2 on some elements while others have one: T2 = ${INSTALLATION_C} °C there, no growth (${UXML_PROCESS_LABELLED_DEFAULT})`); }
+  if (given('t3C') && [...resolved.values()].some((p) => p.t3C === null)) { fill.t3C = INSTALLATION_C; properties.used.add(`no TEMPERATURE-3 on some elements while others have one: T3 = ${INSTALLATION_C} °C there, no growth (${UXML_PROCESS_LABELLED_DEFAULT})`); }
+  if (given('hydroKPa') && [...resolved.values()].some((p) => p.hydroKPa === null)) { fill.hydroKPa = 0; properties.used.add(`no HYDRO-PRESSURE on some elements while others have one: 0 kPa there, still full of test water (${UXML_PROCESS_LABELLED_DEFAULT})`); }
+
   const blocks = ordered.map((row) => {
     const { e } = row;
-    const p = properties.resolve(e.componentId, e.attributes);
+    const own = resolved.get(row);
+    const p = { ...own, t2C: own.t2C ?? fill.t2C, t3C: own.t3C ?? fill.t3C, hydroKPa: own.hydroKPa ?? fill.hydroKPa };
     const reversed = row.from !== e.a;
     const [od, wall, od2, wall2] = e.kind === 'REDUCER' && reversed ? [e.od2, e.wall2, e.od, e.wall] : [e.od, e.wall, e.od2, e.wall2];
     const delta = rowDelta(row);
@@ -178,7 +186,8 @@ export function convertUxmlToInputXml(text, { fileName = 'model.uxml' } = {}) {
       ['FROM_NODE', f(number.get(row.from))], ['TO_NODE', f(number.get(row.to))],
       ['DELTA_X', f(delta.x)], ['DELTA_Y', f(delta.y)], ['DELTA_Z', f(delta.z)],
       ['DIAMETER', f(od)], ['WALL_THICK', f(wall)], ['INSUL_THICK', f(p.insulationThicknessMm)], ['CORR_ALLOW', f(p.corrosionMm)],
-      ...nineOf('TEMP_EXP_C', f(p.t1C)), ...nineOf('PRESSURE', f(p.p1KPa)), ['HYDRO_PRESSURE', UNSET],
+      ...nineOf('TEMP_EXP_C', f(p.t1C), p.t2C === null ? null : f(p.t2C), p.t3C === null ? null : f(p.t3C)),
+      ...nineOf('PRESSURE', f(p.p1KPa)), ['HYDRO_PRESSURE', orUnset(p.hydroKPa)],
       ['MODULUS', f(p.modulusKPa)], ...nineOf('HOT_MOD', f(p.modulusKPa)), ['POISSONS', f(p.poisson)],
       ['PIPE_DENSITY', f(p.pipeDensityKgCm3)], ['INSUL_DENSITY', f(p.insulationDensityKgCm3)], ['FLUID_DENSITY', f(p.fluidDensityKgCm3)],
       ['REFRACTORY_DENSITY', UNSET], ['REFRACTORY_THK', UNSET], ['CLADDING_DEN', UNSET], ['CLADDING_THK', UNSET], ['INSUL_CLAD_UNIT_WEIGHT', UNSET],
@@ -202,8 +211,15 @@ export function convertUxmlToInputXml(text, { fileName = 'model.uxml' } = {}) {
     if (e.kind === 'REDUCER') children.push(`<REDUCER ${attrs([['DIAMETER2', f(od2)], ['THICKNESS2', f(wall2)], ['ALPHA', UNSET], ['R1', UNSET], ['R2', UNSET]])}/>`);
     (sifRows.get(row) ?? []).forEach((sif, i) => children.push(`<SIF SIF_NUM="${i + 1}" NODE="${f(sif.node)}" TYPE="${f(sif.type)}"/>`));
     slots.get(row).forEach((r, i) => children.push(`<RESTRAINT ${attrs([['NUM', String(i + 1)], ['NODE', f(r.node)], ['TYPE', r.label],
-      ['STIFFNESS', UNSET], ['GAP', UNSET], ['FRIC_COEF', UNSET], ['CNODE', UNSET], ['XCOSINE', f(r.cosines[0])], ['YCOSINE', f(r.cosines[1])], ['ZCOSINE', f(r.cosines[2])],
+      ...r.values, ['CNODE', UNSET], ['XCOSINE', cosine(r.cosines[0])], ['YCOSINE', cosine(r.cosines[1])], ['ZCOSINE', cosine(r.cosines[2])],
       ['TAG', esc(r.name)], ['GUID', '']])}/>`));
+    const hanger = hangers.get(row);
+    if (hanger) {
+      const predefined = hanger.stiffnessNPerMm !== null;
+      children.push(`<HANGER ${attrs([['NUM', '1'], ['NODE', f(hanger.node)], ['HGR_TYPE', UNSET],
+        ['SPRING_RATE', predefined ? f(hanger.stiffnessNPerMm * 10) : UNSET], ['COLD_LOAD', predefined ? f(hanger.loadN) : UNSET],
+        ['NUM_HANGERS', predefined ? f(1) : UNSET], ['TAG', esc(hanger.name)], ['GUID', '']])}/>`);
+    }
     return `<PIPINGELEMENT ${head}>\n${children.map((c) => `${c}\n`).join('')}</PIPINGELEMENT>`;
   });
 
@@ -215,8 +231,9 @@ export function convertUxmlToInputXml(text, { fileName = 'model.uxml' } = {}) {
     tees: [...net.sifs.values()].filter((s) => s.type === 3).length,
     olets: [...net.sifs.values()].filter((s) => s.type === 5).length,
     restraints: [...slots.values()].reduce((n, list) => n + list.length, 0),
+    hangers: hangers.size,
   };
-  const model = attrs([['xmlns', ''], ['JOBNAME', esc(fileName)], ['TIME', ''], ['ISSUE_NO', ''], ['NUMELT', counts.elements], ['NUMNOZ', 0], ['NOHGRS', 0],
+  const model = attrs([['xmlns', ''], ['JOBNAME', esc(fileName)], ['TIME', ''], ['ISSUE_NO', ''], ['NUMELT', counts.elements], ['NUMNOZ', 0], ['NOHGRS', counts.hangers],
     ['NUMBEND', counts.bends], ['NUMRIGID', counts.rigids], ['NUMEXPJNT', 0], ['NUMREST', counts.restraints], ['NUMFORCMNT', 0], ['NUMUNFLOAD', 0],
     ['NUMWIND', 0], ['NUMELEOFF', 0], ['NUMALLOW', 0], ['NUMISECT', counts.tees + counts.olets], ['NORTH_Z', '-1'], ['NORTH_Y', '0'], ['NORTH_X', '0']]);
   const content = `<CAESARII xmlns="COADE" VERSION="14.00" XML_TYPE="Input">\n<PIPINGMODEL ${model}>\n${blocks.join('\n')}\n${UNITS_BLOCK}\n</PIPINGMODEL>\n</CAESARII>\n`;

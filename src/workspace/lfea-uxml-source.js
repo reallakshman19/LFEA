@@ -27,6 +27,7 @@ export function lfeaUxmlImportMessage(report) {
     report.reducers ? `${report.reducers} reducer(s)` : null,
     report.rigids ? `${report.rigids} flange/valve rigid(s)` : null,
     `${report.supports} support(s)`,
+    report.hangers ? `${report.hangers} spring hanger(s)` : null,
   ].filter(Boolean);
   return `UXML ${report.sourceFileName} converted to CAESAR InputXML: ${parts.join(', ')}; ${report.labelledDefaults.length} labelled default(s), listed in the summary.`;
 }
