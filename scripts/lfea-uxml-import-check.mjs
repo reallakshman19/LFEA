@@ -18,7 +18,8 @@
  * UXM-04  A straight pipe fixed at both ends under its own weight: the
  *         sustained stress at each anchor is wL^2/12 / Z, within 0.5%.
  * UXM-05  What cannot be analysed stops with the reason: a stainless line,
- *         a spring, a support off the pipe, a drawing in two pieces, a
+ *         a spring given a rate but no load, a one-way stop in the pipe
+ *         frame, a support off the pipe, a drawing in two pieces, a
  *         non-topology UXML, a pipe with no size.
  * UXM-06  The InputXML is the same text for the same UXML, and every assumed
  *         value is listed as a labelled default.
@@ -27,58 +28,10 @@
  *         read leaves the previous source in place.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { convertUxmlToInputXml } from '../src/core/geometry/adapters/uxml-to-inputxml.js';
 import { inputXmlToCanonicalGeometry } from '../src/core/geometry/adapters/inputXmlToCanonicalGeometry.js';
-import { createLfeaNativeB31PublicationAuthority } from '../src/lfea/native-b31-publication-authority.js';
-import { createLfeaNativeExecutionAuthority } from '../src/lfea/native-execution-authority.js';
-import { createLfeaNativeResultsAuthority } from '../src/lfea/native-results-authority.js';
-import { runLfeaPracticalB31Check } from '../src/lfea/practical-b31-check.js';
-import { createLinearPipingInputXmlIntake } from '../src/workspace/linear-piping-inputxml-intake.js';
-import {
-  authorizeLinearPipingInputXmlPreFlight, prepareLinearPipingInputXmlPreFlight,
-} from '../src/workspace/linear-piping-inputxml-prefea.js';
 import { LinearPipingInputXmlSourceWorkflowController } from '../src/workspace/linear-piping-inputxml-source-workflow.js';
-
-const DIR = new URL('../benchmarks/LFEA/UXML/', import.meta.url);
-const fixture = (name) => readFileSync(new URL(name, DIR), 'utf8');
-
-function runModel(fileName, content) {
-  const probe = prepareLinearPipingInputXmlPreFlight(createLinearPipingInputXmlIntake({ fileName, content }, { requestedCaseIds: ['IXP-W'] }));
-  const ids = probe.preparation.physicalPreparation.physicalCases.map((row) => row.caseId).filter((id) => id !== 'IXP-HYD');
-  let preFlight = prepareLinearPipingInputXmlPreFlight(createLinearPipingInputXmlIntake({ fileName, content }, { requestedCaseIds: ids }));
-  assert.notEqual(preFlight.status, 'BLOCK', `${fileName} pre-flight`);
-  if (!preFlight.solveAuthorized) {
-    preFlight = authorizeLinearPipingInputXmlPreFlight(preFlight, { approverIdentity: 'NOT ENGINEER-REVIEWED (UXML check)', reason: 'UXML import check' });
-  }
-  const state = createLfeaNativeExecutionAuthority({ supportFriction: true }).run(preFlight, { requestedCaseIds: ids });
-  assert.equal(state.currentness, 'CURRENT', `${fileName} solve: ${state.error ?? state.reason ?? ''}`);
-  const resultsState = createLfeaNativeResultsAuthority().recover(preFlight, state);
-  const b31 = createLfeaNativeB31PublicationAuthority();
-  const status = runLfeaPracticalB31Check({
-    sourceController: { getPreFlight: () => preFlight },
-    executionAuthority: { getState: () => state, run: () => state },
-    stageNativeB31Authority: (input) => b31.stage(preFlight, input),
-    authorizeNativeB31Authority: (approval) => b31.authorize(preFlight, approval),
-    publishNativeB31Application: () => b31.publish(preFlight, state, resultsState),
-  }, { scMpa: 137.9, shMpa: 120 });
-  return { status, rows: b31.getState().application.results, ids };
-}
-
-// A UXML document in the editor's own layout, for hand-made drawings.
-const xmlEscape = (s) => String(s).replace(/[&<>"']/gu, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
-function makeUxml(components, { schemaVersion = 'uxml-topology-v1', units = { coordinates: 'MM', bore: 'MM', pressure: 'kPa', temperature: 'C' } } = {}) {
-  const anchors = [];
-  const items = components.map((c) => {
-    const anchorIds = Object.entries(c.points).map(([role, point]) => { const id = `${c.id}:${role}`; anchors.push({ id, componentId: c.id, role, point }); return id; });
-    return { id: c.id, type: c.type, bore: c.bore ?? null, rawAttributes: c.attributes ?? {}, derived: {}, anchorIds };
-  });
-  const section = (tag, list) => `  <${tag}>\n${list.map((x) => `    <Item data="${xmlEscape(JSON.stringify(x))}"/>`).join('\n')}\n  </${tag}>`;
-  return `<UXML schemaVersion="${schemaVersion}" profile="UXML-TOPOLOGY-FULL">\n  <Units data="${xmlEscape(JSON.stringify(units))}"/>\n${section('Components', items)}\n${section('Anchors', anchors)}\n</UXML>\n`;
-}
-const P = (x, y, z) => ({ x, y, z });
-const pipe = (id, a, b, attributes = {}) => ({ id, type: 'PIPE', bore: 150, attributes: { SCHEDULE: '40', ...attributes }, points: { EP1: a, EP2: b } });
-const support = (id, point, kind, attributes = {}) => ({ id, type: 'SUPPORT', attributes: { 'SUPPORT-KIND': kind, ...attributes }, points: { SUPPORT_POINT: point } });
+import { fixture, makeUxml, P, pipe, runModel, support } from './lfea-uxml-fixtures.mjs';
 
 // UXM-01
 const route = convertUxmlToInputXml(fixture('editor-route-L.uxml'), { fileName: 'editor-route-L.uxml' });
@@ -135,13 +88,14 @@ console.log(`LFEA-UXM-04 PASS fixed-fixed pipe under weight: anchor stress ${(at
 const refuses = (components, code, options) => assert.throws(() => convertUxmlToInputXml(makeUxml(components, options)), (error) => error.code === code, code);
 const two = [support('A', P(0, 0, 0), 'ANCHOR'), support('B', P(L, 0, 0), 'ANCHOR')];
 refuses([pipe('B1', P(0, 0, 0), P(L, 0, 0), { MATERIAL: 'A312 TP316L' }), ...two], 'UXML_MATERIAL_NOT_SUPPORTED');
-refuses([pipe('B1', P(0, 0, 0), P(L, 0, 0)), ...two, support('S', P(3000, 0, 0), 'SPRING')], 'UXML_SUPPORT_NOT_SUPPORTED');
+refuses([pipe('B1', P(0, 0, 0), P(L, 0, 0)), ...two, support('S', P(3000, 0, 0), 'SPRING', { 'ENGINEERING-RESTRAINTS': JSON.stringify([{ kind: 'SPRING', frame: 'GLOBAL', direction: 'Z', stiffness: 50 }]) })], 'UXML_SUPPORT_NOT_SUPPORTED');
+refuses([pipe('B1', P(0, 0, 0), P(L, 0, 0)), ...two, support('S', P(3000, 0, 0), 'LINESTOP', { 'ENGINEERING-RESTRAINTS': JSON.stringify([{ kind: 'LINESTOP', frame: 'PIPE', direction: 'AXIAL', unilateral: true }]) })], 'UXML_SUPPORT_NOT_SUPPORTED');
 refuses([pipe('B1', P(0, 0, 0), P(L, 0, 0)), ...two, support('S', P(3000, 500, 0), 'REST')], 'UXML_POINT_NOT_ON_PIPE');
 refuses([pipe('B1', P(0, 0, 0), P(L, 0, 0)), pipe('B2', P(0, 2000, 0), P(L, 2000, 0)), ...two], 'UXML_MODEL_NOT_CONNECTED');
 refuses([pipe('B1', P(0, 0, 0), P(L, 0, 0)), ...two], 'UXML_SCHEMA_UNSUPPORTED', { schemaVersion: 'uxml-scene-v1' });
 refuses([{ ...pipe('B1', P(0, 0, 0), P(L, 0, 0)), bore: null }, ...two], 'UXML_SIZE_UNRESOLVED');
 refuses([pipe('B1', P(0, 0, 0), P(L, 0, 0), { 'PRESSURE-1': '10 ATM' }), ...two], 'UXML_FIELD_UNREADABLE');
-console.log('LFEA-UXM-05 PASS stainless, spring, off-pipe support, two pieces, non-topology UXML, an unsized pipe and an unreadable pressure stop with the reason');
+console.log('LFEA-UXM-05 PASS stainless, a spring with a rate but no load, a one-way line stop, an off-pipe support, two pieces, non-topology UXML, an unsized pipe and an unreadable pressure stop with the reason');
 
 // UXM-06
 assert.equal(convertUxmlToInputXml(fixture('editor-route-L.uxml'), { fileName: 'editor-route-L.uxml' }).content, route.content);

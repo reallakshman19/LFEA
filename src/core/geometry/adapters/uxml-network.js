@@ -95,7 +95,7 @@ export function buildUxmlNetwork(document) {
     else if (SUPPORT_TYPES.has(type) || (p.SUPPORT_POINT && !p.EP1)) {
       const point = p.SUPPORT_POINT ?? p.POS ?? p.CP ?? p.EP1;
       if (!point) fail('UXML_COMPONENT_POINTS_MISSING', `Support ${component.id} has no point.`, { componentId: component.id });
-      supports.push({ componentId: component.id, name: component.attributes['SUPPORT-NAME'] ?? component.name ?? component.id, point, restraints: uxmlSupportRestraints(component) });
+      supports.push({ componentId: component.id, name: component.attributes['SUPPORT-NAME'] ?? component.name ?? component.id, point, restraints: uxmlSupportRestraints(component, sizeNotes) });
     } else if (p.EP1 && p.EP2) {
       add(component, 'RIGID', p.EP1, p.EP2, sizeOf(component, 'run', sizeNotes), { rigidType: type });
     } else {

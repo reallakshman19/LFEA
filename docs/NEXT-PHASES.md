@@ -27,6 +27,10 @@
 > `docs/HANDOVER-REPORT-2026-12-11.md`: UXML phase 2 (every load case and
 > the full support set from a drawing; no decision needed), then the
 > release (D9), then materials (D4).
+> **2026-12-13:** D9 approved by the owner (release `v0.2.0-alpha.1`). Task 1
+> (UXML phase 2) is done: a drawing now carries T2, T3, the hydrotest and the
+> full support set, and BM1 drawn in the editor's layout matches BM1's own
+> InputXML at every check (`lfea-uxml-phase2-check`).
 
 Written 2026-11-30, at `main` = `45b14d2` (v0.1.0-alpha.1). This plan
 supersedes the ordering in `docs/ROADMAP.md`; that file stays as the

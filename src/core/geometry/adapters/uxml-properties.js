@@ -9,7 +9,11 @@
  * temperature units unless the value names its unit ("1000 KPA", "120 C"):
  * LFEA-T1-C (or TEMPERATURE-1, the key the editor's info panel shows, T1,
  * TEMPERATURE, DESIGN-TEMPERATURE), LFEA-P1-KPA (or PRESSURE-1, P1, PRESSURE,
- * DESIGN-PRESSURE) and LFEA-CORROSION-MM.
+ * DESIGN-PRESSURE) and LFEA-CORROSION-MM. T2 and T3 (TEMPERATURE-2,
+ * TEMPERATURE-3) and the hydrotest pressure (HYDRO-PRESSURE) give LFEA's
+ * W+T2+P1, W+T3+P1 and WW+HP cases, as CAESAR builds them when P2 and P3 are
+ * blank; LFEA reads no P2 or P3, so a drawing whose PRESSURE-2 or PRESSURE-3
+ * differs from P1 stops at import rather than run at the wrong pressure.
  *
  * LFEA's thermal growth comes from carbon steel only (its InputXML thermal
  * authority holds A106 Grade B and A334 Grade 6), so a line in another
@@ -24,7 +28,8 @@ export const UXML_MATERIAL_LABELLED_DEFAULT = 'LFEA_UXML_CARBON_STEEL_A106B';
 /** CAESAR material 106, A106 Grade B, as BM1 carries it (modulus in kPa, density in kg/cm3). */
 const CARBON_STEEL = Object.freeze({ number: 106, name: 'A106 Grade B', modulusKPa: 203395328, poisson: 0.292, densityKgCm3: 0.007833 });
 const CARBON_STEEL_TEXT = /(A106|A53\b|API[\s-]*5L|A333|A334|A105|A234|A671|A672|A691|A524|A587|CARBON|^C\.?S\.?\b)/iu;
-const INSTALLATION_C = 21;
+export const UXML_INSTALLATION_C = 21;
+const INSTALLATION_C = UXML_INSTALLATION_C;
 const DEFAULT_INSULATION_DENSITY_KG_M3 = 200;
 
 const PRESSURE_TO_KPA = Object.freeze({ KPA: 1, KPAG: 1, PA: 0.001, MPA: 1000, MPAG: 1000, BAR: 100, BARG: 100, PSI: 6.894757, PSIG: 6.894757 });
@@ -93,6 +98,15 @@ export function createUxmlPropertyResolver(units = {}) {
     if (!t1) used.add(`no temperature: T1 = ${INSTALLATION_C} °C, the installation temperature, so no thermal growth (${UXML_PROCESS_LABELLED_DEFAULT})`);
     const p1 = field(['LFEA-P1-KPA', 'PRESSURE-1', 'P1', 'PRESSURE', 'DESIGN-PRESSURE', 'OPERATING-PRESSURE'], 'pressure', toKPa);
     if (!p1) used.add(`no pressure: P1 = 0 (${UXML_PROCESS_LABELLED_DEFAULT})`);
+    const t2 = field(['LFEA-T2-C', 'TEMPERATURE-2', 'T2'], 'temperature', toC);
+    const t3 = field(['LFEA-T3-C', 'TEMPERATURE-3', 'T3'], 'temperature', toC);
+    const hydro = field(['LFEA-HYDRO-KPA', 'HYDRO-PRESSURE', 'HYDROTEST-PRESSURE', 'TEST-PRESSURE', 'HP'], 'pressure', toKPa);
+    for (const [names, label] of [[['LFEA-P2-KPA', 'PRESSURE-2', 'P2'], 'P2'], [['LFEA-P3-KPA', 'PRESSURE-3', 'P3'], 'P3']]) {
+      const other = field(names, 'pressure', toKPa);
+      if (other && Math.abs(other.value - (p1 ? p1.value : 0)) > 1e-6) {
+        throw new UxmlImportError('UXML_PRESSURE_CASE_UNSUPPORTED', `${componentId}: ${other.name} (${other.value} kPa) differs from P1 (${p1 ? p1.value : 0} kPa). LFEA runs T2 and T3 with P1, so ${label} cannot be analysed as drawn.`, { componentId, field: other.name });
+      }
+    }
     const corrosion = field(['LFEA-CORROSION-MM', 'CORROSION-ALLOWANCE'], 'length');
     const pipeDensity = field(['MATERIAL-DENSITY-KG-M3'], 'density');
     const fluidDensity = field(['FLUID-DENSITY-KG-M3'], 'density');
@@ -115,6 +129,9 @@ export function createUxmlPropertyResolver(units = {}) {
       insulationDensityKgCm3: insulationDensity === null ? 0 : insulationDensity / 1e6,
       t1C: t1 ? t1.value : INSTALLATION_C,
       p1KPa: p1 ? p1.value : 0,
+      t2C: t2 ? t2.value : null,
+      t3C: t3 ? t3.value : null,
+      hydroKPa: hydro ? hydro.value : null,
       corrosionMm: corrosion ? corrosion.value : 0,
     });
     cache.set(cacheKey, properties);
