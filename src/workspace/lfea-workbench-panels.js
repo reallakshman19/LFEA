@@ -226,6 +226,7 @@ export function renderLfeaResults(root, state) {
 function resultModeSelect(root, state, modes, handlers) {
   const select = workbenchElement(root, 'select');
   select.dataset.role = 'lfea-result-mode';
+  select.setAttribute('aria-label', 'Result mode');
   for (const value of modes) {
     const option = workbenchElement(root, 'option', null, value.replaceAll('_', ' '));
     option.value = value;

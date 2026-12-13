@@ -113,6 +113,7 @@ export function createLfeaBourdonControl(doc, { mode = null, onChanged } = {}) {
   legend.textContent = 'Bourdon (pressure elongation and bend opening)';
   const select = doc.createElement('select');
   select.dataset.role = 'lfea-bourdon-mode';
+  select.setAttribute('aria-label', legend.textContent);
   select.append(option(doc, '', `Default: ${lfeaBourdonSetting(null).mode} (${LFEA_BOURDON_SETTING_DEFAULT})`));
   for (const entry of LFEA_BOURDON_OPTIONS) select.append(option(doc, entry.value, entry.label));
   select.value = mode ?? '';

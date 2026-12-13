@@ -46,6 +46,7 @@ export function renderLfeaStandaloneLayout(rootElement, identity = {}, options =
   const nav = documentRef.createElement('nav');
   nav.className = 'lfea-standalone-nav';
   nav.setAttribute('aria-label', 'LFEA workflow');
+  nav.setAttribute('role', 'tablist');
 
   const viewRoots = new Map();
   const navNodes = new Map();
@@ -68,6 +69,11 @@ export function renderLfeaStandaloneLayout(rootElement, identity = {}, options =
     node.dataset.viewId = item.id;
     node.dataset.state = item.state;
     node.textContent = item.label;
+    node.id = `lfea-tab-${item.id}`;
+    node.setAttribute('role', 'tab');
+    node.setAttribute('aria-controls', `lfea-view-${item.id}`);
+    node.setAttribute('aria-selected', 'false');
+    node.setAttribute('tabindex', '-1');
     nav.append(node);
     navNodes.set(item.id, node);
 
@@ -75,6 +81,9 @@ export function renderLfeaStandaloneLayout(rootElement, identity = {}, options =
     view.className = 'lfea-standalone-view';
     view.dataset.viewId = item.id;
     view.dataset.state = item.state;
+    view.id = `lfea-view-${item.id}`;
+    view.setAttribute('role', 'tabpanel');
+    view.setAttribute('aria-labelledby', node.id);
     view.hidden = true;
     main.append(view);
     viewRoots.set(item.id, view);
@@ -126,16 +135,27 @@ export function renderLfeaStandaloneLayout(rootElement, identity = {}, options =
     for (const [id, node] of navNodes) {
       const active = id === viewId;
       node.classList?.toggle('is-active', active);
-      if (active) node.setAttribute('aria-current', 'page');
-      else node.removeAttribute?.('aria-current');
+      node.setAttribute('aria-selected', active ? 'true' : 'false');
+      node.setAttribute('tabindex', active ? '0' : '-1');
     }
     onViewActivated?.(activeViewId);
     return activeViewId;
   }
 
-  for (const item of NAV_ITEMS.filter((entry) => entry.state === 'available')) {
+  const available = NAV_ITEMS.filter((entry) => entry.state === 'available');
+  for (const item of available) {
     navNodes.get(item.id).addEventListener('click', () => activate(item.id));
   }
+  // The tab pattern: arrow keys, Home and End move between tabs and select.
+  nav.addEventListener?.('keydown', (event) => {
+    const index = available.findIndex((item) => item.id === activeViewId);
+    const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: available.length - 1 }[event.key];
+    if (next === undefined || index < 0) return;
+    event.preventDefault?.();
+    const target = available[(next + available.length) % available.length];
+    activate(target.id);
+    navNodes.get(target.id).focus?.();
+  });
 
   shell.append(header, nav, main);
   rootElement.append(shell);
