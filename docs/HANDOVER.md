@@ -9,12 +9,13 @@ iterations, PR #35) and the obsolete-check removal (PR #36) merged; and
 2026-12-10, at `main` = `0a6d08e` (steps 1–3 of the 2026-12-08 plan merged,
 PRs #42–#44).
 
-**Latest session:** `docs/HANDOVER-REPORT-2026-12-10.md` (steps 1–3 of
-`docs/NEXT-5-STEPS-2026-12-08.md` merged, PRs #42–#44: ACCDB displacements
-and hangers, the residual CAESAR mismatches and two check defects; where
-LFEA stands against CAESAR; open findings) and `docs/NEXT-3-STEPS-2026-12-10.md`
-(the next three coding steps, in order). The sessions before:
-`docs/HANDOVER-REPORT-2026-12-08.md`, `docs/HANDOVER-REPORT-2026-12-06.md`,
+**Latest session:** `docs/HANDOVER-REPORT-2026-12-11.md` (PR #46, the
+chosen B31.3 edition applied to every fitting factor; PR #47, UXML geometry
+import from the GLB-PCF 2.5 editor; where LFEA stands against CAESAR; open
+findings; and the three suggested next tasks, section 6). The sessions
+before: `docs/HANDOVER-REPORT-2026-12-10.md` (with
+`docs/NEXT-3-STEPS-2026-12-10.md`, whose steps 2 and 3 carry on as tasks 2
+and 3), `docs/HANDOVER-REPORT-2026-12-08.md`, `docs/HANDOVER-REPORT-2026-12-06.md`,
 `docs/HANDOVER-REPORT-2026-12-04.md`.
 
 ## 1. What LFEA is
