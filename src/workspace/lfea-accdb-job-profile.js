@@ -13,6 +13,10 @@ export function readLfeaAccdbJobProfile(json, source) {
     || raw.sourceSha256 !== source.sha256 || typeof raw.evidence !== 'string' || !raw.evidence.trim()) {
     throw new TypeError('Job profile must identify the open ACCDB by SHA-256 and state the input evidence.');
   }
+  if (raw.includeRigidTeeLoad !== undefined && typeof raw.includeRigidTeeLoad !== 'boolean') {
+    throw new TypeError('includeRigidTeeLoad must be an explicit true or false.');
+  }
+  const includeRigidTeeLoad = raw.includeRigidTeeLoad === true;
   const tables = { ...source.tables };
   const elements = tables.INPUT_BASIC_ELEMENT_DATA.rows;
   const entries = (name) => {
@@ -90,14 +94,17 @@ export function readLfeaAccdbJobProfile(json, source) {
   const thermalBasis = raw.thermal === undefined ? null : parseLfeaAccdbThermalProfile(JSON.stringify({
     ...raw.thermal, schema: 'lfea-accdb-thermal-profile/v1', sourceSha256: raw.sourceSha256,
   }), source.sha256);
-  if (!thermalBasis && !reducers.length && !hangers.length && !zeros.length) throw new TypeError('Job profile has no inputs.');
-  const effective = reducers.length || hangers.length || zeros.length ? Object.freeze({
+  if (!thermalBasis && !reducers.length && !hangers.length && !zeros.length && !includeRigidTeeLoad) throw new TypeError('Job profile has no inputs.');
+  const effective = reducers.length || hangers.length || zeros.length || includeRigidTeeLoad ? Object.freeze({
     ...source,
     tables: Object.freeze(tables),
-    sourceBundle: parseAccdbModelHealthSource(tables, { source: 'accdb-' + source.fileName, fileName: source.fileName }),
+    sourceBundle: parseAccdbModelHealthSource(tables, {
+      source: 'accdb-' + source.fileName, fileName: source.fileName, includeRigidTeeLoad,
+    }),
   }) : source;
   return Object.freeze({ source: effective, thermalBasis,
-    label: raw.evidence.trim() + ' · ' + reducers.length + ' reducer(s), ' + hangers.length + ' selected hanger(s), ' + zeros.length + ' explicit zero D1 set(s)',
+    label: raw.evidence.trim() + ' · ' + reducers.length + ' reducer(s), ' + hangers.length + ' selected hanger(s), '
+      + zeros.length + ' explicit zero D1 set(s)' + (includeRigidTeeLoad ? ' · Include uniform loads on rigid tee offsets' : ''),
   });
 }
 

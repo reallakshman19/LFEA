@@ -37,7 +37,9 @@ export function compileInputXmlFrameElementAuthority(input) {
     endSprings: modifier?.rotationalSprings ?? [],
     rigidOffsets: branchRigidOffsets(modifier),
   });
-  frameElement = augmentBranchRigidUniformLoad(frameElement, modifier, input.distributedLoads, axes.axes);
+  if (input.includeRigidTeeLoad === true) {
+    frameElement = augmentBranchRigidUniformLoad(frameElement, modifier, input.distributedLoads, axes.axes);
+  }
   frameElement = augmentBranchRigidThermalFreeState(
     frameElement,
     modifier,

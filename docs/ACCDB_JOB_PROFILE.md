@@ -10,6 +10,7 @@ after reopening the source. No data is uploaded or written to the original ACCDB
   "schema": "lfea-accdb-job-profile/v1",
   "sourceSha256": "<64 lowercase hex characters from Source>",
   "evidence": "<which job specification, export, or reviewed record supplied the data>",
+  "includeRigidTeeLoad": true,
   "reducers": [{"from": 70, "to": 75, "outletDiameter": 406.4, "outletWall": 9.525, "angle": 20.75}],
   "selectedHangers": [{"node": 20, "coldLoad": 6328.3, "springRate": 297.7, "count": 1}],
   "prescribedZeroD1": [{"node": 10, "pointer": 1}],
@@ -30,6 +31,10 @@ relative to the profile's installation temperature. Curves are linear between
 points and extrapolate at the ends using the current LFEA material engine. A
 single-point curve is constant. Name every material requiring a job-specific
 curve; no benchmark-derived table is automatically merged into a loaded profile.
+
+Set `includeRigidTeeLoad` to true only where the reference model includes the
+uniform load on the tee's centreline-to-surface distance. Omit it to preserve
+the existing load convention; varying distributed loads are not modified.
 
 Reducer completion requires a uniquely owned directed reducer span and missing
 outlet geometry. The selected hanger input completes a source hanger, rather

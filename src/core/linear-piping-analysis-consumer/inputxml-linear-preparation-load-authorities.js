@@ -9,11 +9,6 @@ import { productionAuthorizedPressureEffects } from './production-capability-pro
 const ZERO_TOLERANCE = 1e-12;
 
 /**
- * CAESAR's second and third operating temperatures. Each becomes a thermal
- * load of its own, with the expansion coefficient at that temperature, on
- * every segment that declares it (a case is built only where all do).
- */
-/**
  * The hydrotest's test fluid. Neither an ACCDB nor an InputXML model stores
  * it (CAESAR keeps the hydrotest specific gravity in its configuration, 1.0
  * unless changed), so the hydrotest case fills the pipe with water at
@@ -66,10 +61,9 @@ export function loadBindingFor({
     segmentId: String(segment.id),
     sourceFeatureId: element.sourceFeatureId,
     gravity,
-    pressure: pressureAuthority(segment, element, analysis, modelId, sourceBundleSemanticHash, capabilityProfile),
-    ...(analysis.pressure2 === undefined ? {} : {
-      pressure2: pressureAuthority(segment, element, analysis, modelId, sourceBundleSemanticHash, capabilityProfile, 'PRESSURE2'),
-    }),
+    pressure: pressureAuthority(segment, element, analysis, modelId, sourceBundleSemanticHash, capabilityProfile, 'PRESSURE1'),
+    ...(analysis.pressure2 === undefined ? {} : { pressure2:
+      pressureAuthority(segment, element, analysis, modelId, sourceBundleSemanticHash, capabilityProfile, 'PRESSURE2') }),
     thermal: thermalLoadAuthority(
       segment, element, finiteAuthorityValue(analysis.operatingTemperature), 'TEMP_EXP_C1',
       thermalAuthority, installationTemperature, modelId, sourceBundleSemanticHash,
@@ -242,7 +236,7 @@ function gravityAuthority({
 
 // The Bourdon setting reaches the solver here: its capability profile decides
 // which pressure effects every pressure load case carries.
-function pressureAuthority(segment, element, analysis, modelId, sourceBundleSemanticHash, capabilityProfile, field = 'PRESSURE1') {
+function pressureAuthority(segment, element, analysis, modelId, sourceBundleSemanticHash, capabilityProfile, field) {
   const pressure = finiteAuthorityValue(field === 'PRESSURE2' ? analysis.pressure2 : analysis.pressure);
   const active = pressure !== null && Math.abs(pressure) > ZERO_TOLERANCE;
   const payload = {

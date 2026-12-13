@@ -112,7 +112,10 @@ export function accdbTablesToCanonicalGeometry(sourceTables, options = {}) {
         materialNumber: accdbNumberOrNull(row.MATERIAL_NUM),
         sourceType: type,
         sourceElementId,
-        analysis: analysisMetadataForRow(row, carry, units, diagnostics, sourceElementId),
+        analysis: {
+          ...analysisMetadataForRow(row, carry, units, diagnostics, sourceElementId),
+          ...(options.includeRigidTeeLoad === true ? { includeRigidTeeLoad: true } : {}),
+        },
       },
     };
     // Only where the model declares one, so a model without uniform loads keeps its identity.

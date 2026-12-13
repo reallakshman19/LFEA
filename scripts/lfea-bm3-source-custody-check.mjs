@@ -67,3 +67,8 @@ for (const junctionEnd of ['I', 'J']) {
 }
 console.log('BM3 uniform tee offset force and moment PASS at both ends');
 
+
+assert.equal(src.sourceBundle.geometry.segments[0].meta.analysis.includeRigidTeeLoad, undefined);
+const teeProfile = read({ includeRigidTeeLoad: true }, src);
+assert.equal(teeProfile.source.sourceBundle.geometry.segments[0].meta.analysis.includeRigidTeeLoad, true);
+assert.throws(() => read({ includeRigidTeeLoad: 'yes' }, src), /explicit true or false/);

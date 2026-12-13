@@ -21,6 +21,7 @@ import {
   pressurePrimitive,
   thermalPrimitive,
   uniqueAscii,
+  temperatureCount, thermalCoverageComplete, withoutUnbuiltThermalCase,
 } from './inputxml-linear-physical-case-builders.js';
 import { collectAppliedForceSets } from './inputxml-linear-applied-force-sets.js';
 import { appendInputXmlHangerCases } from './inputxml-linear-hanger-cases.js';
@@ -32,6 +33,7 @@ import {
 import {
   appendHydrotestCase, collectHydrotestPrimitives, hydrotestBuilt, withoutUnbuiltHydrotest,
 } from './inputxml-linear-hydrotest-case.js';
+import { appendAccdbSecondPressureCases, collectAccdbSecondPressure } from './inputxml-linear-accdb-second-pressure.js';
 import { appendUniformLoadCases, collectUniformLoadPrimitives } from './inputxml-linear-uniform-load-cases.js';
 
 export function compileInputXmlLinearPhysicalCases(
@@ -120,20 +122,7 @@ export function compileInputXmlLinearPhysicalCases(
       }));
     }
 
-    if (sourceLoad.pressure2 !== undefined) {
-      const authority = sourceLoad.pressure2;
-      const primitive = authority.active ? pressurePrimitive(segmentBinding, authority, prepared, 'P2') : null;
-      secondPressure.push(primitive);
-      ledger.push(loadLedgerRow({
-        ledgerId: `IXLOAD:PRESSURE-P2:${safePhysicalId(segmentBinding.segmentId)}`,
-        sourceKind: 'PRESSURE', sourceFeatureId: sourceLoad.sourceFeatureId,
-        segmentId: segmentBinding.segmentId, elementId: segmentBinding.elementId,
-        disposition: authority.active ? 'COMPILED_WITH_DECLARED_LIMITATION' : 'INACTIVE',
-        primitiveIds: primitive ? [primitive.primitiveId] : [],
-        limitationCode: authority.active ? 'GENERIC_APPROX_PRESSURE_CODE_ONLY' : null,
-        evidence: { pressure: authority.pressure, pressureSlot: 'P2', authoritySemanticHash: authority.semanticHash },
-      }));
-    }
+    collectAccdbSecondPressure({ segmentBinding, sourceLoad, prepared, secondPressure });
     if (sourceLoad.thermal.status === 'RESOLVED') {
       const thermal = thermalPrimitive(segmentBinding, sourceLoad.thermal, prepared);
       primitives.thermal.push(thermal);
@@ -187,20 +176,8 @@ export function compileInputXmlLinearPhysicalCases(
   const otherBuilt = otherTemperaturesBuilt(primitives, structural);
   const cases = buildCases(structural, loadCaseProfile, modelReference, primitives, forceSets);
   appendOtherTemperatureCases({ cases, structural, loadCaseProfile, modelReference, primitives, built: otherBuilt });
-  if (secondPressure.length === structural.segmentBindings.length && secondPressure.some(Boolean)
-    && thermalCoverageComplete(primitives, structural)) {
-    for (const withHangers of primitives.hanger.length > 0 ? [false, true] : [false]) {
-      const suffix = withHangers ? 'H' : '';
-      cases.push(caseRecord({
-        structural, loadCaseProfile, modelReference, caseToken: `WP2T${suffix}`,
-        caseRole: withHangers ? 'WEIGHT_PRESSURE_2_TEMPERATURE_HANGER_PRELOAD' : 'WEIGHT_PRESSURE_2_TEMPERATURE',
-        primitives: [...primitives.gravity, ...secondPressure.filter(Boolean), ...primitives.thermal,
-          ...(withHangers ? primitives.hanger : [])],
-        loadCaseClass: 'MIXED_PHYSICAL', label: `W+P2+T1${withHangers ? '+H' : ''}`,
-        description: 'Operating at T1 with the separately declared P2 load. Bend flexibility retains the model-level P1 stiffness basis.',
-      }));
-    }
-  }
+  appendAccdbSecondPressureCases({ cases, ledger, structural, loadCaseProfile, modelReference,
+    primitives, secondPressure, thermalComplete: thermalCoverageComplete(primitives, structural) });
   const hydroBuilt = hydrotestBuilt(primitives, structural);
   appendHydrotestCase({ cases, structural, loadCaseProfile, modelReference, primitives, built: hydroBuilt });
   appendUniformLoadCases({ cases, structural, loadCaseProfile, modelReference, primitives });
@@ -260,25 +237,6 @@ export function compileInputXmlLinearPhysicalCases(
       reasonCodes: Object.freeze(['STIFFNESS_PREFLIGHT_DEFERRED']),
     }),
   });
-}
-
-function temperatureCount(primitives) {
-  return primitives.thermal.filter((row) => row.kind === 'TEMPERATURE').length;
-}
-
-/**
- * Without a resolved temperature on every element no T1 case is built
- * (operatingCaseAvailable false). The temperatures and movements that did
- * resolve then reach no case, and are recorded as blocked rather than as
- * compiled into a case that does not exist.
- */
-function withoutUnbuiltThermalCase(row, thermalComplete) {
-  if (thermalComplete || row.primitiveIds.length === 0 || !/^IXLOAD:(THERMAL|DISPLACEMENT):/u.test(row.ledgerId)) return row;
-  return { ...row, disposition: 'BLOCKED', primitiveIds: [], limitationCode: 'THERMAL_CASE_NOT_BUILT_INCOMPLETE_COVERAGE' };
-}
-
-function thermalCoverageComplete(primitives, structural) {
-  return temperatureCount(primitives) === structural.segmentBindings.length;
 }
 
 function buildCases(structural, loadCaseProfile, modelReference, primitives, forceSets) {
