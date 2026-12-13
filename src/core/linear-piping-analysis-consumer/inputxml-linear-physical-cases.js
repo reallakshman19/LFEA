@@ -51,6 +51,7 @@ export function compileInputXmlLinearPhysicalCases(
   const sourceLoadBySegment = new Map(prepared.loadBindings.map((row) => [row.segmentId, row]));
   const primitives = { gravity: [], pressure: [], thermal: [], hanger: [], thermal2: [], thermal3: [], hydrotestWeight: [], hydrotestPressure: [], uniform: new Map(), uniformVectors: new Map() };
   const ledger = [];
+  const secondPressure = [];
 
   for (const segmentBinding of [...structural.segmentBindings]
     .sort((left, right) => compareAscii(left.segmentId, right.segmentId))) {
@@ -119,6 +120,20 @@ export function compileInputXmlLinearPhysicalCases(
       }));
     }
 
+    if (sourceLoad.pressure2 !== undefined) {
+      const authority = sourceLoad.pressure2;
+      const primitive = authority.active ? pressurePrimitive(segmentBinding, authority, prepared, 'P2') : null;
+      secondPressure.push(primitive);
+      ledger.push(loadLedgerRow({
+        ledgerId: `IXLOAD:PRESSURE-P2:${safePhysicalId(segmentBinding.segmentId)}`,
+        sourceKind: 'PRESSURE', sourceFeatureId: sourceLoad.sourceFeatureId,
+        segmentId: segmentBinding.segmentId, elementId: segmentBinding.elementId,
+        disposition: authority.active ? 'COMPILED_WITH_DECLARED_LIMITATION' : 'INACTIVE',
+        primitiveIds: primitive ? [primitive.primitiveId] : [],
+        limitationCode: authority.active ? 'GENERIC_APPROX_PRESSURE_CODE_ONLY' : null,
+        evidence: { pressure: authority.pressure, pressureSlot: 'P2', authoritySemanticHash: authority.semanticHash },
+      }));
+    }
     if (sourceLoad.thermal.status === 'RESOLVED') {
       const thermal = thermalPrimitive(segmentBinding, sourceLoad.thermal, prepared);
       primitives.thermal.push(thermal);
@@ -172,6 +187,20 @@ export function compileInputXmlLinearPhysicalCases(
   const otherBuilt = otherTemperaturesBuilt(primitives, structural);
   const cases = buildCases(structural, loadCaseProfile, modelReference, primitives, forceSets);
   appendOtherTemperatureCases({ cases, structural, loadCaseProfile, modelReference, primitives, built: otherBuilt });
+  if (secondPressure.length === structural.segmentBindings.length && secondPressure.some(Boolean)
+    && thermalCoverageComplete(primitives, structural)) {
+    for (const withHangers of primitives.hanger.length > 0 ? [false, true] : [false]) {
+      const suffix = withHangers ? 'H' : '';
+      cases.push(caseRecord({
+        structural, loadCaseProfile, modelReference, caseToken: `WP2T${suffix}`,
+        caseRole: withHangers ? 'WEIGHT_PRESSURE_2_TEMPERATURE_HANGER_PRELOAD' : 'WEIGHT_PRESSURE_2_TEMPERATURE',
+        primitives: [...primitives.gravity, ...secondPressure.filter(Boolean), ...primitives.thermal,
+          ...(withHangers ? primitives.hanger : [])],
+        loadCaseClass: 'MIXED_PHYSICAL', label: `W+P2+T1${withHangers ? '+H' : ''}`,
+        description: 'Operating at T1 with the separately declared P2 load. Bend flexibility retains the model-level P1 stiffness basis.',
+      }));
+    }
+  }
   const hydroBuilt = hydrotestBuilt(primitives, structural);
   appendHydrotestCase({ cases, structural, loadCaseProfile, modelReference, primitives, built: hydroBuilt });
   appendUniformLoadCases({ cases, structural, loadCaseProfile, modelReference, primitives });

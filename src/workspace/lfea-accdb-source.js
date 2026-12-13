@@ -31,7 +31,7 @@ export function isLfeaAccdbFileName(fileName) {
 }
 
 /** Read a user-selected ACCDB File into an immutable source record. */
-export async function readLfeaAccdbSource(file, { readTables = readAccdbNamedTables } = {}) {
+export async function readLfeaAccdbSource(file, { readTables = readAccdbNamedTables, retainUnresolvedGeometry = false } = {}) {
   if (!file || typeof file.arrayBuffer !== 'function') throw new TypeError('An ACCDB File is required.');
   const buffer = await file.arrayBuffer();
   const bytes = new Uint8Array(buffer);
@@ -45,13 +45,23 @@ export async function readLfeaAccdbSource(file, { readTables = readAccdbNamedTab
     || missing.includes('INPUT_UNITS')) {
     throw new TypeError(`${file.name} is not a CAESAR II model database: missing ${missing.join(', ')}.`);
   }
-  const sourceBundle = parseAccdbModelHealthSource(tables, { source: `accdb-${file.name}`, fileName: file.name });
+  let sourceBundle = null;
+  let geometryError = null;
+  try {
+    sourceBundle = parseAccdbModelHealthSource(tables, { source: `accdb-${file.name}`, fileName: file.name });
+  } catch (error) {
+    // Keep only the recoverable missing reducer declaration in the Source tab;
+    // contradictory geometry and malformed files still fail import.
+    if (!retainUnresolvedGeometry || !/^Reducer on element .* cannot resolve its outlet (?:wall thickness|diameter)/u.test(error.message)) throw error;
+    geometryError = error.message;
+  }
   return Object.freeze({
     fileName: file.name,
     byteLength: bytes.byteLength,
     sha256: await sha256Hex(buffer),
     tables,
     sourceBundle,
+    geometryError,
     missingTables: Object.freeze(missing),
   });
 }

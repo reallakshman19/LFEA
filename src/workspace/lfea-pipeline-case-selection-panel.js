@@ -35,6 +35,12 @@ const CASE_PRESENTATION = Object.freeze({
   WEIGHT_TEMPERATURE: { label: 'W+T1', description: 'Weight + thermal', category: 'STANDARD' },
   WEIGHT_PRESSURE_TEMPERATURE: { label: 'W+P1+T1', description: 'Weight + pressure + thermal', category: 'STANDARD' },
   // CAESAR's other operating temperatures: offered, never selected by default.
+  WEIGHT_PRESSURE_2_TEMPERATURE: { label: 'W+P2+T1', description: 'T1 with independently declared P2', category: 'OTHER_CONDITION' },
+  WEIGHT_PRESSURE_2_TEMPERATURE_HANGER_PRELOAD: { label: 'W+P2+T1+H', description: 'T1 with independently declared P2 and predefined hanger preload', category: 'OTHER_CONDITION' },
+  WEIGHT_PRESSURE_TEMPERATURE_2_HANGER_PRELOAD: { label: 'W+P1+T2+H', description: 'T2 with pressure and predefined hanger preload', category: 'OTHER_CONDITION' },
+  WEIGHT_TEMPERATURE_2_HANGER_PRELOAD: { label: 'W+T2+H', description: 'T2 with predefined hanger preload', category: 'OTHER_CONDITION' },
+  WEIGHT_PRESSURE_TEMPERATURE_3_HANGER_PRELOAD: { label: 'W+P1+T3+H', description: 'T3 with pressure and predefined hanger preload', category: 'OTHER_CONDITION' },
+  WEIGHT_TEMPERATURE_3_HANGER_PRELOAD: { label: 'W+T3+H', description: 'T3 with predefined hanger preload', category: 'OTHER_CONDITION' },
   WEIGHT_PRESSURE_TEMPERATURE_2: { label: 'W+P1+T2', description: 'Weight + pressure + second operating temperature', category: 'OTHER_CONDITION' },
   WEIGHT_TEMPERATURE_2: { label: 'W+T2', description: 'Weight + second operating temperature', category: 'OTHER_CONDITION' },
   WEIGHT_PRESSURE_TEMPERATURE_3: { label: 'W+P1+T3', description: 'Weight + pressure + third operating temperature', category: 'OTHER_CONDITION' },

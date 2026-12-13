@@ -302,22 +302,52 @@ function convertOrNull(value, converter, quantity, diagnostics, sourceElementId,
 }
 
 function buildAccdbNodePositions(rows, lengthConvert, diagnostics) {
-  const positions = new Map();
+  const candidates = new Map();
   const setNode = (rawId, x, y, z) => {
     const id = cleanNodeId(rawId);
     if (!id || x == null || y == null || z == null) return;
-    const point = { x: lengthConvert(x), y: lengthConvert(y), z: lengthConvert(z) };
-    const existing = positions.get(id);
-    if (existing) {
-      const delta = Math.hypot(point.x - existing.x, point.y - existing.y, point.z - existing.z);
-      if (delta > POSITION_TOLERANCE_M) throw new TypeError(`ACCDB node ${id} has inconsistent coordinates.`);
-      return;
-    }
-    positions.set(id, point);
+    if (!candidates.has(id)) candidates.set(id, []);
+    candidates.get(id).push([x, y, z]);
   };
   for (const row of rows) {
     setNode(row.FROM_NODE, accdbNumberOrNull(row.FROM_NODE_X), accdbNumberOrNull(row.FROM_NODE_Y), accdbNumberOrNull(row.FROM_NODE_Z));
     setNode(row.TO_NODE, accdbNumberOrNull(row.TO_NODE_X), accdbNumberOrNull(row.TO_NODE_Y), accdbNumberOrNull(row.TO_NODE_Z));
+  }
+  const positions = new Map();
+  for (const [id, raw] of candidates) {
+    // Compare every pair, not consecutive rows: a chain of roundoff-sized
+    // differences cannot silently bridge a larger contradiction.
+    let maxDeltaMetres = 0;
+    for (let i = 0; i < raw.length; i += 1) {
+      for (let j = 0; j < i; j += 1) {
+        const delta = Math.hypot(...raw[i].map((v, k) => lengthConvert(v - raw[j][k])));
+        maxDeltaMetres = Math.max(maxDeltaMetres, delta);
+        if (delta <= POSITION_TOLERANCE_M) continue;
+        const singlePrecision = raw[i].every((v, k) => {
+          const w = raw[j][k];
+          if (v === w) return true;
+          if (Math.fround(v) !== v || Math.fround(w) !== w) return false;
+          const scale = Math.max(Math.abs(v), Math.abs(w));
+          const ulp = 2 ** Math.max(-149, Math.floor(Math.log2(scale)) - 23);
+          return Math.abs(v - w) <= 2 * ulp;
+        });
+        if (delta > 1e-6 || !singlePrecision) {
+          throw new TypeError(`ACCDB node ${id} has inconsistent coordinates.`);
+        }
+      }
+    }
+    // Within the old tolerance preserve existing output. For Single storage
+    // roundoff beyond that tolerance choose an actual observation deterministically.
+    const selected = maxDeltaMetres > POSITION_TOLERANCE_M
+      ? [...raw].sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2])[0]
+      : raw[0];
+    if (maxDeltaMetres > POSITION_TOLERANCE_M) {
+      addDiagnostic(diagnostics, 'info', 'ACCDB_SAME_NODE_COORDINATE_ROUNDOFF',
+        `Same ACCDB node ${id} has Single precision rounding; retained one source observation.`,
+        { nodeId: id, maxDeltaMetres, rawObservations: raw, selected });
+    }
+    const [x, y, z] = selected.map(lengthConvert);
+    positions.set(id, { x, y, z });
   }
   return positions;
 }
@@ -404,7 +434,9 @@ function analysisMetadataForRow(row, carry, units, diagnostics, sourceElementId)
     }
     return null;
   };
+  const pressure2 = inherit('PRESSURE2', 'pressure2', units.pressure, 'PRESSURE');
   return {
+    ...(pressure2 === null ? {} : { pressure2 }),
     elasticModulus: inherit('MODULUS', 'elasticModulus', units.emodulus, 'EMODULUS'),
     poissonRatio: inherit('POISSONS', 'poissonRatio', (value) => value, 'DIMENSIONLESS'),
     operatingTemperature: inherit('TEMP_EXP_C1', 'operatingTemperature', units.temp, 'TEMP'),
@@ -455,6 +487,9 @@ function attachAccdbBendGeometry(segment, row, declaration, elementRows, positio
   const sourceElementId = segment.meta.sourceElementId;
   const declaredRadius = lengthConvert(accdbNumberOrNull(declaration.RADIUS));
   segment.meta.bendDeclaredRadius = declaredRadius ?? undefined;
+  const kFactor = accdbNumberOrNull(declaration.KFACTOR);
+  // Nonpositive entries are the CAESAR unset representation, not stiffness.
+  if (kFactor > 0) segment.meta.accdbDeclaredBendFlexibility = kFactor;
   segment.meta.bendAngle1 = accdbNumberOrNull(declaration.ANGLE1) ?? undefined;
   segment.meta.bendAngle2 = accdbNumberOrNull(declaration.ANGLE2) ?? undefined;
   segment.meta.numMiter = accdbNumberOrNull(declaration.NUM_MITER) ?? undefined;

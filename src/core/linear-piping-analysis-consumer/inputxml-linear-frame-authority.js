@@ -2,6 +2,7 @@ import { FRAME_LOCAL_AXIS_PROFILE, resolveFrameLocalAxes } from '../centerline-b
 import { compileFrameElement } from '../linear-fea-frame-element/index.js';
 import {
   augmentBranchRigidThermalFreeState,
+  augmentBranchRigidUniformLoad,
   branchPhysicalEndpoint,
   branchRigidOffsets,
 } from './inputxml-branch-element-augmentation.js';
@@ -36,6 +37,7 @@ export function compileInputXmlFrameElementAuthority(input) {
     endSprings: modifier?.rotationalSprings ?? [],
     rigidOffsets: branchRigidOffsets(modifier),
   });
+  frameElement = augmentBranchRigidUniformLoad(frameElement, modifier, input.distributedLoads, axes.axes);
   frameElement = augmentBranchRigidThermalFreeState(
     frameElement,
     modifier,

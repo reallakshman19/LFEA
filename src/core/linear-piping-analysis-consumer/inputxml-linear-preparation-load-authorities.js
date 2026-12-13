@@ -67,6 +67,9 @@ export function loadBindingFor({
     sourceFeatureId: element.sourceFeatureId,
     gravity,
     pressure: pressureAuthority(segment, element, analysis, modelId, sourceBundleSemanticHash, capabilityProfile),
+    ...(analysis.pressure2 === undefined ? {} : {
+      pressure2: pressureAuthority(segment, element, analysis, modelId, sourceBundleSemanticHash, capabilityProfile, 'PRESSURE2'),
+    }),
     thermal: thermalLoadAuthority(
       segment, element, finiteAuthorityValue(analysis.operatingTemperature), 'TEMP_EXP_C1',
       thermalAuthority, installationTemperature, modelId, sourceBundleSemanticHash,
@@ -239,8 +242,8 @@ function gravityAuthority({
 
 // The Bourdon setting reaches the solver here: its capability profile decides
 // which pressure effects every pressure load case carries.
-function pressureAuthority(segment, element, analysis, modelId, sourceBundleSemanticHash, capabilityProfile) {
-  const pressure = finiteAuthorityValue(analysis.pressure);
+function pressureAuthority(segment, element, analysis, modelId, sourceBundleSemanticHash, capabilityProfile, field = 'PRESSURE1') {
+  const pressure = finiteAuthorityValue(field === 'PRESSURE2' ? analysis.pressure2 : analysis.pressure);
   const active = pressure !== null && Math.abs(pressure) > ZERO_TOLERANCE;
   const payload = {
     kind: 'PRESSURE_INPUT_CUSTODY', active,
@@ -251,10 +254,10 @@ function pressureAuthority(segment, element, analysis, modelId, sourceBundleSema
   return Object.freeze({
     ...payload, semanticHash: semanticHash(payload),
     sourceEvidence: authoritySourceEvidence({
-      sourceId: `${modelId}-PRESSURE-${segment.id}`,
+      sourceId: `${modelId}-${field === 'PRESSURE2' ? field : 'PRESSURE'}-${segment.id}`,
       sourceRevision: sourceBundleSemanticHash,
       sourceFeatureId: element.sourceFeatureId,
-      fieldEvidence: element.fieldEvidence.PRESSURE1,
+      fieldEvidence: element.fieldEvidence[field],
     }),
   });
 }

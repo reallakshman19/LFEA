@@ -27,10 +27,10 @@ export function gravityPrimitive(binding, authority, direction, prepared) {
   });
 }
 
-export function pressurePrimitive(binding, authority, prepared) {
+export function pressurePrimitive(binding, authority, prepared, token = 'P1') {
   return Object.freeze({
     schema: 'fea-linear-load-primitive/v1',
-    primitiveId: `${binding.elementId}-P1`,
+    primitiveId: `${binding.elementId}-${token}`,
     kind: 'PRESSURE',
     sourceEvidence: sourceEvidence({
       sourceId: authority.sourceEvidence.sourceId,
