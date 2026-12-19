@@ -45,6 +45,7 @@
     "scripts/lfea-006-review-check.mjs",
     "scripts/lfea-007-retirement-check.mjs",
     "scripts/lfea-accdb-preparation-regression-check.mjs",
+    "scripts/lfea-bm3-source-custody-check.mjs",
     "scripts/lfea-b1-attachment-replay-custody-check.mjs",
     "scripts/lfea-b1-conditioning-check.mjs",
     "scripts/lfea-b2.0-conventions-check.mjs",

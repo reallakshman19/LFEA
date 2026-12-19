@@ -1,6 +1,7 @@
 import {
   computeFrameElementSemanticHash,
   frameOffsetMatrix,
+  localDistributedLoadIntensity,
   requireFrameElement,
   transformDisplacementToLocal,
   transformLoadToGlobal,
@@ -64,6 +65,46 @@ export function augmentBranchRigidThermalFreeState(frameElement, modifier, tempe
     initialStrainLoadVector: {
       local: frame.initialStrainLoadVector.local.map((value, index) => value + addedLocal[index]),
       global: frame.initialStrainLoadVector.global.map((value, index) => value + addedGlobal[index]),
+    },
+    semanticHash: '',
+  };
+  draft.semanticHash = computeFrameElementSemanticHash(draft);
+  return requireFrameElement(draft);
+}
+
+/**
+ * The flexible branch starts at the run surface; its load integration no
+ * longer covers the centerline-to-surface offset. Recover the uniform load on
+ * that rigid length once. The application point is its centroid.
+ */
+export function augmentBranchRigidUniformLoad(frameElement, modifier, loads, axes) {
+  if (modifier?.rigidOffset == null || loads.length === 0) return frameElement;
+  const frame = requireFrameElement(frameElement);
+  const localOffset = ['x', 'y', 'z'].map((basis) =>
+    axes[basis].reduce((sum, component, index) => sum + component * modifier.rigidOffset[index], 0));
+  const length = Math.hypot(...localOffset);
+  const addedLocal = new Array(12).fill(0);
+  const base = modifier.junctionEnd === 'I' ? 0 : 6;
+  for (const primitive of loads) {
+    if (primitive.kind !== 'DISTRIBUTED_LOAD') continue;
+    const { start, end } = localDistributedLoadIntensity({ primitive, axes });
+    // Only uniform primitives have unambiguous coverage in the current source
+    // path. Keep varying profiles unchanged until their split is represented.
+    if (['fx', 'fy', 'fz'].some((key) => start[key] !== end[key])) continue;
+    const force = [start.fx, start.fy, start.fz].map((value) => value * length);
+    const [x, y, z] = localOffset.map((value) => -value / 2);
+    const [fx, fy, fz] = force;
+    const moment = [y * fz - z * fy, z * fx - x * fz, x * fy - y * fx];
+    [...force, ...moment].forEach((value, index) => { addedLocal[base + index] += value; });
+  }
+  if (addedLocal.every((value) => value === 0)) return frame;
+  const surfaceGlobal = transformLoadToGlobal(addedLocal, frame.transformation.matrix);
+  const jointGlobal = transformLoadToGlobal(surfaceGlobal, frameOffsetMatrix(frame.rigidOffsets));
+  const draft = {
+    ...frame,
+    equivalentLoadVector: {
+      local: frame.equivalentLoadVector.local.map((value, index) => value + addedLocal[index]),
+      global: frame.equivalentLoadVector.global.map((value, index) => value + jointGlobal[index]),
     },
     semanticHash: '',
   };

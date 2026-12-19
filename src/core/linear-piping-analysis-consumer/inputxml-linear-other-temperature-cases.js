@@ -16,7 +16,8 @@ import { collectDisplacementMovements, DISPLACEMENT_VECTOR_CASE_NOT_BUILT_CODE }
  * (T1). A case is built only where every segment declares the temperature
  * and its coefficient resolves, as T1's is. Specified displacements move by
  * D2 in the T2 case and D3 in the T3 case, as CAESAR pairs them
- * (W+D2+T2+P1, W+D3+T3+P1); hanger preloads are not added.
+ * (W+D2+T2+P1, W+D3+T3+P1). Separate +H cases are available when
+ * predefined hanger preload is present.
  */
 export const OTHER_TEMPERATURE_CASE_ROLES = Object.freeze({
   T2: Object.freeze({ withPressure: 'WEIGHT_PRESSURE_TEMPERATURE_2', withoutPressure: 'WEIGHT_TEMPERATURE_2' }),
@@ -87,6 +88,19 @@ export function appendOtherTemperatureCases({ cases, structural, loadCaseProfile
       description: `InputXML self-weight${withPressure ? ', pressure,' : ''} and uniform temperature at ${token} `
         + `(CAESAR TEMP_EXP_C${token.slice(1)}), with the expansion coefficient at that temperature`
         + ` and any specified displacement moved by D${token.slice(1)}.`,
+    }));
+    if (primitives.hanger.length > 0) cases.push(caseRecord({
+      structural, loadCaseProfile, modelReference,
+      caseToken: withPressure ? `WP${token}H` : `W${token}H`,
+      caseRole: withPressure ? `WEIGHT_PRESSURE_TEMPERATURE_${token.slice(1)}_HANGER_PRELOAD`
+        : `WEIGHT_TEMPERATURE_${token.slice(1)}_HANGER_PRELOAD`,
+      primitives: [
+        ...primitives.gravity, ...(withPressure ? primitives.pressure : []), ...primitives[key],
+        ...(primitives[`${key}Movements`] ?? []), ...primitives.hanger,
+      ],
+      loadCaseClass: 'MIXED_PHYSICAL',
+      label: withPressure ? `W+P1+${token}+H` : `W+${token}+H`,
+      description: `Operating at ${token} with the predefined hanger installation preload.`,
     }));
   }
 }

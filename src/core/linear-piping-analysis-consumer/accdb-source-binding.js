@@ -67,6 +67,11 @@ export function parseAccdbModelHealthSource(sourceTables, options) {
       spec.name,
       fieldEvidenceFor({ spec, row, sourceFeatureId, segment, effectiveByField }),
     ]));
+    if (segment?.meta?.analysis?.pressure2 !== undefined) {
+      fieldEvidence.PRESSURE2 = fieldEvidenceFor({ spec: {
+        ...field('PRESSURE2', (candidate) => candidate?.meta?.analysis?.pressure2),
+      }, row, sourceFeatureId, segment, effectiveByField });
+    }
     return Object.freeze({
       sourceFeatureId,
       sourceIndex,

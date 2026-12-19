@@ -51,6 +51,42 @@ export const LFEA_THERMAL_DEFAULT_BASIS = Object.freeze({
   meanCoefficientCurveByMaterial: Object.freeze(Object.fromEntries(Object.keys(LFEA_CARBON_STEEL_MATERIALS).map((number) => [number, CURVE]))),
 });
 
+/**
+ * An explicitly selected job profile is bound to the original ACCDB bytes.
+ * Its curves replace the assumed defaults; omitted materials are not filled
+ * in from the benchmark-derived default table.
+ */
+export function parseLfeaAccdbThermalProfile(json, sourceSha256) {
+  const raw = JSON.parse(json);
+  const nonempty = (value) => typeof value === 'string' && value.trim() !== '';
+  if (!/^[a-f0-9]{64}$/u.test(sourceSha256 ?? '') || raw?.sourceSha256 !== sourceSha256
+    || raw.schema !== 'lfea-accdb-thermal-profile/v1') {
+    throw new TypeError('Thermal profile must identify the SHA-256 of the open ACCDB.');
+  }
+  const curves = raw.meanCoefficientCurveByMaterial;
+  if (!nonempty(raw.sourceId) || !nonempty(raw.sourceRevision)
+    || !Number.isFinite(raw.installationTemperature) || raw.installationTemperature <= 0
+    || !curves || typeof curves !== 'object' || Array.isArray(curves) || Object.keys(curves).length === 0) {
+    throw new TypeError('Supply a source ID, revision, installation temperature (K) and material curves.');
+  }
+  const accepted = Object.entries(curves).map(([material, curve]) => {
+    if (!/^[1-9][0-9]*$/u.test(material) || !Array.isArray(curve) || curve.length === 0
+      || !curve.every((point, index) => Array.isArray(point) && point.length === 2
+        && Number.isFinite(point[0]) && point[0] > 0
+        && Number.isFinite(point[1]) && point[1] > 0
+        && (index === 0 || point[0] > curve[index - 1][0]))) {
+      throw new TypeError(`Invalid material ${material} curve: use ascending [temperature K, mean coefficient 1/K] pairs.`);
+    }
+    return [material, Object.freeze(curve.map((point) => Object.freeze([...point])))];
+  });
+  return Object.freeze({
+    sourceId: raw.sourceId.trim(),
+    sourceRevision: raw.sourceRevision.trim(),
+    installationTemperature: raw.installationTemperature,
+    meanCoefficientCurveByMaterial: Object.freeze(Object.fromEntries(accepted)),
+  });
+}
+
 /** The default's mean coefficient (from 21 C) at an operating temperature in K. */
 export function lfeaThermalDefaultCoefficient(temperatureK) {
   return meanCoefficientAt(CURVE, temperatureK);

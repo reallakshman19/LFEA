@@ -191,6 +191,7 @@ export function compileInputXmlLinearElementAuthorities(input) {
       pressure: pressureByElement.get(element.elementId) ?? null,
       temperatureByElement,
       branchModifier,
+      includeRigidTeeLoad: segmentMetaById.get(String(element.elementId))?.analysis?.includeRigidTeeLoad === true,
     });
     // A reducer keeps its element and bindings; only the stiffness and load
     // vectors it carried under the uniform-section approximation are replaced.

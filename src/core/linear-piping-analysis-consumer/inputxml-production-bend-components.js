@@ -5,6 +5,7 @@ import {
   calculateB31Factors,
 } from '../linear-fea-b31-factor-calculator/index.js';
 import { compilePipingComponent } from '../linear-fea-piping-components/index.js';
+import { sealComponentFactorSet } from '../linear-fea-piping-components/piping-component-contract.js';
 import { INPUTXML_LINEAR_COMPONENT_CONDITIONING_PROFILE } from './inputxml-linear-structural-profile.js';
 import { bendComponentId } from './inputxml-linear-structural-retopology.js';
 import { productionBendSourceEligible } from './production-capability-profile.js';
@@ -79,6 +80,16 @@ export function compileInputXmlProductionBendComponents(input) {
       factorAuthority, sourcePreparation, stiffeningPressure,
     }));
     requireQualifiedFactorResult(factorResult, factorAuthority, sourceSegmentId, stiffeningPressure);
+    const calculated = factorResult.componentFactorSet;
+    const declaredK = sourceSegment.meta.accdbDeclaredBendFlexibility;
+    const factorSet = declaredK === undefined ? calculated : sealComponentFactorSet({
+      ...calculated,
+      flexibilityFactor: { ...calculated.flexibilityFactor,
+        value: positive(declaredK, 'ACCDB INPUT_BENDS.KFACTOR', sourceSegmentId),
+        source: 'CAESAR ACCDB INPUT_BENDS.KFACTOR (explicit source value)',
+      },
+      semanticHash: '',
+    });
     const component = compilePipingComponent({
       componentId,
       componentType: 'BEND',
@@ -94,7 +105,7 @@ export function compileInputXmlProductionBendComponents(input) {
       frameElementProfile,
       localAxisProfile: FRAME_LOCAL_AXIS_PROFILE,
       referenceVector: null,
-      factorSet: factorResult.componentFactorSet,
+      factorSet,
     });
     requireAcceptedComponent(component, sourceSegmentId);
     requireBendComponentMatchesTopology({

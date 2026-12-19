@@ -15,6 +15,7 @@ import {
 import { renderLinearPipingInputXmlDiagnostics } from './linear-piping-inputxml-diagnostics-view.js';
 import { LFEA_DEFAULT_CASE_SELECTION_SOURCE, lfeaDefaultRequestedCaseIds } from './lfea-default-case-selection.js';
 import { lfeaThermalBasisLabel } from './lfea-thermal-default.js';
+import { readLfeaAccdbJobProfile } from './lfea-accdb-job-profile.js';
 import { lfeaBourdonSelection, lfeaBourdonSetting, setLfeaBourdonSelection } from './lfea-bourdon-setting.js';
 import {
   lfeaSupportFrictionRunOptions, lfeaSupportFrictionSelection, lfeaSupportFrictionSetting, setLfeaSupportFrictionSelection,
@@ -70,6 +71,9 @@ export class LinearPipingInputXmlSourceWorkflowController {
     this.documentRef = documentRef;
     this.sourceInput = null;
     this.accdbSource = null;
+    this.accdbJobProfileEpoch = 0;
+    this.accdbImportEpoch = 0;
+    this.accdbImportPending = false;
     this.inspection = null;
     this.fallbackUnit = null;
     this.intake = null;
@@ -89,6 +93,33 @@ export class LinearPipingInputXmlSourceWorkflowController {
     this.panelContainer.append(this.elements.section);
     this.elements.importButton.addEventListener('click', () => this.elements.fileInput.click());
     this.elements.fileInput.addEventListener('change', () => this.loadSelectedFile());
+    this.elements.thermalProfileInput.addEventListener('change', async () => {
+      const input = this.elements.thermalProfileInput;
+      const file = input.files?.[0];
+      input.value = '';
+      const source = this.accdbSource;
+      if (!file || !source || this.accdbImportPending) return;
+      const epoch = ++this.accdbJobProfileEpoch;
+      try {
+        const profile = readLfeaAccdbJobProfile(await file.text(), source);
+        if (this.accdbSource !== source || this.accdbJobProfileEpoch !== epoch) return;
+        if (!profile.source.sourceBundle) throw new TypeError(source.geometryError);
+        this.accdbJobProfile = profile;
+        this.accdbThermalProfile = profile.thermalBasis;
+        this.prepareSource(null);
+      } catch (error) {
+        if (this.accdbSource !== source || this.accdbJobProfileEpoch !== epoch) return;
+        this.error = errorMessage(error);
+        this.render();
+      }
+    });
+    this.elements.resetThermalProfile.addEventListener('click', () => {
+      this.accdbJobProfileEpoch += 1;
+      this.accdbJobProfile = null;
+      this.accdbThermalProfile = null;
+      if (this.accdbSource?.geometryError) this.showUnresolvedAccdb();
+      else try { this.prepareSource(null); } catch { /* pre-flight surfaces the failure */ }
+    });
     this.elements.unitButton.addEventListener('click', () => this.authorizeSelectedUnit());
     this.elements.authorizeButton.addEventListener('click', () => this.authorizeCurrentPreFlight());
     this.elements.profileSelect.addEventListener('change', () => this.reprepareForProfileChange());
@@ -100,7 +131,7 @@ export class LinearPipingInputXmlSourceWorkflowController {
 
   loadSource(input, options = {}) {
     const retained = retainSourceInput(input);
-    this.accdbSource = null;
+    this.invalidateAccdbSource();
     this.uxmlConversion = options.uxmlConversion ?? null;
     this.sourceInput = retained;
     this.inspection = inspectLinearPipingInputXmlSource(retained);
@@ -197,8 +228,17 @@ export class LinearPipingInputXmlSourceWorkflowController {
     });
   }
 
-  clear() {
+  invalidateAccdbSource() {
+    this.accdbImportEpoch += 1;
+    this.accdbJobProfileEpoch += 1;
+    this.accdbImportPending = false;
     this.accdbSource = null;
+    this.accdbJobProfile = null;
+    this.accdbThermalProfile = null;
+  }
+
+  clear() {
+    this.invalidateAccdbSource();
     this.uxmlConversion = null;
     this.sourceInput = null;
     this.inspection = null;
@@ -391,7 +431,7 @@ export class LinearPipingInputXmlSourceWorkflowController {
 
   /** Seal the intake for the loaded source: InputXML text or a CAESAR ACCDB. */
   createIntake(fallbackUnit, profileId, requestedCaseIds) {
-    if (this.accdbSource) return createLfeaAccdbIntake(this.accdbSource, { requestedProfileId: profileId, requestedCaseIds });
+    if (this.accdbSource) return createLfeaAccdbIntake(this.accdbJobProfile?.source ?? this.accdbSource, { requestedProfileId: profileId, requestedCaseIds });
     return createLinearPipingInputXmlIntake(this.sourceInput, { fallbackUnit, requestedProfileId: profileId, requestedCaseIds });
   }
 
@@ -401,7 +441,16 @@ export class LinearPipingInputXmlSourceWorkflowController {
     return prepareLfeaPreFlightWithHangerDesign({
       intake,
       prepare: (sealed, options) => (this.accdbSource
-        ? prepareLfeaAccdbPreFlight(this.accdbSource, sealed, { ...options, bourdonMode })
+        ? prepareLfeaAccdbPreFlight(this.accdbJobProfile?.source ?? this.accdbSource, sealed, {
+          ...options, bourdonMode,
+          ...(this.accdbThermalProfile ? {
+            preparationOptions: {
+              ...options?.preparationOptions,
+              authorityOptions: { ...options?.preparationOptions?.authorityOptions,
+                thermalDefaultBasis: this.accdbThermalProfile },
+            },
+          } : {}),
+        })
         : prepareLinearPipingInputXmlPreFlight(sealed, { ...options, bourdonMode })),
       weightIntake: () => this.createIntake(this.fallbackUnit, intake.requestedProfileId, [LINEAR_PIPING_INPUTXML_DEFAULT_CASE_ID]),
       weightCaseId: LINEAR_PIPING_INPUTXML_DEFAULT_CASE_ID,
@@ -457,19 +506,29 @@ export class LinearPipingInputXmlSourceWorkflowController {
 
   /** Read a CAESAR ACCDB File and run the same pre-flight as InputXML. */
   async loadAccdbFile(file) {
+    const epoch = ++this.accdbImportEpoch;
+    this.accdbJobProfileEpoch += 1;
+    this.accdbImportPending = true;
     this.error = '';
     this.message = `Reading ${file.name}…`;
     this.render();
     let source;
     try {
-      source = await readLfeaAccdbSource(file);
+      source = await readLfeaAccdbSource(file, { retainUnresolvedGeometry: true });
     } catch (error) {
+      if (this.accdbImportEpoch !== epoch) return null;
+      this.accdbImportPending = false;
       this.error = errorMessage(error);
       this.message = `CAESAR ACCDB ${file.name} could not be read. The previous source remains unchanged.`;
       this.render();
       return null;
     }
+    if (this.accdbImportEpoch !== epoch) return null;
+    this.accdbImportPending = false;
+    if (this.accdbSource?.sha256 !== source.sha256) this.requestedCaseIds = null;
     this.accdbSource = source;
+    this.accdbJobProfile = null;
+    this.accdbThermalProfile = null;
     this.uxmlConversion = null;
     this.sourceInput = Object.freeze({ fileName: source.fileName, content: null });
     this.inspection = Object.freeze({
@@ -478,10 +537,21 @@ export class LinearPipingInputXmlSourceWorkflowController {
     this.fallbackUnit = null;
     this.intake = null;
     this.preFlight = null;
+    if (source.geometryError) return this.showUnresolvedAccdb();
     return this.prepareSource(null);
   }
 
+  showUnresolvedAccdb() {
+    this.intake = null;
+    this.preFlight = null;
+    this.error = this.accdbSource.geometryError;
+    this.message = 'ACCDB read. Supply the missing reducer inputs with an ACCDB job profile.';
+    this.render();
+    return this.getSnapshot();
+  }
+
   prepareSource(fallbackUnit) {
+    if (this.accdbSource?.geometryError && !this.accdbJobProfile) return this.showUnresolvedAccdb();
     this.fallbackUnit = fallbackUnit;
     const profileId = this.elements?.profileSelect.value ?? LINEAR_PIPING_INPUTXML_DEFAULT_PROFILE_ID;
     this.intake = this.createIntake(fallbackUnit, profileId, this.requestedCaseIds ?? [LINEAR_PIPING_INPUTXML_DEFAULT_CASE_ID]);
@@ -525,6 +595,8 @@ export class LinearPipingInputXmlSourceWorkflowController {
   render() {
     if (!this.elements) return;
     this.elements.status.textContent = this.message;
+    this.elements.thermalProfileLabel.hidden = !this.accdbSource || this.accdbImportPending;
+    this.elements.resetThermalProfile.hidden = !this.accdbSource || !this.accdbJobProfile || this.accdbImportPending;
     this.elements.error.hidden = !this.error;
     this.elements.error.textContent = this.error;
     const unitPending = this.inspection?.status === 'UNIT_AUTHORITY_REQUIRED' && this.intake === null;
@@ -620,7 +692,19 @@ function createSourceWorkflowSection(doc) {
   const clearButton = button(doc, 'Clear Source');
   clearButton.dataset.action = 'clear-linear-piping-inputxml-source';
 
+  const thermalProfileLabel = doc.createElement('label');
+  thermalProfileLabel.textContent = 'ACCDB job profile (JSON) ';
+  thermalProfileLabel.hidden = true;
+  const thermalProfileInput = doc.createElement('input');
+  thermalProfileInput.type = 'file';
+  thermalProfileInput.accept = '.json,application/json';
+  thermalProfileInput.dataset.role = 'lfea-accdb-thermal-profile';
+  thermalProfileLabel.append(thermalProfileInput);
+  const resetThermalProfile = button(doc, 'Remove ACCDB job profile');
+  resetThermalProfile.hidden = true;
   toolbar.append(
+    thermalProfileLabel,
+    resetThermalProfile,
     importButton,
     fileInput,
     profileLabel,
@@ -661,6 +745,9 @@ function createSourceWorkflowSection(doc) {
     status,
     error,
     summaryRoot,
+    thermalProfileLabel,
+    thermalProfileInput,
+    resetThermalProfile,
   };
 }
 
@@ -678,6 +765,11 @@ function renderSourceSummary(doc, root, controller) {
     : controller.uxmlConversion ? 'UXML drawing, converted to CAESAR II InputXML' : 'CAESAR II InputXML']);
   if (controller.uxmlConversion) rows.push(...lfeaUxmlSummaryRows(controller.uxmlConversion));
   rows.push(['SHA-256', controller.inspection?.contentSha256 ?? 'Unavailable']);
+  if (controller.accdbSource && controller.accdbJobProfile) rows.push(['ACCDB job profile', controller.accdbJobProfile.label]);
+  if (controller.accdbSource && controller.accdbThermalProfile) {
+    const profile = controller.accdbThermalProfile;
+    rows.push(['Job thermal profile', `${profile.sourceId} rev. ${profile.sourceRevision}; ambient ${(profile.installationTemperature - 273.15).toFixed(3)} °C`]);
+  }
   if (controller.intake) {
     rows.push(['Length unit', `${controller.intake.unitAuthority.sourceUnit} — ${controller.intake.unitAuthority.authority}`]);
     rows.push(['Profile', controller.intake.requestedProfileId]);

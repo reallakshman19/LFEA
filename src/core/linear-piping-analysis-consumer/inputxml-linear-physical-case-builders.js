@@ -27,10 +27,10 @@ export function gravityPrimitive(binding, authority, direction, prepared) {
   });
 }
 
-export function pressurePrimitive(binding, authority, prepared) {
+export function pressurePrimitive(binding, authority, prepared, token) {
   return Object.freeze({
     schema: 'fea-linear-load-primitive/v1',
-    primitiveId: `${binding.elementId}-P1`,
+    primitiveId: `${binding.elementId}-${token ?? 'P1'}`,
     kind: 'PRESSURE',
     sourceEvidence: sourceEvidence({
       sourceId: authority.sourceEvidence.sourceId,
@@ -138,4 +138,23 @@ export function sourceEvidence(value) {
     sourceRevision: String(value.sourceRevision),
     sourceSemanticHash: semanticHash(value),
   });
+}
+
+export function temperatureCount(primitives) {
+  return primitives.thermal.filter((row) => row.kind === 'TEMPERATURE').length;
+}
+
+/**
+ * Without a resolved temperature on every element no T1 case is built
+ * (operatingCaseAvailable false). The temperatures and movements that did
+ * resolve then reach no case, and are recorded as blocked rather than as
+ * compiled into a case that does not exist.
+ */
+export function withoutUnbuiltThermalCase(row, thermalComplete) {
+  if (thermalComplete || row.primitiveIds.length === 0 || !/^IXLOAD:(THERMAL|DISPLACEMENT):/u.test(row.ledgerId)) return row;
+  return { ...row, disposition: 'BLOCKED', primitiveIds: [], limitationCode: 'THERMAL_CASE_NOT_BUILT_INCOMPLETE_COVERAGE' };
+}
+
+export function thermalCoverageComplete(primitives, structural) {
+  return temperatureCount(primitives) === structural.segmentBindings.length;
 }

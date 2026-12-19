@@ -25,7 +25,7 @@ const LENGTH_META_FIELDS = Object.freeze(['bendDeclaredRadius', 'bendComputedRad
 const LENGTH_POINT_META_FIELDS = Object.freeze(['bendArcCentre', 'bendTangentStart', 'bendTangentEnd']);
 const DIMENSIONLESS_META_FIELDS = new Set([
   'materialNumber', 'sourceType', 'sourceIndex', 'bendAngle1', 'bendAngle2',
-  'numMiter', 'bendCompoundMiter', 'bendAngle1Automatic',
+  'numMiter', 'bendCompoundMiter', 'bendAngle1Automatic', 'accdbDeclaredBendFlexibility',
   'bendStationNode1', 'bendStationNode2', 'bendInternalStations',
   'analysis',
 ]);
