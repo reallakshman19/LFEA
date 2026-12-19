@@ -31,8 +31,9 @@
 > (UXML phase 2) is done: a drawing now carries T2, T3, the hydrotest and the
 > full support set, and BM1 drawn in the editor's layout matches BM1's own
 > InputXML at every check (`lfea-uxml-phase2-check`).
-> **2026-12-13, Phase 1 released as `v0.2.0-alpha.1`** (task 2,
-> `docs/RELEASE-NOTES-v0.2.0-alpha.1.md`). P1.5 is done; see its status
+> **Phase 1's release is `v0.2.0-alpha.1`** (task 2, prepared 2026-12-13,
+> PR #51; `docs/RELEASE-NOTES-v0.2.0-alpha.1.md`). The tag goes on that
+> PR's merge commit. P1.5 is done; see its status
 > below. The large-export re-run was not possible (memory) and stays first
 > for the next session that has 12 GB free. Next: materials (P2.3, D4).
 

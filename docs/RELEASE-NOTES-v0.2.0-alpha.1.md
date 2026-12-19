@@ -1,8 +1,9 @@
 # LFEA v0.2.0-alpha.1: release notes
 
-Released 2026-12-13 (owner decision D9). This closes Phase 1 of
+Prepared 2026-12-13 and released by PR #51 (owner decision D9): the tag
+`v0.2.0-alpha.1` goes on that PR's merge commit. This closes Phase 1 of
 `docs/NEXT-PHASES.md`, "Close the CAESAR accuracy gap". It is the first
-tagged release; `0.1.0-alpha.1` was never tagged.
+release to get a tag; `0.1.0-alpha.1` was never tagged.
 
 LFEA is an alpha. Every assumed value is labelled `NOT ENGINEER-REVIEWED`,
 and the alpha band on every tab lists the known limits. Do not use its
@@ -85,7 +86,7 @@ of git. It needs a 12 GB heap, and that much memory was not free. Its
   - nozzle flexibility;
   - expansion joints;
   - mitred-bend factors;
-  - uniform loads;
+  - uniform loads in force per length (those in g run);
   - T4–T9, P2–P9 and D4–D9.
 
   Each is named on import.
