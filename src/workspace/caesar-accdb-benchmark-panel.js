@@ -286,6 +286,10 @@ export class CaesarAccdbBenchmarkPanel {
 
   scroll(table) {
     const wrapper = create(this.hostElement, 'div', 'caesar-accdb-benchmark__scroll');
+    // A scrolling box must be reachable by keyboard (WCAG 2.1.1).
+    wrapper.setAttribute('tabindex', '0');
+    wrapper.setAttribute('role', 'region');
+    wrapper.setAttribute('aria-label', 'Scrollable table');
     wrapper.append(table);
     return wrapper;
   }

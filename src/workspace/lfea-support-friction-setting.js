@@ -75,6 +75,7 @@ export function createLfeaSupportFrictionControl(doc, { selection = null, onChan
   legend.textContent = 'Support friction (friction coefficients on supports)';
   const select = doc.createElement('select');
   select.dataset.role = 'lfea-support-friction-mode';
+  select.setAttribute('aria-label', legend.textContent);
   select.append(option(doc, '', `Default: on (${LFEA_SUPPORT_FRICTION_SETTING_DEFAULT})`));
   for (const entry of LFEA_SUPPORT_FRICTION_OPTIONS) select.append(option(doc, entry.value, entry.label));
   select.value = selection ?? '';

@@ -31,6 +31,11 @@
 > (UXML phase 2) is done: a drawing now carries T2, T3, the hydrotest and the
 > full support set, and BM1 drawn in the editor's layout matches BM1's own
 > InputXML at every check (`lfea-uxml-phase2-check`).
+> **Phase 1's release is `v0.2.0-alpha.1`** (task 2, prepared 2026-12-13,
+> PR #51; `docs/RELEASE-NOTES-v0.2.0-alpha.1.md`). The tag goes on that
+> PR's merge commit. P1.5 is done; see its status
+> below. The large-export re-run was not possible (memory) and stays first
+> for the next session that has 12 GB free. Next: materials (P2.3, D4).
 
 Written 2026-11-30, at `main` = `45b14d2` (v0.1.0-alpha.1). This plan
 supersedes the ordering in `docs/ROADMAP.md`; that file stays as the
@@ -223,6 +228,20 @@ change". The plan as written:
   replacement (exceljs, or the SheetJS CDN build) before P3.4 needs it.
 - **0.6:** the tab bar becomes a real `tablist` with `aria-selected`;
   label the 6 unlabelled inputs. Add an axe check.
+
+**Status 2026-12-13: done.**
+- 0.3: 41 scripts outside CI triaged; three join CI, the rest are retired
+  with their reasons, and four are left open
+  (`docs/STALE-GUARDS-2026-12-13.md`).
+- 0.5: `npm audit fix` cleared 15 of 16 findings. The xlsx replacement is
+  the SheetJS CDN build: the same API, with both advisories fixed.
+  It goes in with P3.4. Until then, LFEA only writes workbooks, and both
+  advisories are in reading.
+- 0.6: the tablist, the labels, and an axe-core check in the browser
+  journey (`e2e/lfea-standalone.spec.js`).
+- The CI actions' move to Node 24 is ready on branch `ci/node24-actions`.
+  It waits because `lfea-standalone-main-sync-check` refuses workflow
+  changes in a PR unless they are authorised.
 
 ---
 

@@ -103,7 +103,9 @@ const directBundleImports = fs.readdirSync(consumerRoot)
   .filter((name) => name.endsWith('.js'))
   .filter((name) => fs.readFileSync(path.join(consumerRoot, name), 'utf8')
     .includes("geometry/adapters/inputxml-model-health-source.js"));
-assert.deepEqual(directBundleImports, ['inputxml-source-binding.js']);
+// Two governed gateways: InputXML, and the ACCDB source,
+// which takes only the bundle's schema constant from it.
+assert.deepEqual(directBundleImports, ['accdb-source-binding.js', 'inputxml-source-binding.js']);
 console.log('✅ Raw consumer access remains confined to the governed source gateway.');
 
 console.log('\n✅ InputXML model-health source bundle check passed.\n');

@@ -94,6 +94,7 @@ export function mountLfeaNativeLoadCaseView(root, {
       checkbox.type = 'checkbox';
       checkbox.dataset.role = 'lfea-load-case-checkbox';
       checkbox.dataset.caseId = row.caseId;
+      checkbox.setAttribute('aria-label', `Request load case ${row.caseId}`);
       checkbox.checked = checked.has(row.caseId);
       checkbox.addEventListener('change', () => {
         if (checkbox.checked) checked.add(row.caseId); else checked.delete(row.caseId);

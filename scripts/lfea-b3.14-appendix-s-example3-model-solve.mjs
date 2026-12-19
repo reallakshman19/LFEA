@@ -106,6 +106,7 @@ function compileStraightFrame(entry, authorities, temperature) {
     profile: authorities.frameProfile,
     distributedLoads: [],
     temperature,
+    pressure: null,
     releases: [],
     endSprings: [],
     rigidOffsets: null,

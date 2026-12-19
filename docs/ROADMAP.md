@@ -13,6 +13,9 @@ stresses**, with evidence, in one app.
 supersedes the ordering below. `docs/HANDOVER.md` is the starting point for
 a new agent.
 
+**`v0.2.0-alpha.1`** (prepared 2026-12-13, PR #51) closes Phase 1 of
+`docs/NEXT-PHASES.md` (`docs/RELEASE-NOTES-v0.2.0-alpha.1.md`).
+
 ## Alpha readiness (2026-11-29)
 
 v0.1.0-alpha.1. Done:

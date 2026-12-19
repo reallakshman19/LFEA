@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import {
   lfeaStandaloneInputXmlX,
@@ -213,5 +214,31 @@ test.describe('LFEA standalone governed browser journey', () => {
     await page.locator('button[data-view-id="analysis"]').click();
     await expect(page.getByRole('button', { name: 'Run native analysis' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Create current evidence dossier' })).toHaveCount(0);
+  });
+
+  // WCAG 2 A/AA rules from axe-core: no serious or critical violation on any
+  // tab, before and after a model is loaded and run.
+  test('accessibility: no serious or critical axe violations on any tab', async ({ page }) => {
+    await openStandalone(page);
+    const tabs = page.getByRole('tablist', { name: 'LFEA workflow' }).getByRole('tab');
+    await expect(tabs).toHaveCount(9);
+    await expect(page.getByRole('tab', { name: 'Source' })).toHaveAttribute('aria-selected', 'true');
+    const findings = [];
+    async function scan(label) {
+      for (const id of ['source', 'review', 'model', 'analysis', 'results', 'code', 'verification', 'history', 'compare']) {
+        await page.locator(`button[data-view-id="${id}"]`).click();
+        const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+        for (const v of result.violations.filter((row) => ['serious', 'critical'].includes(row.impact))) {
+          findings.push(`${label}/${id}: ${v.id} (${v.impact}) ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
+        }
+      }
+    }
+    await scan('empty');
+    await uploadXml(page, 'standalone-x.xml', lfeaStandaloneInputXmlX());
+    await expect(page.locator(STATUS)).not.toContainText('Import a governed');
+    await runNative(page);
+    await scan('run');
+    const unique = [...new Set(findings)];
+    expect(unique, unique.join('\n')).toEqual([]);
   });
 });
